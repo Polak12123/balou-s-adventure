@@ -231,7 +231,7 @@ function toBed() {
   if (S.needs.rest > 96) { Sound.meow(); return toast('Balou is wide awake!'); }
   run([walkTo(() => spot().bed, 58), act(() => { S.sleeping = true; cat.pose = 'sleep'; Sound.purr(); ui(); save(); })]);
 }
-function wakeUp(t) { S.sleeping = false; Object.assign(cat, { job: null, busy: false, pose: 'sit' }); idleAt = clock + 2; Sound.meow(); toast(t); ui(); save(); }
+function wakeUp(t) { S.sleeping = false; cat.y = spot().bed[1]; Object.assign(cat, { job: null, busy: false, pose: 'sit' }); idleAt = clock + 2; Sound.meow(); toast(t); ui(); save(); }
 
 /* ================= top and bottom of the screen ================= */
 function hud() {
@@ -498,11 +498,11 @@ const wear = () => GEAR.forEach(k => { WORN[k] = S.decor[k]; });
 let prev = 0, tick = 0, popAt = 0;
 function idle() { if (clock < idleAt || last) return; idleAt = clock + rand(6, 11); if (Math.random() < .7) { const s = spot(), to = [rand(34, V.w - 34), rand(s.y0, s.y1)]; run([walkTo(to, 30)], false); } }
 function homeFrame(dt) {
-  if (cat.job) { if (cat.job[0]?.(dt)) cat.job?.shift(); if (cat.job && !cat.job.length) { cat.job = null; cat.busy = false; } } else if (S.sleeping) { [cat.x, cat.y] = spot().bed; cat.pose = 'sleep'; } else if (!sheet) idle();
+  if (cat.job) { if (cat.job[0]?.(dt)) cat.job?.shift(); if (cat.job && !cat.job.length) { cat.job = null; cat.busy = false; } } else if (S.sleeping) { [cat.x, cat.y] = spot().bed; cat.y -= lie(S.decor.bed)[0]; cat.pose = 'sleep'; } else if (!sheet) idle();
   drawHome(S.decor, clock); if (guest) { const [x, y] = guestAt(), g = friendSprite(guest.id, Math.floor(clock * 2) % 2); shadow(x, y - 1, g.width / 3); stand(g, x, y + 2); }
   const flip = cat.dir < 0 && !['sit', 'sleep'].includes(cat.pose), blink = clock % 4.3 < .13, eyes = clock < happyUntil ? 'happy' : blink ? 'shut' : 'open';
   const f = cat.pose === 'walk' ? Math.floor(clock * 8) % 4 : cat.pose === 'eat' ? Math.floor(clock * 6) % 2 : cat.pose === 'sleep' ? Math.floor(clock) % 2 : cat.pose === 'sit' ? Math.floor(clock * 2.5) % 4 : Math.floor(clock * 8) % 2;
-  if (cat.pose !== 'sleep') shadow(cat.x, cat.y - 1, 15); stand(catSprite('balou', cat.pose, eyes, f), cat.x, cat.y + 1 - cat.hop, flip); drawBowl(bowl);
+  if (cat.pose !== 'sleep') shadow(cat.x, cat.y - 1, 15); stand(catSprite('balou', cat.pose, eyes, f), cat.x, cat.y + 1 - cat.hop, flip); if (S.sleeping && !cat.job) drawBedFront(S.decor.bed); drawBowl(bowl);
   if (play) { const s = itemSprite(S.decor.toy), y = play.y + Math.sin(clock * 6) * 2; const tx = play.hx + 26, ty = play.hy - 62, y0 = y - s.height / 2;
     for (let i = 0; i <= 40; i++) { const u = i / 40; box(play.x + (tx - play.x) * u, y0 + (ty - y0) * u + Math.sin(u * Math.PI) * 9, 1, 2, '#dfe3ea'); }
     for (let i = -2; i < 46; i++) { box(tx + i * .8 - 1, ty + i * 1.5 - 1, 5, 4, INK); } for (let i = 0; i < 44; i++) box(tx + i * .8, ty + i * 1.5, 3, 2, ['#ffb3d1', '#ffe28a', '#a8e6a3', '#9fd3f5'][Math.floor(i / 11)]);

@@ -35,6 +35,13 @@ function drawHome(d, t, bowl, date = new Date()) {
   shadow(bed[0], bed[1] + 7, 32); stand(itemSprite(d.bed), bed[0], bed[1] + 9);
   if (['tower', 'castle', 'cloudbed', 'golden'].some(k => Object.values(d).includes(k))) for (let i = 0; i < 6; i++) if (Math.floor(t * 2 + i * 1.7) % 5 === 0) box(c + 34 + i * 17 % 50, f - 60 + i * 23 % 60, 2, 2, '#fff6b8');
 }
+// How Balou lies in each bed: how many pixels higher than the floor, and from which row of the picture the bed is drawn in front of him.
+const LIE = { cushion: [3], box: [13, 11], basket: [12, 13], laundry: [22, 10], hammock: [7, 24], royal: [6, 39], ship: [19, 34], cloudbed: [8] };
+const lie = id => LIE[id] || [0];
+function drawBedFront(id) {
+  const from = lie(id)[1], s = itemSprite(id), [x, y] = spot().bed; if (!from) return;
+  const top = Math.round(y + 9 - s.height); V.g.drawImage(s, 0, from, s.width, s.height - from, Math.round(x - s.width / 2), top + from, s.width, s.height - from);
+}
 function drawBowl(bowl) {
   const [x, y] = spot().bowl; shadow(x, y, 14); if (bowl) stand(itemSprite(bowl), x, y - 5);
   box(x - 14, y - 9, 28, 1, INK); box(x - 15, y - 8, 30, 8, INK); box(x - 13, y - 8, 26, 7, '#e4574c'); box(x - 13, y - 3, 26, 2, '#b2433a'); box(x - 3, y - 6, 6, 2, '#fff');
