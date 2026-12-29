@@ -116,12 +116,12 @@ function unlock() {
 // Many ingredients of one place become one of the next, as long as that place is open.
 function tradeUp(k) {
   if (ing(k) < TRADE_UP || k + 1 >= S.open) { Sound.tap(); return toast(`You need ${TRADE_UP - ing(k)} more ${INGREDIENT[ORDER[k]][1]} to trade.`); }
-  S.ing[ORDER[k]] -= TRADE_UP; S.ing[ORDER[k + 1]] = ing(k + 1) + 1; Sound.coin(); toast(`${TRADE_UP} ${INGREDIENT[ORDER[k]][1]} traded for 1 ${INGREDIENT[ORDER[k + 1]][1]}.`); drawSheet(); save();
+  S.ing[ORDER[k]] -= TRADE_UP; S.ing[ORDER[k + 1]] = ing(k + 1) + 1; Sound.coin(); toast(`${TRADE_UP} ${INGREDIENT[ORDER[k]][1]} traded for 1 ${INGREDIENT[ORDER[k + 1]][1]}.`); marks(); drawSheet(); save();
 }
 const tradeRows = () => `<div class="shead"><b>Trade up ingredients</b></div>${S.open < 2 ? `<p>Open the rooftops first. Then ${TRADE_UP} catnip can become 1 ${INGREDIENT.roofs[1]}.</p>` : ORDER.slice(0, S.open - 1).map((p, k) => `<button class="btn wide trade ${ing(k) < TRADE_UP ? 'short' : ''}" ${rar(k + 1)} data-trade="${k}" aria-label="Trade ${TRADE_UP} ${INGREDIENT[p][1]} for 1 ${INGREDIENT[ORDER[k + 1]][1]}">${ingTag(k, TRADE_UP)}<span>for</span>${ingTag(k + 1, 1)}<small>You have ${ing(k)}</small></button>`).join('')}`;
 function cook(id, k) {
   const i = ITEM[id], n = recipes(i.r).find(x => x[0] === k)[1]; if (ing(k) < n) { Sound.tap(); return toast(`You need ${n - ing(k)} more ${INGREDIENT[ORDER[k]][1]}. Fly at the ${PLACES[ORDER[k]].name.toLowerCase()} to find them.`, 3500); }
-  S.ing[ORDER[k]] -= n; const old = S.pieces[id]; complete(id); if (old) S.pieces[id] = old; addXp(2 + i.r * 2); Sound.good(); toast(`${i.name} is ready!`); hud(); drawSheet(); save();
+  S.ing[ORDER[k]] -= n; const old = S.pieces[id]; complete(id); if (old) S.pieces[id] = old; addXp(2 + i.r * 2); Sound.good(); toast(`${i.name} is ready!`); hud(); marks(); drawSheet(); save();
 }
 function dinnerRow(i) {
   const have = S.have[i.id] || 0;
@@ -316,7 +316,7 @@ function dock() {
   const d = $('dock');
   if (S.view === 'home') d.innerHTML = play ? '<button class="btn go wide" id="stop" data-do="stop">Stop playing</button>'
     : `<button class="btn go wide" data-do="town">Go outside</button><div class="needs"><div id="care" class="care" inert>${NEEDS.map(([k, n, c]) => `<button id="n-${k}" data-do="${k}">${ic(k)}${bar(0, 100, '', c)}<span>${n}</span></button>`).join('')}</div><button id="n-care" data-do="care" aria-expanded="false">${ic('care')}${bar(0, 100, '')}<span>Care</span></button><button data-do="cave">${ic('cave')}<i></i><span>9 Lives</span></button><button data-do="room">${ic('room')}<i></i><span>Room</span></button><button data-do="book">${ic('book')}<i></i><span>Finds</span></button><button data-do="shop">${ic('shop')}<i></i><span>Shop</span></button></div>`;
-  else if (S.view === 'town') d.innerHTML = `<div class="turn"><button class="btn go" data-do="shop" style="flex:2">Shop</button><button class="btn" data-do="home" style="flex:1">Home</button></div>`;
+  else if (S.view === 'town') d.innerHTML = `<div class="turn"><button class="btn go" data-do="shop" style="flex:1">Shop</button><button class="btn" data-do="kitchen" style="flex:1">Kitchen</button><button class="btn" data-do="home" style="flex:1">Home</button></div>`;
   else if (S.view === 'camp') d.innerHTML = '<button class="btn go wide" data-do="dive">Enter Nine Lives Below</button><div class="turn"><button class="btn" data-do="stall" style="flex:1">Boosts</button><button class="btn" data-do="home" style="flex:1">Home</button></div>';
   else d.innerHTML = '';
 }
