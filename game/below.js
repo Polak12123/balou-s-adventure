@@ -38,7 +38,58 @@ const Below = (() => {
     const k = cardOf(c), t = T(), live = !!t.fight, cost = k.stuck ? '-' : live ? costOf(t, c) : k.cost, times = live ? cardTimes(t, k) : k.times || 1;
     const main = `${k.hit ? `<em class="atk">${sg('attack')}${live ? cardHit(t, c) : k.hit}${times > 1 ? `<u>x${times}</u>` : ''}</em>` : ''}${k.flop ? `<em class="atk">${sg('attack')}${live ? cardHit(t, c) : '='}</em>` : ''}${k.block ? `<em class="def">${sg('defense')}${live ? cardBlock(t, k) : k.block}</em>` : ''}`;
     const rest = STATS.filter(([x]) => k[x]).map(([x, i]) => `<em>${sg(i)}${k[x]}</em>`).join(''), kind = k.kind === 'junk' ? 'Trouble' : k.hab ? 'Habit' : k.hit || k.flop ? 'Attack' : k.block ? 'Defense' : 'Trick';
-    return `<${attr ? 'button' : 'div'} class="bc ${k.kind} ${off ? 'off' : ''} ${cls}" ${attr} ${k.r >= 0 ? `style="--rc:${RARITY[k.r].color}"` : ''} aria-label="${k.name}, costs ${cost}. ${describe(c).join(' ').replace(/<[^>]+>/g, '')}"><span class="cost ${live && cost < k.cost ? 'less' : ''}">${cost}</span><b ${k.name.length > 8 ? `style="--fs:${Math.max(.1, 1.45 / k.name.length).toFixed(3)}"` : ''}>${k.name}</b><span class="art">${pic(cardPic(c.id))}</span><span class="kind">${kind}</span><span class="main">${main}</span><span class="rest">${rest}</span><span class="txt">${brief(c)}</span>${k.once && k.kind !== 'junk' ? '<i class="once">once</i>' : ''}${extra}</${attr ? 'button' : 'div'}>`;
+    return `<${attr ? 'button' : 'div'} class="bc ${k.kind} ${off ? 'off' : ''} ${cls}" data-c="${c.id}:${c.up || 0}" ${attr} ${k.r >= 0 ? `style="--rc:${RARITY[k.r].color}"` : ''} aria-label="${k.name}, costs ${cost}. ${describe(c).join(' ').replace(/<[^>]+>/g, '')}"><span class="cost ${live && cost < k.cost ? 'less' : ''}">${cost}</span><b ${k.name.length > 8 ? `style="--fs:${Math.max(.1, 1.45 / k.name.length).toFixed(3)}"` : ''}>${k.name}</b><span class="art">${pic(cardPic(c.id))}</span><span class="kind">${kind}</span><span class="main">${main}</span><span class="rest">${rest}</span><span class="txt">${brief(c)}</span>${k.once && k.kind !== 'junk' ? '<i class="once">once</i>' : ''}${extra}</${attr ? 'button' : 'div'}>`;
+  }
+
+  /* ---------- reading a card: point at it, or hold a finger on it ---------- */
+  const WORDS = {
+    exposed: ['Exposed', 'Takes 50% more damage. 1 less every turn.'], dizzy: ['Dizzy', 'Deals 25% less damage. 1 less every turn.'], tangle: ['Tangle', 'Loses that much Health every turn. Then it goes down by&nbsp;1.'],
+    strength: ['Strength', 'That much more damage with every hit.'], purr: ['Purr', 'That much Defense after every turn. Getting hurt takes 1 off.'], defense: ['Defense', 'Stops that much damage until your next turn.'],
+    habit: ['Habit', 'Play it once and it works for the whole fight.'], once: ['Once', 'Can be played once per fight.'], bean: ['Toe bean', 'A card that costs nothing and does 4 damage.'], kinds: ['Full Balou', 'Play a devious, a playful and a sweet card in one turn: 1 energy and 1 card.'],
+  };
+  // The full text of a card in short lines, and the words that need explaining. Numbers that are better or worse than usual get a colour.
+  function reading(c) {
+    const k = cardOf(c), t = T(), live = !!t.fight, out = [], w = [], num = (n, was) => `<b class="${n > was ? 'more' : n < was ? 'less' : ''}">${n}</b>`, word = id => { if (!w.includes(id)) w.push(id); return `<i>${WORDS[id][0]}</i>`; };
+    const who = k.all ? ' to everyone' : k.rnd ? ' to a random opponent' : '', times = live ? cardTimes(t, k) : k.times || 1;
+    if (k.hit) out.push(`Deal ${num(live ? cardHit(t, c) : k.hit, k.hit)} damage${who}${times > 1 ? ` ${times} times` : ''}.`); if (k.each) out.push('Hits once more for every card played before it this turn.');
+    if (k.flop) out.push(`Deal as much damage as Balou has ${word('defense')}${live ? `, now ${num(cardHit(t, c), 0)}` : ''}.`); if (k.zoom) out.push(`${k.zoom} more for every card played before it this turn.`); if (k.knots) out.push(`The ${word('tangle')} on the opponent counts as extra damage.`);
+    if (k.block) out.push(`Get ${num(live ? cardBlock(t, k) : k.block, k.block)} ${word('defense')}.`.replace('</b> ', '</b>&nbsp;')); if (k.stay) out.push('Defense stays for the next turn.');
+    if (k.tangle) out.push(`${k.all ? 'Give everyone' : 'Give'} ${num(live ? knot(t, k.tangle) : k.tangle, k.tangle)}&nbsp;${word('tangle')}.`); if (k.knot) out.push('Then double it.');
+    const to = k.all ? 'Everyone is' : 'The opponent is'; if (k.charm && k.dizzy) out.push(`${to} ${word('exposed')} for ${plural(k.charm, 'turn')} and ${word('dizzy')} for ${k.dizzy}.`); else if (k.charm) out.push(`${to} ${word('exposed')} for ${plural(k.charm, 'turn')}.`); else if (k.dizzy) out.push(`${to} ${word('dizzy')} for ${plural(k.dizzy, 'turn')}.`);
+    if (k.bold) out.push(`Get <b>${k.bold}</b> ${word('strength')}.`); if (k.purr) out.push(`Get <b>${k.purr}</b> ${word('purr')}.`); if (k.heal) out.push(`Heal ${num(live ? healing(t, k.heal) : k.heal, k.heal)}.`); if (k.sneak) out.push('The next attack does double damage.');
+    if (k.beans) out.push(`Get <b>${k.beans}</b> ${word('bean')} cards.`); if (k.draw) out.push(`Draw <b>${plural(k.draw, '</b>card', '</b>cards').replace(' </b>', '</b> ')}.`); if (k.energy) out.push(`Get <b>${k.energy}</b> energy.`); if (k.fish) out.push(`Find <b>${k.fish}</b> coins.`); if (k.free) out.push('All cards are free this turn.');
+    if (k.after) out.push(`If you played a <b class="${k.after[0]}">${k.after[0]}</b> card this turn: ${Object.entries(k.after[1]).map(([a, n]) => a === 'tangle' ? `${n}&nbsp;${word('tangle')}` : a === 'block' ? `${n} more Defense` : `draw ${plural(n, 'card')}`).join(', ')}.`);
+    if (k.text) { out.push(cap(k.text.replace('{n}', k.hab)) + '.'); for (const x of ['tangle', 'purr']) if (k.text.toLowerCase().includes(x)) word(x); if (k.text.includes('Full Balou')) word('kinds'); } if (k.count) out.push('Costs 1 less for every card played this fight.');
+    if (k.hab) w.unshift('habit'); else if (k.once && k.kind !== 'junk') word('once'); return { lines: out, words: w.slice(0, 4) };
+  }
+  // at: the middle of the small card. low: where the bottom of the large one goes; without it, the large one sits over the small one.
+  let peek = null, seen = '', mouse = null, still = false;
+  function showPeek(p) {
+    const key = p ? `${p.i ?? ''}|${p.c.id}:${p.c.up || 0}|${Math.round(p.x)}` : ''; peek = p; $('.peek')?.remove(); for (const e of root.querySelectorAll('.reading')) e.classList.remove('reading'); root.classList.toggle('peeking', !!p);
+    for (const e of root.querySelectorAll('.hand .bc')) { const d = p?.i >= 0 && !p.held ? +e.dataset.hand - p.i : 0; e.style.setProperty('--push', d ? `${Math.sign(d) * Math.max(6, 44 - Math.abs(d) * 10)}px` : '0px'); }
+    if (!p) { seen = ''; return; } p.el?.classList.add('reading');
+    const k = cardOf(p.c), t = T(), live = !!t.fight, cost = k.stuck ? '-' : live ? costOf(t, p.c) : k.cost, { lines, words } = reading(p.c), W = root.clientWidth, H = root.clientHeight, cw = Math.min(190, Math.round(W * .5)), tw = Math.min(170, W - cw - 30), box = document.createElement('div');
+    const type = k.kind === 'junk' ? 'Trouble' : `${cap(k.kind)} ${k.hab ? 'habit' : k.hit || k.flop ? 'attack' : k.block ? 'defense' : 'trick'}`, many = p.i >= 0 && needsTarget(k) && alive(t.fight).length > 1, tap = p.held ? 'Tap' : 'Click';
+    const hint = !(p.i >= 0) ? '' : k.stuck ? 'Can not be played' : !canPlay(t, p.c) ? 'Not enough energy' : p.held ? 'Slide up to play' : p.i !== chosen ? `${tap} to choose` : many ? `Now ${tap.toLowerCase()} an opponent` : `${tap} again to play`;
+    box.className = `peek ${seen === key ? '' : 'new'}`; box.innerHTML = `<div class="bc large ${k.kind}" style="--cw:${cw}px;${k.r >= 0 ? `--rc:${RARITY[k.r].color}` : ''}"><span class="cost ${live && cost < k.cost ? 'less' : ''}">${cost}</span><b ${k.name.length > 13 ? 'class="long"' : ''}>${k.name}</b><span class="art">${pic(cardPic(p.c.id))}</span><span class="kind">${type}</span><div class="says">${lines.map(x => `<p>${x}</p>`).join('')}</div>${hint ? `<span class="hint ${k.stuck || !canPlay(t, p.c) ? 'no' : ''}">${hint}</span>` : ''}</div>${words.length ? `<div class="words" style="width:${tw}px">${words.map(x => `<p><b>${WORDS[x][0]}</b>${WORDS[x][1]}</p>`).join('')}</div>` : ''}`;
+    root.append(box); seen = key; const big = box.firstChild, side = box.children[1], h = big.offsetHeight, room = tw + 16, left = Math.max(15, Math.min(W - cw - 10, p.x - cw / 2)), right = left + cw + room <= W - 2 || left + cw / 2 <= W / 2;
+    let x = left; if (side) x = right ? Math.min(left, W - cw - room - 4) : Math.max(left, room + 4); x = Math.max(15, x); const top = Math.max(62, Math.min(H - h - 12, p.low ? p.low - h : p.y - h / 2)); big.style.left = x + 'px'; big.style.top = top + 'px';
+    if (side) { side.style.left = (right ? x + cw + 12 : x - tw - 12) + 'px'; side.style.top = Math.max(62, Math.min(top + 2, H - side.offsetHeight - 10)) + 'px'; }
+  }
+  // Which card of the hand is at this spot. It goes by where the cards lie at rest, so nothing jumps when they move aside.
+  function slotAt(x, y) {
+    const h = $('.hand'); if (!h || locked) return -1; const r = h.getBoundingClientRect(), l = [...h.children]; if (y < r.top || y > r.bottom || !l.length) return -1; x -= r.left; let i = -1; l.forEach((e, n) => { if (x >= parseFloat(e.style.left)) i = n; });
+    return i < 0 || x > parseFloat(l[i].style.left) + l[i].offsetWidth + 4 ? -1 : i;
+  }
+  function peekHand(i, held) {
+    const e = root.querySelector(`[data-hand="${i}"]`), h = $('.hand'); if (!e) return showPeek(null); const s = root.getBoundingClientRect(), r = h.getBoundingClientRect();
+    showPeek({ i, held, el: held ? null : e, c: T().fight.hand[i], x: r.left - s.left + parseFloat(e.style.left) + e.offsetWidth / 2, low: held ? r.top - s.top - 4 : s.height - 8 });
+  }
+  function peekCard(e, held) { const [id, up] = e.dataset.c.split(':'), s = root.getBoundingClientRect(), r = e.getBoundingClientRect(); showPeek({ held, el: null, c: { id, up: +up }, x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2 }); }
+  // Looks again at what is under the mouse, also after the screen was drawn anew.
+  function hover() {
+    if (root.hidden || drag) return; if (!mouse || locked) return peek && !peek.held ? showPeek(null) : 0; const i = slotAt(mouse.x, mouse.y); if (i >= 0) { if (peek?.i !== i || !$('.peek')) peekHand(i); return; }
+    const e = document.elementFromPoint(mouse.x, mouse.y)?.closest('#below .bcards .bc'); if (!e) return peek ? showPeek(null) : 0; if (peek?.from !== e) { peekCard(e); peek.from = e; }
   }
 
   /* ---------- the top bar ---------- */
@@ -160,7 +211,7 @@ const Below = (() => {
     const sides = ['devious', 'playful', 'sweet'].map(s => `<i class="${s} ${f.sides?.[s] ? 'on' : ''}"></i>`).join(''), fresh = f.hand.length + ':' + f.turn !== handKey; handKey = f.hand.length + ':' + f.turn;
     return `<div class="marks2">${marks()}</div>${t.treats.length ? `<div class="treats">${treatButtons(t)}</div>` : ''}${says}
       <div class="fdock">
-        ${k ? `<div class="tell"><b>${k.name}</b> ${describe(f.hand[chosen]).join(' ')} <em>${!canPlay({ ...t, fight: f }, f.hand[chosen]) ? k.stuck ? '' : 'Not enough energy.' : needsTarget(k) && alive(f).length > 1 ? 'Now tap an opponent.' : 'Tap again to play.'}</em></div>` : ''}
+        ${k ? `<div class="tell"><b>${k.name}</b> ${describe(f.hand[chosen]).join(' ')} <em>${!canPlay({ ...t, fight: f }, f.hand[chosen]) ? k.stuck ? '' : 'Not enough energy.' : needsTarget(k) && alive(f).length > 1 ? `Now ${mouse ? 'click' : 'tap'} an opponent.` : `${mouse ? 'Click' : 'Tap'} again to play.`}</em></div>` : ''}
         <div class="frow"><div class="orb" aria-label="${f.energy} energy"><b>${f.energy}</b><span class="sides ${f.full ? 'full' : ''}" title="Devious, playful and sweet in one turn: Full Balou">${sides}</span></div>
           <div class="gear">${(t.gear || []).map(g => { const w = f.wait?.[g.slot] || 0, look = ITEM[S().decor[g.slot]] ? S().decor[g.slot] : g.id; return `<button data-power="${g.slot}" ${w || locked ? 'disabled' : ''} aria-label="${g.name}: ${addsText(g)}${w ? `. Ready in ${w}` : ''}"><i>${pic(itemSprite(look))}</i>${w ? `<b>${w}</b>` : `<span>${Object.keys(POWER_SIGN).filter(x => g[x]).slice(0, 3).map(x => sg(POWER_SIGN[x])).join('')}</span>`}</button>`; }).join('')}</div>
           <button class="btn go endbtn" data-b="endturn" ${locked ? 'disabled' : ''}>End turn</button></div>
@@ -175,10 +226,10 @@ const Below = (() => {
     let v; if (fight) v = { html: fightView() }; else if (sub) v = PAGES[sub.id](t); else v = VIEWS[t.phase](t);
     const same = view === name + (t?.row ?? '') + (sub?.id || ''), y = same ? $('.bbody')?.scrollTop : 0; view = name + (t?.row ?? '') + (sub?.id || '');
     root.className = `in-${name}`; root.innerHTML = `<div class="btop">${top()}</div>${v.html}`; if (y) $('.bbody').scrollTop = y;
-    const d = $('.fdock') || $('.bpanel') || $('.mapbar'); V.bot = Math.round(d.offsetTop / V.css); if (fight) { const m = $('.marks2'); m.innerHTML = marks(); } v.after?.(); G.save();
+    const d = $('.fdock') || $('.bpanel') || $('.mapbar'); V.bot = Math.round(d.offsetTop / V.css); if (fight) { const m = $('.marks2'); m.innerHTML = marks(); } v.after?.(); peek = null; hover(); G.save();
   }
   function show() {
-    const t = T(); G.measure(); G.nextSpeaker(); shown = null; locked = false; chosen = -1; sub = null; says = ''; look = ''; handKey = ''; fx = []; ghosts = []; me.dx = 0;
+    const t = T(); G.measure(); G.nextSpeaker(); shown = null; locked = false; chosen = -1; sub = null; says = ''; look = ''; drag = null; handKey = ''; fx = []; ghosts = []; me.dx = 0;
     if (!t) return draw();
     if (t.phase === 'map') { if (t.hp < t.max * .35) tell('mapHurt'); else if (t.bag.length > 1 && Math.random() < .5) tell('risk', t.bag.length); else if (t.row < 0 || Math.random() < .4) tell('map'); }
     if (['rest', 'stash', 'shop', 'event'].includes(t.phase) && !t.data?.meet && Math.random() < .4) tell(t.phase); if (t.phase === 'end') tell(t.data.how === 'sleepy' ? 'lost' : 'won');
@@ -265,13 +316,28 @@ const Below = (() => {
     if (d.power) { if (locked) return; const f = t.fight, l = usePower(t, d.power, f.foes.indexOf(alive(f).sort((a, b) => a.hp - b.hp)[0])); if (l) { banner(t.gear.find(g => g.slot === d.power).name); Sound.good(); playback(l, afterMove); } return; }
     if (d.foe) { if (locked) return; if (chosen >= 0) return play(chosen, +d.foe); return open('foe', { i: +d.foe }); }
   }
-  // Cards: tap to pick and tap again to play, or drag up onto someone.
+  // Cards: tap to pick and tap again to play, or drag up onto someone. Pointing at one, or holding a finger on it, shows it large.
   function listen() {
-    root.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) { if (chosen >= 0 && !e.target.closest('.fdock')) { const k = cardOf(T().fight.hand[chosen]); if (!needsTarget(k)) return play(chosen, 0); chosen = -1; draw(); } return; } Sound.wake(); if (b.dataset.hand) { if (e.detail === 0) pick(+b.dataset.hand); return; } press(b); });
-    root.addEventListener('pointerdown', e => { const c = e.target.closest('[data-hand]'); if (c && !locked) { Sound.wake(); drag = { i: +c.dataset.hand, x: e.clientX, y: e.clientY, el: c, id: e.pointerId }; } });
-    addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 9) drag.far = true; if (drag.far) { drag.el.style.transform = `translate(${dx}px,${dy}px)`; drag.el.style.transition = 'none'; drag.el.style.zIndex = 50; } });
-    addEventListener('pointerup', e => { if (!drag || e.pointerId !== drag.id) return; const { i, y, far } = drag; drag = null; if (!far) return pick(i); if (y - e.clientY > 70) { const f = T().fight, r = root.getBoundingClientRect(), x = (e.clientX - r.left) / V.css, xs = layout(f), near = f.foes.map((q, j) => [j, q.hp > 0 ? Math.abs(xs[j] - x) : 1e4]).sort((a, b) => a[1] - b[1])[0][0]; play(i, near); } else draw(); });
-    addEventListener('pointercancel', () => { if (drag) { drag = null; if (T()?.phase === 'fight') draw(); } });
+    root.addEventListener('click', e => { if (still) { still = false; return; } const b = e.target.closest('button'); if (!b) { if (chosen >= 0 && !e.target.closest('.fdock')) { const k = cardOf(T().fight.hand[chosen]); if (!needsTarget(k)) return play(chosen, 0); chosen = -1; draw(); } return; } Sound.wake(); if (b.dataset.hand) { if (e.detail === 0) pick(+b.dataset.hand); return; } press(b); });
+    root.addEventListener('pointerdown', e => {
+      still = false; const finger = e.pointerType === 'touch', i = slotAt(e.clientX, e.clientY); if (finger) mouse = null; if (i >= 0) { Sound.wake(); drag = { i, x: e.clientX, y: e.clientY, id: e.pointerId, finger }; if (finger) { const d = drag; d.wait = setTimeout(() => { if (drag === d && !d.far) { d.read = true; peekHand(d.i, true); } }, 160); } return; }
+      const c = finger && !locked && e.target.closest('.bcards .bc'); if (c) { const d = drag = { card: c, x: e.clientX, y: e.clientY, id: e.pointerId }; d.wait = setTimeout(() => { if (drag === d && c.isConnected) { still = true; peekCard(c, true); } }, 260); }
+    });
+    addEventListener('pointermove', e => {
+      if (e.pointerType !== 'touch') mouse = { x: e.clientX, y: e.clientY }; if (!drag) return e.pointerType !== 'touch' ? hover() : 0; if (e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (drag.card) return;
+      // Sideways goes along the cards, upwards takes the card out of the hand.
+      if (!drag.far && drag.finger && Math.abs(dx) > 9 && dy > -26) { const i = slotAt(e.clientX, drag.y); if (i >= 0 && (i !== drag.i || !drag.read)) { drag.i = i; drag.read = true; peekHand(i, true); } }
+      if (!drag.far && (drag.finger ? dy < -26 : Math.hypot(dx, dy) > 9)) { drag.far = true; showPeek(null); if (drag.finger) drag.x = e.clientX; }
+      const el = drag.far && root.querySelector(`[data-hand="${drag.i}"]`); if (el) { el.style.transform = `translate(${e.clientX - drag.x}px,${dy}px)`; el.style.transition = 'none'; el.style.zIndex = 50; }
+    });
+    const drop = () => { if (!drag) return null; const d = drag; clearTimeout(d.wait); drag = null; if (peek?.held) showPeek(null); return d; };
+    addEventListener('pointerup', e => {
+      if (!drag || e.pointerId !== drag.id) return; const { i, y, far, read, card } = drop(); if (card || locked || T()?.phase !== 'fight') return; if (read && !far) { chosen = i; return draw(); } if (!far) return pick(i);
+      if (y - e.clientY > 70) { const f = T().fight, r = root.getBoundingClientRect(), x = (e.clientX - r.left) / V.css, xs = layout(f), near = f.foes.map((q, j) => [j, q.hp > 0 ? Math.abs(xs[j] - x) : 1e4]).sort((a, b) => a[1] - b[1])[0][0]; play(i, near); } else draw();
+    });
+    addEventListener('pointercancel', () => { const d = drop(); if (d && !d.card && T()?.phase === 'fight') draw(); });
+    root.addEventListener('dragstart', e => e.preventDefault());   // or the browser drags the picture instead of the card
+    document.addEventListener('pointerleave', () => { mouse = null; hover(); }); root.addEventListener('scroll', () => { if (mouse) { if (peek) peek.from = null; hover(); } }, true); root.addEventListener('contextmenu', e => { if (e.target.closest('.bc')) e.preventDefault(); });
     addEventListener('keydown', e => { if (e.key === 'Escape' && !root.hidden) { if (sub) close(); else if (chosen >= 0) { chosen = -1; draw(); } } });
   }
 
