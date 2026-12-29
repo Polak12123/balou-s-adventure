@@ -32,44 +32,43 @@ const ITEMS = [
   ['boots', 'socks', 'Woolly socks', 0], ['boots', 'rainboots', 'Rain boots', 1], ['boots', 'booties', 'Leather booties', 2], ['boots', 'moonboots', 'Moon boots', 3], ['boots', 'thunder', 'Thunder paws', 4], ['boots', 'cloudboots', 'Cloud steps', 5],
   ['food', 'kibble', 'Kibble', -1], ['food', 'sardine', 'Sardine', 0], ['food', 'tuna', 'Tuna steak', 1], ['food', 'chicken', 'Roast chicken', 2], ['food', 'shrimp', 'Shrimp feast', 3], ['food', 'cake', 'Golden fish cake', 4], ['food', 'stardust', 'Stardust salmon', 5],
 ].map(([slot, id, name, r]) => ({ slot, id, name, r }));
-// Furniture and toys: a passive bonus in Nine Lives Below, for as long as it is in use at home.
-const BONUS = {
-  palace: { keep: 1, hp: 3 }, mat: { hp: 1 }, shelf: { hp: 1 }, bridge: { pounce: 1, hp: 3 }, lifetree: { bloom: 1, hp: 4 },
-  berry: { hp: 1 }, honey: { hp: 2 }, forest: { hp: 2 }, stars: { luck: 1 }, aurora: { luck: 2 }, galaxy: { still: 1, hp: 5 },
-  fishrug: { fishy: 25 }, paw: { swat: 1 }, rainbow: { hp: 4 }, moon: { hp: 5 }, sunrug: { sun: 1, hp: 3 },
-  box: { hp: 2 }, basket: { hp: 4 }, laundry: { hp: 2, fluff: 2 }, hammock: { heal: 2 }, royal: { train: 1 }, ship: { plunder: 1, hp: 5 }, cloudbed: { hp: 10, revive: 1 },
-  post: { pounce: 1 }, castle: { fluff: 4 }, tower: { perch: 1 },
-  grass: { heal: 1 }, palm: { hp: 3 }, cactus: { hp: 1 }, cherry: { heal: 2 }, bonsai: { heal: 2, hp: 3 },
-  picture: { fishy: 20 }, lights: { dizzy: 1 }, clock: { fluff: 3 }, moonlamp: { luck: 2 }, golden: { gold: 1, hp: 4 },
-  feather: { hp: 1 }, yarn: { fluff: 1 }, mouse: { pounce: 1 }, butterfly: { swat: 1 }, ufo: { train: 1 }, star: { wish: 1 },
+// ---------- What upgrades do in Nine Lives Below. The numbers grow with every level, and nothing is ever lost on the way up. ----------
+// Furniture is passive. Every kind has one bonus: [name, how much per level]. Every new rarity makes all of it LEAP stronger.
+const LEAP = .1;
+const SLOT_BONUS = { wall: ['hp', .6], rug: ['healUp', 1], bed: ['fluffUp', 1], corner: ['hitUp', 1], plant: ['heal', .15], art: ['fishy', .3], toy: ['luckUp', 1] };
+// Gear is active: one power for every kind, tapped during a fight, for free. str is how much stronger each level makes its numbers.
+// adds: what comes on top at each rarity. The legendary and godlike ones exist nowhere else. wait: turns before it can be used again, by rarity.
+const GEAR_POWER = {
+  collar: { base: { block: 5 }, adds: [{}, { dizzy: 1 }, { draw: 1 }, { energy: 1 }, { befriend: 22 }] },
+  cape: { base: { heal: 4 }, adds: [{}, { bold: 1 }, { draw: 1 }, { dodge: 1 }, { royal: 2 }, { copy: 1, energy: 2 }] },
+  boots: { base: { hit: 4 }, adds: [{}, { charm: 1 }, { block: 3 }, { draw: 1 }, { storm: 2 }, { air: 1 }] },
 };
-// Gear: a power you tap during a fight. It costs no energy.
-// wait: turns until it can be used again, 0 means once per fight. The rest works like on a card, see trip.js.
-const POWERS = {
-  oldcollar: { name: 'Shake it off', text: '4 fluff', wait: 0, block: 4 }, bellcollar: { name: 'Jingle', text: 'Make everyone dizzy', wait: 0, all: 1, dizzy: 1 }, fishbone: { name: 'Treasure nose', text: '4 coins and draw 1 card', wait: 4, fish: 4, draw: 1 },
-  starcollar: { name: 'Star power', text: '1 extra energy', wait: 3, energy: 1 }, heartcollar: { name: 'Make a friend', text: 'One animal leaves. A big one calms by 22', wait: 5, befriend: 22 },
-  bandana: { name: 'Bandit swipe', text: 'Calm one animal by 5', wait: 0, hit: 5 }, strawhat: { name: 'Shady nap', text: 'Heal 3 courage', wait: 0, heal: 3 }, wizard: { name: 'Abracadabra', text: 'Draw 2 cards', wait: 4, draw: 2 },
-  mooncape: { name: 'Vanish', text: 'The next hit misses', wait: 4, dodge: 1 }, crown: { name: 'Royal order', text: 'Draw 2 and get energy for your whole hand', wait: 4, early: 2, royal: 1 }, halo: { name: 'The First Cat', text: 'Copy your hand and get 4 energy', wait: 4, copy: 1, energy: 4 },
-  socks: { name: 'Silent paws', text: 'Draw 1 card', wait: 0, draw: 1 }, rainboots: { name: 'Puddle splash', text: 'Calm everyone by 5', wait: 0, all: 1, hit: 5 }, booties: { name: 'Boot kick', text: 'Calm one animal by 8', wait: 4, hit: 8 },
-  moonboots: { name: 'Moon jump', text: '12 fluff', wait: 3, block: 12 }, thunder: { name: 'Thunder', text: 'Calm everyone by 2 per card in your hand', wait: 3, all: 1, storm: 2 }, cloudboots: { name: 'Walk on air', text: 'Nothing can hit Balou until his next turn', wait: 4, air: 1 },
+const GEAR_STR = .012, GEAR_WAIT = [6, 5, 5, 4, 4, 4];
+const ADD_TEXT = { block: n => `${n} fluff`, heal: n => `heal ${n}`, hit: n => `calm everyone by ${n}`, dizzy: () => 'everyone gets dizzy', charm: () => 'everyone gets charmed', draw: n => `draw ${n}`, energy: n => `${n} energy`, bold: n => `${n} bold`, dodge: () => 'the next hit misses',
+  befriend: n => `one animal leaves as a friend, a big one calms by ${n}`, royal: n => `draw ${n} and get energy for your whole hand`, storm: n => `calm everyone by ${n} for each card in your hand`, copy: () => 'copy your whole hand', air: () => 'nothing can hit Balou until his next turn' };
+const addsText = k => Object.keys(ADD_TEXT).filter(x => k[x]).map(x => ADD_TEXT[x](k[x])).join(', ');
+// Legendary and godlike items each have a power that nothing else in the game has, and it grows too. p goes from 0 at level 1 to 1 at level 100.
+const SPECIAL = {
+  palace: ['Thick walls', p => ({ keep: 40 + 30 * p })], sunrug: ['Sunbeam', p => ({ sun: 2 + 2 * p })], ship: ['Treasure hunt', p => ({ plunder: 1 + p })], tower: ['High ground', p => ({ perch: 1 + .75 * p })], lifetree: ['Full bloom', p => ({ bloom: 60 + 60 * p })],
+  golden: ['Golden touch', p => ({ gold: 60 + 90 * p })], star: ['Wish', p => ({ wish: 2 + Math.floor(p * 2) })], galaxy: ['Time stands still', p => ({ still: 1 + .5 * p })], cloudbed: ['Nine lives', p => ({ revive: 40 + 60 * p })],
+  heartcollar: ['Make a friend'], crown: ['Royal order'], thunder: ['Thunder'], halo: ['The First Cat'], cloudboots: ['Walk on air'], cake: ['Birthday feast'], stardust: ['Perfect day'],
 };
-// Legendary and godlike items each have a power that nothing else in the game has. These are the names of the furniture ones.
-const SPECIAL = { palace: 'Thick walls', lifetree: 'Full bloom', sunrug: 'Sunbeam', ship: 'Treasure hunt', tower: 'High ground', golden: 'Golden touch', star: 'Wish', galaxy: 'Time stands still', cloudbed: 'Nine lives', cake: 'Birthday feast', stardust: 'Perfect day' };
+const BONUS = {};   // gifts from friends, see friends.js
+const round = n => Math.round(n * 10) / 10, orMore = (n, one, two) => n % 1 > .004 ? `${one} (${Math.round(n % 1 * 100)}% chance of ${two})` : one;
 const BONUS_TEXT = {
-  keep: () => 'Half of the fluff stays for the next turn', bloom: () => 'Healing counts double', fluffUp: n => `+${n}% fluff`, hitUp: n => `+${n}% calm`, powUp: n => `+${n}% gear powers and healing`,
-  sun: n => `Heal ${n} at the start of every turn`, plunder: () => 'Big trouble and bosses give 1 more find', perch: n => `Draw ${n} more card every turn`, gold: () => 'Double coins', wish: () => 'Everyone starts charmed',
-  still: () => 'Animals skip their first turn', feast: n => `+${n} courage`,
-  hp: n => `+${n} courage`, luck: n => `+${n} luck`, fishy: n => `+${n}% coins`, swat: n => `Swat +${n}`, pounce: n => `Pounce +${n}`, draw: n => `+${n} card on turn 1`,
-  fluff: n => `Start with ${n} fluff`, bold: n => `Start with ${n} bold`, heal: n => `Heal ${n} after a win`, dizzy: () => 'Others start dizzy', energy: n => `+${n} energy on turn 1`,
-  train: n => `${n} card starts better`, dodge: () => 'First hit misses', revive: () => 'Get up once after failing',
+  hp: n => `+${n} courage`, hitUp: n => `cards calm ${n}% more`, fluffUp: n => `cards give ${n}% more fluff`, healUp: n => `+${n}% healing`, heal: n => `heal ${n} after a win`, fishy: n => `+${n}% gold`, luckUp: n => `+${n} luck`, luck: n => `+${n * 65} luck`,
+  keep: n => `${Math.round(n)}% of the fluff stays for the next turn`, sun: n => `heal ${round(n)}% at the start of every turn`, plunder: n => orMore(n, 'big trouble and bosses give 1 more piece', 'another one'), perch: n => orMore(n, 'draw 1 more card every turn', 'another one'), bloom: n => `all healing works ${Math.round(n)}% better`,
+  gold: n => `${Math.round(n)}% extra gold on top`, wish: n => `everyone starts charmed for ${n} turns`, still: n => orMore(n, 'animals skip their first turn', 'another one'), revive: n => `get up once after failing, with ${Math.round(n)}% courage`,
+  feast: n => `+${n} courage`, swat: n => `Swat +${n}`, pounce: n => `Pounce +${n}`, draw: n => `+${n} card on turn 1`, fluff: n => `start with ${n} fluff`, bold: n => `start with ${n} bold`, dizzy: () => 'others start dizzy', energy: n => `+${n} energy on turn 1`, train: n => `${n} card starts better`, dodge: () => 'first hit misses',
 };
-const bonusText = b => Object.entries(b || {}).filter(([, n]) => n).map(([k, n]) => BONUS_TEXT[k](n)).join(', ');
-// What an item does, in words.
-const effectText = id => SPECIAL[id] ? `${SPECIAL[id]}: ${id === 'cake' ? 'eat it for 15 courage on the next trip below' : id === 'stardust' ? 'play, cuddles and sleep stay up as long as he is full' : bonusText(BONUS[id])}` : POWERS[id] ? `${POWERS[id].name}: ${POWERS[id].text[0].toLowerCase()}${POWERS[id].text.slice(1)}` : bonusText(BONUS[id]);
-// The same text with the strength it has now. up: how many percent stronger.
-const powerText = (id, up = 0) => { const k = POWERS[id], n = k.hit || k.heal || k.block || k.storm || k.befriend; return n && up ? k.text.replace(n, Math.round(n * (1 + up / 100))) : k.text; };
-const waitText = id => POWERS[id].wait ? `Again after ${POWERS[id].wait} turns` : 'Once per fight';
-const isSpecial = id => !!SPECIAL[id] || !!POWERS[id] && ITEM[id].r > 3;
+const bonusList = b => Object.entries(b || {}).filter(([k, n]) => n && BONUS_TEXT[k]).map(([k, n]) => BONUS_TEXT[k](n)), bonusText = b => bonusList(b).join(', ');
+const isSpecial = id => !!SPECIAL[id];
+// What an item brings when it is unlocked, in words.
+const effectText = id => {
+  const i = ITEM[id], g = GEAR_POWER[i.slot], sp = SPECIAL[id];
+  const t = id === 'cake' ? 'eat it for 15 courage on the next trip below' : id === 'stardust' ? 'play, cuddles and sleep stay up as long as he is full' : g && i.r >= 0 ? addsText(i.r ? g.adds[i.r] : g.base) : sp ? bonusText(sp[1](0)) : bonusText(BONUS[id]);
+  return sp ? `${sp[0]}: ${t}` : t && t[0].toUpperCase() + t.slice(1);
+};
 const ITEM = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 const FINDS = ITEMS.filter(i => i.r >= 0);
 // Upgrades. Every kind of item has one level: 1 to 100 is common, 101 to 200 rare, and so on. Level 0 is what Balou starts with.
@@ -80,9 +79,17 @@ const isLead = id => ITEM[id].slot === 'food' || PATH[ITEM[id].slot][ITEM[id].r]
 const topLevel = slot => PATH[slot].length * LEVELS;
 const levelName = n => n ? `${RARITY[Math.ceil(n / LEVELS) - 1].name} ${(n - 1) % LEVELS + 1}` : 'Not upgraded yet';
 const levelCost = n => { const [a, b] = RARITY[Math.floor(n / LEVELS)].cost; return Math.round(a + (b - a) * (n % LEVELS) / (LEVELS - 1)); };   // from level n to n + 1
-// What the levels give in Nine Lives Below. Furniture: courage, one for every 10 levels. Gear: percent, one for every level.
-const LEVEL_BONUS = { collar: ['fluffUp', 1], cape: ['powUp', 1], boots: ['hitUp', 1] };
-const levelBonus = (slot, n) => LEVEL_BONUS[slot] ? { [LEVEL_BONUS[slot][0]]: n * LEVEL_BONUS[slot][1] } : { hp: Math.floor(n / 10) };
+const tierOf = n => Math.ceil(n / LEVELS) - 1, leap = n => n * (1 + LEAP * Math.max(0, tierOf(n)));
+const levelBonus = (slot, n) => { const [k, per] = SLOT_BONUS[slot] || []; if (!k || !n) return {}; const v = leap(n) * per; return { [k]: ['hp', 'heal'].includes(k) ? Math.max(1, Math.floor(v)) : round(v) }; };
+// How far an item is on its way from level 1 to 100 of its own rarity.
+const grown = (id, n) => Math.max(0, Math.min(1, (n - ITEM[id].r * LEVELS - 1) / (LEVELS - 1)));
+// The power of a kind of gear at level n. owned: legendary and godlike items he already has from before there were levels.
+function gearPower(slot, n, owned = []) {
+  if (!n) return null; const { base, adds } = GEAR_POWER[slot], tier = tierOf(n), up = 1 + leap(n) * GEAR_STR, k = { slot, id: PATH[slot][tier][0], power: 1, all: 1, wait: GEAR_WAIT[tier] };
+  for (const part of [base, ...adds.filter((_, r) => r <= tier || r > 3 && owned.includes(PATH[slot][r][0]))]) for (const x in part) k[x] = (k[x] || 0) + part[x];
+  for (const x of ['block', 'heal', 'hit', 'befriend', 'storm']) if (k[x]) k[x] = Math.round(k[x] * up);
+  k.name = ITEM[k.id].name; return k;
+}
 // How many hours Balou stays full after a meal, from kibble (r: -1) up to godlike. His food does not go down in that time.
 const FULL_HOURS = [.5, 1, 2, 3, 6, 12, 24];
 const fullHours = i => FULL_HOURS[i.r + 1];
@@ -127,7 +134,7 @@ const TIPS = {
   fun: { felix: ["Play play play! Wave a toy, hold it still, then BAM!"], mickey: ["Play with him. Above 60 play he gets 5 extra courage below, and I get some peace."] },
   fresh: { felix: ["New stuff! Put it up, I want to climb on it!"], mickey: ["There is something new to place. Have a look under Room."] },
   ready: { felix: ["Balou looks ready. Race you to Nine Lives Below!", "Let's go outside! Last one there is a goose!", "Legendary things exist. I chased one once!"],
-    mickey: ["Everything looks good. You could go outside now.", "Below, you can go home between rooms. No shame in that.", "Furniture always helps below. Gear only helps if you tap it."] },
+    mickey: ["Everything looks good. You could go outside now.", "Below, you can go home between rooms. No shame in that.", "Furniture always helps below. Gear only helps if you tap it.", "Every level counts. Even the small ones."] },
   town: { felix: ["Pick a place and FLY! The sparkly one pays double!", "Further means more coins. Go go go!"], mickey: ["The sparkle marks a lucky place. Coins count double there.", "Every 25 gates, a gate is worth one coin more.", "Every place has its own coins. Tap a place to see what they are for."] },
   fly: { felix: ["Flap!"], mickey: ["Small taps."] },
   flown: { felix: ["AGAIN! AGAIN!", "You were so close! Closer than last time! Probably!", "I would have flown into the first one. On purpose."], mickey: ["Calm taps. It is not a race.", "Look at the next gate, not at Balou.", "Gear first, wallpaper later. That is my advice.", "Missing a piece? Find it in Nine Lives Below, or buy it with gold."] },
