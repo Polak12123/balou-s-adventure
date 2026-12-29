@@ -231,7 +231,7 @@ function toBed() {
   if (S.needs.rest > 96) { Sound.meow(); return toast('Balou is wide awake!'); }
   run([walkTo(() => spot().bed, 58), act(() => { S.sleeping = true; cat.pose = 'sleep'; Sound.purr(); ui(); save(); })]);
 }
-function wakeUp(t) { S.sleeping = false; cat.y = spot().bed[1]; Object.assign(cat, { job: null, busy: false, pose: 'sit' }); idleAt = clock + 2; Sound.meow(); toast(t); ui(); save(); }
+function wakeUp(t) { S.sleeping = false; cat.y = Math.max(spot().y0, spot().bed[1] + 34); Object.assign(cat, { job: null, busy: false, pose: 'sit' }); idleAt = clock + 2; Sound.meow(); toast(t); ui(); save(); }
 
 /* ================= top and bottom of the screen ================= */
 function hud() {
