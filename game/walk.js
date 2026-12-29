@@ -2,7 +2,7 @@
 // It goes on until the hearts are gone, and everything he found is his to keep.
 const Walk = {
   s: null, onEvent: () => {},
-  start(place, luck, home) { this.s = { place, luck, home, bonus: {}, bag: [], row: 0, px: 0, hearts: WALK.hearts, fish: 0, objs: [], next: 60, sinceBlock: 0, hop: -1, slide: 0, dry: 0, early: 0, land: 0, safe: 0, blocks: 0, pops: [] }; },
+  start(place, luck, home) { this.s = { place, luck, home, bonus: {}, bag: [], stop: null, route: '', time: 0, forkAt: WALK.fork, eventAt: 0, event: '', forks: 0, games: Math.random() < .5 ? 1 : 0, baseLuck: luck, row: 0, px: 0, hearts: WALK.hearts, fish: 0, objs: [], next: 60, sinceBlock: 0, hop: -1, slide: 0, dry: 0, early: 0, land: 0, safe: 0, blocks: 0, pops: [] }; },
   metres() { return Math.floor(this.s.px / 12); },
   ground: () => Math.round(V.top + (V.bot - V.top) * .8),
   catX: () => Math.round(V.w * .24),
@@ -10,9 +10,9 @@ const Walk = {
   speed() { return WALK.speed[0] + (WALK.speed[1] - WALK.speed[0]) * Math.min(1, this.metres() / WALK.fullSpeedAt); },
   // Only the middle of an obstacle hurts, so brushing past the edge is fine.
   half: o => walkSprite(o.id).width * .22 + 3,
-  hop() { const s = this.s; if (s.slide > 0 && s.slide > WALK.slide - .12) return; s.slide = 0; if (s.hop >= 0) { s.early = WALK.hop.buffer; return; } s.hop = 0; s.early = 0; for (const o of s.objs) o.late && o.kind === 'block' && (o.late = 0, o.hit = true); this.onEvent('hop'); },
+  hop() { const s = this.s; if (s.stop) return; if (s.slide > 0 && s.slide > WALK.slide - .12) return; s.slide = 0; if (s.hop >= 0) { s.early = WALK.hop.buffer; return; } s.hop = 0; s.early = 0; for (const o of s.objs) o.late && o.kind === 'block' && (o.late = 0, o.hit = true); this.onEvent('hop'); },
   // Sliding also works in mid-air: Balou drops straight down.
-  slide() { const s = this.s; if (!s || s.over) return; s.hop = -1; s.early = 0; s.slide = WALK.slide; for (const o of s.objs) if (o.late && o.kind === 'over') { o.late = 0; o.hit = true; } this.onEvent('slide'); },
+  slide() { const s = this.s; if (!s || s.over || s.stop) return; s.hop = -1; s.early = 0; s.slide = WALK.slide; for (const o of s.objs) if (o.late && o.kind === 'over') { o.late = 0; o.hit = true; } this.onEvent('slide'); },
   nextTrouble() { return this.s.objs.filter(o => (o.kind === 'block' || o.kind === 'over') && !o.hit && o.x > this.catX()).sort((a, b) => a.x - b.x)[0]; },
   spawn() {
     const s = this.s, p = PLACES[s.place], chance = { ...WALK.spawn };
@@ -20,6 +20,7 @@ const Walk = {
     if (s.sinceBlock < v * 1.75) chance.block = chance.over = 0;
     if (s.sinceBlock > v * 4.5) chance.search = chance.quick = 0;
     if (s.hearts < 3) chance.heart *= 1.8;
+    if (s.route === 'calm') { chance.block *= .4; chance.over *= .4; } if (s.route === 'busy') { chance.block *= 1.4; chance.over *= 1.4; chance.sparkle *= 2; }
     let x = Math.random() * Object.values(chance).reduce((a, b) => a + b), kind; for (kind in chance) if ((x -= chance[kind]) < 0) break;
     const o = { kind, x: V.w + 24, y: 0, t: 0, id: kind === 'block' ? pickOne(p.block) : kind === 'over' ? pickOne(p.over) : kind === 'search' ? pickOne(p.search) : kind === 'quick' ? p.quick[0] : 'heart' };
     if (kind === 'block' || kind === 'over') { s.sinceBlock = 0; s.blocks++; o.n = s.blocks; }
@@ -36,13 +37,25 @@ const Walk = {
     if (o.move === 'leap') return Math.abs(Math.sin(o.t * 2.6)) * 62;
     return o.move === 'scurry' ? 2 : 0;
   },
+  // Balou has reached the end of a game: hand out the reward and stroll on.
+  finish(score) {
+    const s = this.s, x = this.catX(), y = this.ground() - 70, id = s.stop.id; s.stop = null; s.route = ''; s.luck = s.baseLuck; s.eventAt = 0; s.forkAt = s.time + WALK.fork; s.next = 70; s.sinceBlock = 0; s.safe = Math.max(s.safe, .8);
+    if (score >= 2) { const f = rollFind(s, s.home, s.luck + (score > 2 ? 1 : 0), score > 2 ? 1 : 0); s.bag.push(f); s.pops.push({ x, y, t: 0, item: f }); this.onEvent('find', f); }
+    if (score) { const n = score * 2 + between(0, 2); s.fish += n; this.onEvent('fish', n); } else if (id === 'sneak') { s.hearts--; s.safe = 1.3; this.onEvent('hurt'); if (s.hearts <= 0) { s.over = true; this.onEvent('over'); } }
+    this.onEvent('stopped', [id, score]);
+  },
   update(dt) {
     const s = this.s; if (!s || s.over) return;
+    for (const p of s.pops) p.t += dt; s.pops = s.pops.filter(p => p.t < 1.5);
+    if (s.stop) return Stops.update(dt);
+    // Before a stop nothing new appears, and Balou first gets past what is still ahead.
+    s.time += dt; const due = s.eventAt && s.time >= s.eventAt ? s.event : s.time >= s.forkAt ? 'fork' : '';
+    if (due && s.hop < 0 && s.slide <= 0 && !s.objs.some(o => (o.kind === 'block' || o.kind === 'over') && o.x > this.catX() - 30)) { s.objs = []; return Stops.begin(due); }
     const m = this.metres(), dx = this.speed() * dt;
     s.px += dx; s.next -= dx; s.sinceBlock += dx; s.safe = Math.max(0, s.safe - dt); s.row = Math.min(7, m / 70);
     s.early = Math.max(0, s.early - dt); s.land = Math.max(0, s.land - dt); s.slide = Math.max(0, s.slide - dt);
     if (s.hop >= 0 && (s.hop += dt) >= WALK.hop.time) { s.hop = -1; s.land = .15; if (s.early > 0) this.hop(); }
-    if (s.next <= 0) this.spawn();
+    if (s.next <= 0 && !due) this.spawn();
     for (const o of s.objs) {
       o.t += dt; if (o.kind !== 'sparkle') o.x -= dx * (o.move === 'fall' ? .4 : 1) + (o.v || 0) * 55 * dt * (o.move === 'fall' ? 0 : 1);
       if (o.kind === 'sparkle' && o.t > 1.7 || o.move === 'fall' && this.height(o) < -4 || o.x < -30) o.gone = true;
@@ -52,10 +65,10 @@ const Walk = {
         o.late = 0; o.hit = true; if (!s.safe) { s.hearts--; s.safe = 1.3; this.onEvent('hurt'); if (s.hearts <= 0) { s.over = true; this.onEvent('over'); return; } }
       }
     }
-    s.objs = s.objs.filter(o => !o.gone); for (const p of s.pops) p.t += dt; s.pops = s.pops.filter(p => p.t < 1.5);
+    s.objs = s.objs.filter(o => !o.gone);
   },
   tap(x, y) {
-    const s = this.s; if (!s || s.over) return;
+    const s = this.s; if (!s || s.over || s.stop) return;
     // Low taps always hop, and so does any tap while an obstacle is right in front of him.
     const g = this.ground(), soon = s.objs.some(o => o.kind === 'block' && !o.hit && o.x > this.catX() - 5 && o.x - this.catX() - this.half(o) < this.speed() * .45), next = this.nextTrouble();
     // With something to slide under coming up, wait and see if this becomes a swipe.
@@ -80,7 +93,7 @@ const Walk = {
     const n = o.kind === 'quick' ? between(2, 4) : between(1, 3); s.fish += n; s.pops.push({ x: o.x, y, t: 0, icon: 'fish', text: '+' + n }); this.onEvent('fish', n);
   },
   draw(t) {
-    const s = this.s, g = this.ground(), cx = this.catX(); this.back(s.place, s.px, g, t);
+    const s = this.s, g = this.ground(), cx = this.catX(); if (s.stop) return Stops.draw(t); this.back(s.place, s.px, g, t);
     for (const o of s.objs) if (o.kind === 'search') { const sp = walkSprite(o.id), wob = o.done && o.t && Math.floor(t * 14) % 2 && s.pops.some(p => Math.abs(p.x - o.x) < 40) ? 1 : 0; shadow(o.x, g - 7, sp.width / 2 - 2); V.g.globalAlpha = o.done ? .6 : 1; stand(sp, o.x + wob, g - 6); V.g.globalAlpha = 1; }
     for (const o of s.objs) if (o.kind === 'block') { const sp = walkSprite(o.id); stand(sp, o.x, o.id === 'gap' ? g + 13 : o.id === 'puddle' ? g + 6 : g + 5); const eta = (o.x - cx - this.half(o)) / this.speed(); if (!o.hit && s.hop < 0 && eta > -.05 && eta < .38) this.arrow(cx, g - 62, -1); }
     for (const o of s.objs) if (o.kind === 'over') { const eta = (o.x - cx - this.half(o)) / this.speed(); this.frame(o, g); stand(walkSprite(o.id), o.x, g - 17); if (!o.hit && s.slide <= 0 && eta > -.05 && eta < .38) this.arrow(cx, g - 62, 1); }

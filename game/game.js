@@ -103,7 +103,7 @@ function nextLine() { talk.shift(); talkT = clock + 2.8; if (talk.length) speech
 const mark = () => `<span class="pickme">${pic(portrait(tipWho))}</span>`;
 function autoTip(again) {
   const n = S.needs;
-  if (S.view === 'walk') return tip(Walk.s.hearts === 1 ? 'walkHurt' : 'walk', '', again);
+  if (S.view === 'walk') return tip(Walk.s.stop ? { fork: 'fork', sneak: 'sneak' }[Walk.s.stop.id] || 'game' : Walk.s.hearts === 1 ? 'walkHurt' : 'walk', '', again);
   if (S.view === 'town') return tip(n.rest < WALK.rest ? 'townTired' : 'town', '', again);
   if (S.view === 'dungeon') {
     const t = S.trip; if (t.phase === 'map') return t.hp < t.max * .35 ? tip('mapHurt', '', again) : t.bag.length > 1 ? tip('risk', t.bag.length, again) : tip('map', '', again);
@@ -129,6 +129,7 @@ let clock = 0, idleAt = 3, happyUntil = 0, bowl = null, play = null, stroke = 0,
 const popUp = (id, x, y) => pops.push({ id, x, y, t: 0 });
 // A job is a list of steps. Each step runs every frame and returns true once it is finished.
 const run = (steps, busy = true) => { cat.job = steps; cat.busy = busy; cat.hop = 0; };
+addEventListener('keyup', e => { if (e.key === ' ') Stops.up(); });
 const walkTo = (at, speed = 48) => dt => {
   const [x, y] = typeof at === 'function' ? at() : at, dx = x - cat.x, dy = y - cat.y, d = Math.hypot(dx, dy), st = speed * dt;
   if (d <= st) { cat.x = x; cat.y = y; cat.pose = 'sit'; return true; }
@@ -191,12 +192,13 @@ function hud() {
   $('hud').innerHTML = `<div class="me"><b>Balou</b>${bar(l.x, l.n, `Friend level ${l.l}`, '#d98a00')}</div><button class="chip" data-do="sound" aria-label="Sound ${S.sound ? 'on' : 'off'}">${ic(S.sound ? 'on' : 'off')}</button>${chip('fish', S.fish, 'aria-label="Fish"')}`;
   for (const [k] of NEEDS) { const b = $('n-' + k); if (b) { b.querySelector('i').style.width = S.needs[k] + '%'; b.classList.toggle('low', S.needs[k] < 30 && !S.sleeping); b.setAttribute('aria-label', `${b.innerText.trim()}, ${Math.round(S.needs[k])} percent`); } }
 }
+const walkHint = () => { const id = Walk.s?.stop?.id; return id === 'fork' ? 'Which way should Balou go? Tap a sign.' : id ? GAMES[id].hint : 'Tap things to search. Tap an empty spot to jump, swipe down to slide.'; };
 function dock() {
   const d = $('dock');
   if (S.view === 'home') d.innerHTML = play ? '<button class="btn go wide" id="stop" data-do="stop">Stop playing</button>'
     : `<button class="btn go wide" data-do="town">Go outside</button><div class="needs">${NEEDS.map(([k, n, c]) => `<button id="n-${k}" data-do="${k}">${ic(k)}${bar(0, 100, '', c)}<span>${k === 'rest' && S.sleeping ? 'Wake' : n}</span></button>`).join('')}<button data-do="room">${ic('room')}<i></i><span>Room</span></button><button data-do="book">${ic('book')}<i></i><span>Finds</span></button></div>`;
   else if (S.view === 'town') d.innerHTML = `<div class="turn"><span class="energy" id="restnow" style="flex:1">Rest: ${Math.round(S.needs.rest)} of 100</span><button class="btn" data-do="home">Back home</button></div>`;
-  else if (S.view === 'walk') d.innerHTML = '<div class="turn"><span id="hint">Tap things to search. Tap an empty spot to jump, swipe down to slide.</span><button class="btn" data-do="walkhome">Go home</button></div>';
+  else if (S.view === 'walk') d.innerHTML = `<div class="turn"><span id="hint">${walkHint()}</span><button class="btn" data-do="walkhome">Go home</button></div>`;
   else if (S.trip?.phase === 'fight') fightDock(); else d.innerHTML = '';
 }
 // Works out how many big pixels fit, and where the free space between the menus is.
@@ -212,7 +214,9 @@ function ui() { hud(); dock(); autoTip(); hud(); measure(); marks(); }
 function marks() {
   const m = $('marks');
   if (S.view === 'town') m.innerHTML = Object.entries(PLACES).map(([id, p]) => { const [x, y] = placeXY(id); return `<button class="place ${id === S.hot ? 'hot' : ''}" data-place="${id}" style="left:${x * V.css}px;top:${y * V.css}px;height:${(V.bot - V.top) * V.css * .25}px"><span>${p.name}</span></button>`; }).join('');
-  else if (S.view === 'dungeon' && S.trip.phase === 'fight') foeMarks(); else m.innerHTML = '';
+  else if (S.view === 'dungeon' && S.trip.phase === 'fight') foeMarks();
+  else if (S.view === 'walk' && Walk.s?.stop?.routes) m.innerHTML = `<div class="signs">${Walk.s.stop.routes.map((r, i) => { const who = ['mickey', 'felix'][i], says = S.advisor === 'both' || S.advisor === who; return `<button class="btn sign" data-route="${i}"><span><b>${r.name}</b><small>${r.text}</small></span>${says ? `<i aria-label="${ADVISORS[who]}'s pick">${pic(portrait(who))}</i>` : ''}</button>`; }).join('')}</div>`;
+  else m.innerHTML = '';
 }
 
 /* ================= sheets ================= */
@@ -348,6 +352,7 @@ $('stage').addEventListener('click', e => {
   if (b.id === 'say') { if (talk.length) return nextLine(); if (S.view !== 'walk') Sound.tap(); autoTip(true); if (sheet && S.view === 'dungeon') drawSheet(); return; }
   if (d.do) { if (IN_HOME.includes(d.do) && S.view === 'home') { if (S.sleeping) return wakeUp(d.do === 'rest' ? 'Good morning, Balou!' : 'Balou woke up.'); if (bowl) return toast('Balou is having dinner.'); } if (S.view === 'home' && S.sleeping && ['room'].includes(d.do)) wakeUp('Balou woke up.'); return DO[d.do]?.(); }
   if (d.place) { Sound.tap(); if (d.place === 'home') return goHome(); placeId = d.place; return openSheet(d.place === 'cellar' ? 'cellar' : 'place'); }
+  if (d.route) { Sound.tap(); return Stops.pick(+d.route); }
   if (d.advisor) { S.advisor = d.advisor; tipKey = ''; leaveAdvisor(); return save(); }
   if (d.feed) return feed(d.feed);
   if (d.tab) { const x = b.parentElement.scrollLeft; tab = d.tab; drawSheet(); const n = $('body').querySelector('.tabs'); n.scrollLeft = x; const q = n.querySelector('[aria-pressed=true]'); q.scrollIntoView({ block: 'nearest', inline: 'nearest' }); q.focus({ preventScroll: true }); return Sound.tap(); }
@@ -389,18 +394,19 @@ let last = null, swipe = null; const scene = $('scene'), point = e => { const r 
 const moveToy = p => { play.hx = clamp(p[0], 12, V.w - 12); play.hy = clamp(p[1], V.top + 20, V.bot - 14); };
 scene.addEventListener('pointerdown', e => {
   if (!booted) return; Sound.wake(); const p = point(e);
-  if (S.view === 'walk') { if (sheet) return; scene.setPointerCapture(e.pointerId); swipe = { x: e.clientX, y: e.clientY, wait: Walk.tap(...p) === 'wait' }; return; } if (sheet && !$('stage').classList.contains('must')) return closeSheet();
+  if (S.view === 'walk') { if (sheet) return; scene.setPointerCapture(e.pointerId); if (Walk.s.stop) return Stops.down(...p); swipe = { x: e.clientX, y: e.clientY, wait: Walk.tap(...p) === 'wait' }; return; } if (sheet && !$('stage').classList.contains('must')) return closeSheet();
   if (S.view === 'dungeon' && chosen >= 0) { const f = S.trip.fight; if (!needsTarget(cardOf(f.hand[chosen]))) return playHand(chosen, 0); chosen = -1; fightDock(); return foeMarks(); }
   if (S.view !== 'home') return; scene.setPointerCapture(e.pointerId); last = p;
   if (play) { play.held = true; moveToy(p); } else if (S.sleeping) toast('Shh, Balou is sleeping.'); else pet(p, 12);
 });
-scene.addEventListener('pointermove', e => { if (swipe) { const dy = e.clientY - swipe.y; if (Math.abs(dy) > 22 && Math.abs(dy) > Math.abs(e.clientX - swipe.x)) { swipe = null; dy > 0 ? Walk.slide() : Walk.s.hop < 0 && Walk.hop(); } return; } if (!last) return; const p = point(e); if (play) moveToy(p); else if (S.view === 'home') pet(p, Math.hypot(p[0] - last[0], p[1] - last[1])); last = p; });
-for (const n of ['pointerup', 'pointercancel']) scene.addEventListener(n, () => { if (swipe?.wait && n === 'pointerup' && S.view === 'walk') Walk.hop(); swipe = null; last = null; if (play) play.held = false; });
-addEventListener('keydown', e => { if (e.key === 'Escape' && sheet && !$('stage').classList.contains('must')) closeSheet(); if ((e.key === ' ' || e.key === 'ArrowUp') && S?.view === 'walk' && !sheet) { e.preventDefault(); if (!e.repeat && Walk.s && !Walk.s.over) Walk.hop(); } if (e.key === 'ArrowDown' && S?.view === 'walk' && !sheet) { e.preventDefault(); if (!e.repeat) Walk.slide(); } });
+scene.addEventListener('pointermove', e => { if (S?.view === 'walk' && Walk.s?.stop) return Stops.move(...point(e)); if (swipe) { const dy = e.clientY - swipe.y; if (Math.abs(dy) > 22 && Math.abs(dy) > Math.abs(e.clientX - swipe.x)) { swipe = null; dy > 0 ? Walk.slide() : Walk.s.hop < 0 && Walk.hop(); } return; } if (!last) return; const p = point(e); if (play) moveToy(p); else if (S.view === 'home') pet(p, Math.hypot(p[0] - last[0], p[1] - last[1])); last = p; });
+for (const n of ['pointerup', 'pointercancel']) scene.addEventListener(n, () => { Stops.up(); if (swipe?.wait && n === 'pointerup' && S.view === 'walk') Walk.hop(); swipe = null; last = null; if (play) play.held = false; });
+addEventListener('keydown', e => { if (e.key === 'Escape' && sheet && !$('stage').classList.contains('must')) closeSheet(); if ((e.key === ' ' || e.key === 'ArrowUp') && S?.view === 'walk' && !sheet) { e.preventDefault(); if (!e.repeat && Walk.s && !Walk.s.over) Walk.hop(); } if (e.key === ' ' && !e.repeat && S?.view === 'walk' && !sheet && Walk.s?.stop && Walk.s.stop.id !== 'fork') Stops.down(-99, -99); if (e.key === 'ArrowDown' && S?.view === 'walk' && !sheet) { e.preventDefault(); if (!e.repeat) Walk.slide(); } });
 
 Walk.onEvent = (k, v) => {
-  const w = Walk.s; ({ hurt: () => Sound.hurt(), hop: () => Sound.hop(), slide: () => Sound.slide(), heart: () => Sound.good(), fish: () => Sound.coin(), empty: () => Sound.tap(), find: () => { ITEM[v].r > 1 ? Sound.good() : Sound.coin(); toast(`${RARITY[ITEM[v].r].name}${ITEM[v].r ? ' piece' : ''}: ${ITEM[v].name}!`, 1700); if (ITEM[v].slot === 'food') chat('foodfind'); else if (ITEM[v].r > 1) chat('rare', RARITY[ITEM[v].r].name.toLowerCase()); }, over: () => Sound.meow() })[k]?.();
-  S.walk = { place: w.place, bag: [...w.bag], fish: w.fish, m: Walk.metres() }; if (k !== 'hop' && k !== 'slide') { save(); hud(); autoTip(); } if (k === 'over') setTimeout(endWalk, 700);
+  const w = Walk.s; ({ hurt: () => Sound.hurt(), hop: () => Sound.hop(), slide: () => Sound.slide(), heart: () => Sound.good(), fish: () => Sound.coin(), empty: () => Sound.tap(), find: () => { ITEM[v].r > 1 ? Sound.good() : Sound.coin(); toast(`${RARITY[ITEM[v].r].name}${ITEM[v].r ? ' piece' : ''}: ${ITEM[v].name}!`, 1700); if (ITEM[v].slot === 'food') chat('foodfind'); else if (ITEM[v].r > 1) chat('rare', RARITY[ITEM[v].r].name.toLowerCase()); }, over: () => Sound.meow(), alert: () => Sound.tone('square', [[0, 900], [.1, 1200]], .04), win: () => Sound.good(), miss: () => Sound.hurt(), dig: () => Sound.munch(), bite: () => Sound.munch(), swap: () => Sound.tap(), woof: () => Sound.tone('sawtooth', [[0, 300], [.18, 90]], .12, 1300),
+    stop: () => { Sound.tap(); if (v === 'fork') $('toast').classList.remove('show'); else toast(`${GAMES[v].name}!`, 1500); }, stopped: () => { if (!v[1]) toast(v[0] === 'sneak' ? 'The dog woke up! Run!' : 'Nothing this time. Off we go!', 1700); } })[k]?.();
+  S.walk = { place: w.place, bag: [...w.bag], fish: w.fish, m: Walk.metres() }; if (['stop', 'go', 'stopped'].includes(k)) { if ($('hint')) $('hint').textContent = walkHint(); marks(); } if (['hurt', 'heart', 'fish', 'empty', 'find', 'stop', 'go', 'stopped'].includes(k)) { save(); hud(); autoTip(); } if (k === 'over') setTimeout(endWalk, 700);
 };
 
 const wear = () => GEAR.forEach(k => { WORN[k] = S.decor[k]; });

@@ -75,6 +75,7 @@ const WALK = {
   speed: [68, 155], fullSpeedAt: 400,            // pixels per second, and the metres at which the top speed is reached
   spawn: { block: 28, over: 16, search: 32, quick: 20, sparkle: 4, heart: 4 },   // relative chances
   find: { search: .12, quick: .16, sparkle: 1 },  // chance that a tapped thing holds a find
+  fork: 13,                                       // seconds of walking before the road splits
   slide: .75,                                     // seconds
   dry: 7,                                         // after this many empty taps in a row, the next one holds a find
   hop: { time: .8, high: 46, buffer: .2, late: .13 },   // seconds in the air, height, how early or late a tap still counts
@@ -96,6 +97,9 @@ const TIPS = {
   townTired: { felix: ["He's yawning. Home for a cuddle and a nap!"], mickey: ["Balou is tired. Take him home to sleep for a minute."] },
   walk: { felix: ["Tap the bushes! Tap the bugs! Tap EVERYTHING!", "See a sparkle? Tap it, quick! That's the rare stuff."], mickey: ["Tap things to search them. Tap an empty spot to jump, swipe down to slide.", "Watch the yellow arrow. Up means jump, down means slide."] },
   walkHurt: { felix: ["One heart left! Look for a floating one, you can do it!"], mickey: ["Last heart. Forget the loot and watch the path."] },
+  fork: { felix: ["Ooh, a signpost! Take the exciting one!", "My way! My way is never boring!"], mickey: ["Two roads. I marked the sensible one.", "Think first. Then ignore Felix."] },
+  game: { felix: ["You've got this, Balou! Go go go!", "Ooh, can I have a turn after?"], mickey: ["Take your time. Not too much of it.", "Watch first, then act."] },
+  sneak: { felix: ["Shhh! Tiny steps. Teeny tiny steps!"], mickey: ["Quietly. If the dog looks up, don't move a whisker."] },
   map: { felix: ["That way! It has the best loot.", "Big trouble means big loot. My favourite."], mickey: ["I marked the path I would take.", "A sunny spot heals Balou. Plan for one."] },
   mapHurt: { felix: ["Ouch. Come here, Balou. Let's find a sunny spot first."], mickey: ["Balou is low on courage. If he fails, this loot is gone. Go home or rest."] },
   risk: { felix: ["Go deeper! {b} finds is nice, but the good stuff is below!"], mickey: ["Go home. If he fails, all {b} finds are gone."] },
@@ -125,7 +129,7 @@ const BANTER = {
     [['felix', "Race you to that bush!"], ['balou', "Does the bush have snacks?"], ['felix', "Only one way to find out!"]],
   ],
   rare: [
-    [['mickey', "That is a {x} piece. Be careful with it."], ['balou', "Can I eat it?"], ['felix', "Lick it first!"]],
+    [['mickey', "A piece of something {x}. Be careful with it."], ['balou', "Can I eat it?"], ['felix', "Lick it first!"]],
     [['felix', "Wow! {x}! Look at it shine!"], ['balou', "Nice. Does it come with sauce?"]],
   ],
   foodfind: [

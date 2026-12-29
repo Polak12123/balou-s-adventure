@@ -118,3 +118,10 @@ h2{font-size:29px;font-weight:400;line-height:1.1}
 @media(prefers-reduced-motion:reduce){.node.can,.needs .low .px{animation:none}#sheet{transition:none!important}}
 @media(max-height:700px){#hand{height:146px;padding-top:12px}.card{height:126px}.card .pic{height:43px}}
 #body>p>b{color:var(--teal)}
+
+/* The two boards on the signpost at a fork */
+.signs{position:absolute;left:12px;right:12px;top:calc(var(--top,150px) + 4px);display:grid;gap:12px;pointer-events:auto}
+.sign{--bg:#e8c48d;justify-content:space-between;text-align:left;min-height:62px;margin:0 var(--u);width:86%}
+.sign+.sign{justify-self:end}
+.sign b,.sign small{display:block}.sign b{font-size:24px;line-height:1.05}.sign small{font-size:18px;line-height:1.1}
+.sign .px{--k:1.2}
