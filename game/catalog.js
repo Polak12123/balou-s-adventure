@@ -15,9 +15,10 @@ const TRADE_UP_TO = 4;   // three pieces of one rarity become one piece of the n
 // Chance of each rarity, better the further Balou gets. Before luck. The numbers are weights and need not add up to 100.
 const ODDS = [[62, 27, 8, 2.5, .5, .03], [54, 30, 11, 4, 1, .06], [45, 32, 15, 6, 2, .1], [36, 32, 20, 9, 3, .2], [26, 32, 24, 13, 5, .4]];
 
-const SLOTS = [['wall', 'Walls'], ['rug', 'Rugs'], ['bed', 'Beds'], ['corner', 'Climbing'], ['plant', 'Plants'], ['art', 'Wall decor'], ['toy', 'Toys'], ['collar', 'Collars'], ['cape', 'Hats and capes'], ['boots', 'Boots'], ['food', 'Food']];
-const CAN_BE_EMPTY = ['corner', 'plant', 'art', 'collar', 'cape', 'boots'];
-const GEAR = ['collar', 'cape', 'boots'];
+const SLOTS = [['wall', 'Walls'], ['rug', 'Rugs'], ['bed', 'Beds'], ['corner', 'Climbing'], ['plant', 'Plants'], ['art', 'Wall decor'], ['toy', 'Toys'], ['collar', 'Collars'], ['cape', 'Hats'], ['wear', 'Wearables'], ['boots', 'Boots'], ['food', 'Food']];
+// The slot 'cape' holds the hats. It keeps its old name so that older saves still work.
+const CAN_BE_EMPTY = ['corner', 'plant', 'art', 'collar', 'cape', 'wear', 'boots'];
+const GEAR = ['collar', 'cape', 'wear', 'boots'];
 // Items with r: -1 belong to Balou from the start.
 const ITEMS = [
   ['wall', 'teal', 'Teal', -1], ['wall', 'berry', 'Berry dots', 0], ['wall', 'honey', 'Honey stripes', 1], ['wall', 'forest', 'Forest', 1], ['wall', 'stars', 'Starry night', 2], ['wall', 'aurora', 'Northern lights', 3], ['wall', 'palace', 'Golden palace', 4], ['wall', 'galaxy', 'Galaxy', 5],
@@ -28,7 +29,8 @@ const ITEMS = [
   ['art', 'picture', 'Fish picture', 0], ['art', 'lights', 'Fairy lights', 1], ['art', 'clock', 'Cat clock', 2], ['art', 'moonlamp', 'Moon lamp', 3], ['art', 'golden', 'Golden Balou', 4],
   ['toy', 'dragonfly', 'Dragonfly', -1], ['toy', 'feather', 'Feather', 0], ['toy', 'yarn', 'Yarn ball', 0], ['toy', 'mouse', 'Toy mouse', 1], ['toy', 'butterfly', 'Butterfly', 2], ['toy', 'ufo', 'Tiny UFO', 3], ['toy', 'star', 'Shooting star', 4],
   ['collar', 'oldcollar', 'Old collar', 0], ['collar', 'bellcollar', 'Bell collar', 1], ['collar', 'fishbone', 'Fishbone collar', 2], ['collar', 'starcollar', 'Star collar', 3], ['collar', 'heartcollar', 'Heart of gold', 4],
-  ['cape', 'bandana', 'Red bandana', 0], ['cape', 'strawhat', 'Straw hat', 1], ['cape', 'wizard', 'Wizard hat', 2], ['cape', 'mooncape', 'Moonlight cape', 3], ['cape', 'crown', 'Crown of Nine Lives', 4], ['cape', 'halo', 'Halo of the First Cat', 5],
+  ['cape', 'partyhat', 'Party hat', 0], ['cape', 'strawhat', 'Straw hat', 1], ['cape', 'wizard', 'Wizard hat', 2], ['cape', 'piratehat', 'Pirate hat', 3], ['cape', 'crown', 'Crown of Nine Lives', 4], ['cape', 'halo', 'Halo of the First Cat', 5],
+  ['wear', 'bandana', 'Red bandana', 0], ['wear', 'sweater', 'Christmas sweater', 1], ['wear', 'raincoat', 'Yellow raincoat', 2], ['wear', 'mooncape', 'Moonlight cape', 3], ['wear', 'armour', "Knight's armour", 4], ['wear', 'wings', 'Wings of the First Cat', 5],
   ['boots', 'socks', 'Woolly socks', 0], ['boots', 'rainboots', 'Rain boots', 1], ['boots', 'booties', 'Leather booties', 2], ['boots', 'moonboots', 'Moon boots', 3], ['boots', 'thunder', 'Thunder paws', 4], ['boots', 'cloudboots', 'Cloud steps', 5],
   ['food', 'kibble', 'Kibble', -1], ['food', 'sardine', 'Sardine', 0], ['food', 'tuna', 'Tuna steak', 1], ['food', 'chicken', 'Roast chicken', 2], ['food', 'shrimp', 'Shrimp feast', 3], ['food', 'cake', 'Golden fish cake', 4], ['food', 'stardust', 'Stardust salmon', 5],
 ].map(([slot, id, name, r]) => ({ slot, id, name, r }));
@@ -41,17 +43,18 @@ const SLOT_BONUS = { wall: ['hp', .6], rug: ['healUp', 1], bed: ['fluffUp', 1], 
 const GEAR_POWER = {
   collar: { base: { block: 5 }, adds: [{}, { dizzy: 1 }, { draw: 1 }, { energy: 1 }, { befriend: 22 }] },
   cape: { base: { heal: 4 }, adds: [{}, { bold: 1 }, { draw: 1 }, { dodge: 1 }, { royal: 2 }, { copy: 1, energy: 2 }] },
+  wear: { base: { tangle: 3 }, adds: [{}, { purr: 2 }, { block: 4 }, { dodge: 1 }, { disarm: 4 }, { again: 1 }] },
   boots: { base: { hit: 4 }, adds: [{}, { charm: 1 }, { block: 3 }, { draw: 1 }, { storm: 2 }, { air: 1 }] },
 };
 const GEAR_STR = .012, GEAR_WAIT = [6, 5, 5, 4, 4, 4];
-const ADD_TEXT = { block: n => `${n} defense`, heal: n => `heal ${n}`, hit: n => `attack everyone for ${n}`, dizzy: () => 'everyone gets dizzy (25% less damage)', charm: () => 'everyone is exposed (takes 50% more damage)', draw: n => `draw ${n}`, energy: n => `${n} energy`, bold: n => `${n} strength`, dodge: () => 'the next hit misses',
+const ADD_TEXT = { tangle: n => `tangle everyone for ${n}`, block: n => `${n} defense`, heal: n => `heal ${n}`, hit: n => `attack everyone for ${n}`, dizzy: () => 'everyone gets dizzy (25% less damage)', charm: () => 'everyone is exposed (takes 50% more damage)', draw: n => `draw ${n}`, energy: n => `${n} energy`, bold: n => `${n} strength`, dodge: () => 'the next hit misses', purr: n => `${n} purr`, disarm: n => `take all their defense, and ${n} on top`, again: () => 'all his other gear is ready again',
   befriend: n => `one ordinary opponent leaves, a big one takes ${n} damage`, royal: n => `draw ${n} and get energy for your whole hand`, storm: n => `attack everyone for ${n} per card in your hand`, copy: () => 'copy your whole hand', air: () => 'nothing can hit Balou until his next turn' };
 const addsText = k => Object.keys(ADD_TEXT).filter(x => k[x]).map(x => ADD_TEXT[x](k[x])).join(', ');
 // Legendary and godlike items each have a power that nothing else in the game has, and it grows too. p goes from 0 at level 1 to 1 at level 100.
 const SPECIAL = {
   palace: ['Thick walls', p => ({ keep: 40 + 30 * p })], sunrug: ['Sunbeam', p => ({ sun: 2 + 2 * p })], ship: ['Treasure hunt', p => ({ plunder: 1 + p })], tower: ['High ground', p => ({ perch: 1 + .75 * p })], lifetree: ['Full bloom', p => ({ bloom: 60 + 60 * p })],
   golden: ['Golden touch', p => ({ gold: 60 + 90 * p })], star: ['Wish', p => ({ wish: 2 + Math.floor(p * 2) })], galaxy: ['Time stands still', p => ({ still: 1 + .5 * p })], cloudbed: ['Nine lives', p => ({ revive: 40 + 60 * p })],
-  heartcollar: ['Make a friend'], crown: ['Royal order'], thunder: ['Thunder'], halo: ['The First Cat'], cloudboots: ['Walk on air'], stardust: ['Perfect day'],
+  heartcollar: ['Make a friend'], crown: ['Royal order'], armour: ['Disarm'], wings: ['Second wind'], thunder: ['Thunder'], halo: ['The First Cat'], cloudboots: ['Walk on air'], stardust: ['Perfect day'],
 };
 const BONUS = {};   // gifts from friends, see friends.js
 const round = n => Math.round(n * 10) / 10, orMore = (n, one, two) => n % 1 > .004 ? `${one} (${Math.round(n % 1 * 100)}% chance of ${two})` : one;
@@ -87,7 +90,8 @@ const grown = (id, n) => Math.max(0, Math.min(1, (n - ITEM[id].r * LEVELS - 1) /
 function gearPower(slot, n, owned = []) {
   if (!n) return null; const { base, adds } = GEAR_POWER[slot], tier = tierOf(n), up = 1 + leap(n) * GEAR_STR, k = { slot, id: PATH[slot][tier][0], power: 1, all: 1, wait: GEAR_WAIT[tier] };
   for (const part of [base, ...adds.filter((_, r) => r <= tier || r > 3 && owned.includes(PATH[slot][r][0]))]) for (const x in part) k[x] = (k[x] || 0) + part[x];
-  for (const x of ['block', 'heal', 'hit', 'befriend', 'storm']) if (k[x]) k[x] = Math.round(k[x] * up);
+  for (const x of ['block', 'heal', 'hit', 'befriend', 'storm', 'disarm']) if (k[x]) k[x] = Math.round(k[x] * up);
+  if (k.tangle) k.tangle = Math.round(k.tangle * Math.sqrt(up));   // tangle hurts again every turn, so it grows more slowly
   k.name = ITEM[k.id].name; return k;
 }
 // How many hours Balou stays full after a meal, from kibble (r: -1) up to godlike. His food does not go down in that time.

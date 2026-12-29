@@ -39,18 +39,34 @@ function catHead(p, x, y, k, eyes) {
   p.rect(x - 1, y + 3, 3, 1, k.plain ? '#4d3d4c' : nose).set(x, y + 4, k.plain ? '#4d3d4c' : tone(nose, -1)).set(x, y + 5, mouth).dots([[x - 1, y + 6], [x - 2, y + 6], [x + 1, y + 6], [x + 2, y + 6], [x - 3, y + 5], [x + 3, y + 5]], mouth);
 }
 // What Balou wears. The game fills this in from the save.
-const WORN = { collar: '', cape: '', boots: '' };
+const WORN = { collar: '', cape: '', wear: '', boots: '' };
 const COLLAR_COLOR = { oldcollar: '#8a5a34', bellcollar: '#3aa04a', fishbone: '#e8eef2', starcollar: '#3b4fc4', heartcollar: '#ffc93c' };
 const BOOT_COLOR = { moonboots: '#e8e6f5', socks: '#d84f6a', rainboots: '#ffd23c', booties: '#7d4a27', thunder: '#5ad1f0', cloudboots: '#ffd9ef' };
-const dressed = who => who !== 'balou' ? COATS[who] : { ...COATS.balou, collar: COLLAR_COLOR[WORN.collar], boot: BOOT_COLOR[WORN.boots], hat: WORN.cape };
+const dressed = who => who !== 'balou' ? COATS[who] : { ...COATS.balou, collar: COLLAR_COLOR[WORN.collar], boot: BOOT_COLOR[WORN.boots], hat: WORN.cape, wear: WORN.wear };
 function hatOn(p, x, y, hat) {
   if (hat === 'strawhat') p.ell(x, y - 10, 14, 3, '#e8c15a', '#c4952f').rect(x - 6, y - 16, 13, 6, '#f2d27a').rect(x - 6, y - 12, 13, 2, '#c93a4c');
   if (hat === 'crown') p.poly([[x - 8, y - 9], [x - 9, y - 18], [x - 4, y - 13], [x, y - 20], [x + 4, y - 13], [x + 9, y - 18], [x + 8, y - 9]], '#ffc93c').rect(x - 8, y - 11, 17, 2, '#d39a22').rect(x - 1, y - 14, 2, 2, '#d62828');
   if (hat === 'wizard') p.ell(x, y - 10, 13, 2.5, '#5a3a9c').poly([[x - 7, y - 10], [x + 2, y - 23], [x + 8, y - 10]], '#6d49b8').rect(x - 6, y - 12, 13, 2, '#ffc93c').set(x + 1, y - 16, '#ffe28a');
   if (hat === 'halo') p.ell(x, y - 18, 9, 2.5, '#ffd9ef').ell(x, y - 18, 6, 1, '#ff63b8');
-  if (hat === 'bandana') p.poly([[x - 12, y - 7], [x, y - 12], [x + 12, y - 7], [x + 11, y - 4], [x, y - 9], [x - 11, y - 4]], '#d62828').dots([[x - 6, y - 8], [x, y - 10], [x + 6, y - 8]], '#fff');
+  if (hat === 'partyhat') p.poly([[x - 7, y - 9], [x + 1, y - 22], [x + 7, y - 9]], '#3aa6a0').line([[x - 5, y - 12], [x + 5, y - 11]], '#ffd23c', 1).line([[x - 3, y - 16], [x + 3, y - 15]], '#ff8fb5', 1).ell(x + 1, y - 22, 2.4, 2.2, '#ffd23c', '#e0952a', '#fff3b0').rect(x - 7, y - 9, 15, 1, '#fff6e4');
+  if (hat === 'piratehat') { p.poly([[x - 16, y - 8], [x - 12, y - 14], [x - 5, y - 19], [x + 5, y - 19], [x + 12, y - 14], [x + 16, y - 8], [x + 6, y - 10], [x - 6, y - 10]], '#5a3550').line([[x - 15, y - 9], [x - 11, y - 14], [x - 5, y - 18], [x + 5, y - 18], [x + 11, y - 14], [x + 15, y - 9]], '#ffc93c', 1); p.ell(x, y - 14, 2.6, 2.2, '#fff6e4').rect(x - 1, y - 12, 3, 1, '#fff6e4').set(x - 1, y - 14, '#3d1a20').set(x + 1, y - 14, '#3d1a20'); }
 }
 const collar = (p, x, y, k) => !k.collar ? p : p.rect(x - 8, y, 17, 3, k.collar).rect(x - 8, y, 17, 1, tone(k.collar, 1)).rect(x + 4, y + 1, 5, 2, tone(k.collar, -1)).rect(x - 1, y + 2, 3, 3, '#ffc93c').set(x - 1, y + 2, '#fff0b0').set(x + 1, y + 4, '#c98a1f');
+// Clothes: the fur in one part of the body is dyed, light and shadow stay. where(x, y) says which part.
+const CLOTHES = {
+  sweater: ['#c22f3d', (x, y) => { const r = y % 9; return r === 2 ? x % 4 < 2 ? '#fff6e4' : 0 : r === 3 ? '#fff6e4' : r === 4 ? x % 4 < 2 ? 0 : '#fff6e4' : r === 7 ? x % 3 ? '#3f9a55' : 0 : 0; }],
+  raincoat: ['#ffce34', (x, y) => y % 13 === 12 ? '#fff3b0' : 0],
+  armour: ['#b9c6d8', (x, y) => y % 6 === 5 ? '#7f8da6' : y % 6 === 0 && x % 6 === 2 ? '#ffc93c' : 0],
+};
+function dress(p, k, where) {
+  const cloth = CLOTHES[k.wear]; if (!cloth) return; const m = mane(k), ramp = [-1.9, -1.1, -.2, .5, 1.3].map(n => tone(cloth[0], n));
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) { const c = p.get(x, y); if (!c || !where(x, y)) continue; const i = m.indexOf(c), s = i < 0 ? 3 : i, q = cloth[1](x, y); p.set(x, y, q ? tone(q, (s - 3) * .6) : ramp[s]); }
+}
+const inEll = (cx, cy, rx, ry) => (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
+// A bandana is a cloth around the neck, tied at the back.
+const neckerchief = (p, k, pts) => k.wear !== 'bandana' ? p : p.poly(pts, '#d8333f').line([pts[0], pts[1]], '#a81f2e', 1).dots([[(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2 + 3], [(pts[0][0] * 2 + pts[1][0]) / 3, (pts[0][1] + pts[1][1]) / 2 + 2], [(pts[0][0] + pts[1][0] * 2) / 3, (pts[0][1] + pts[1][1]) / 2 + 2]], '#fff');
+// Feathered wings. s: -1 to the left, 1 to the right.
+function wingOn(p, x, y, s, big = 1) { for (const [i, c] of ['#ff9fd2', '#ffc4e4', '#ffe6f4', '#fff'].entries()) p.poly([[x, y + 4 - i], [x + s * (15 - i * 3) * big, y - (13 - i * 3) * big], [x + s * (17 - i * 3.4) * big, y - (4 - i) * big], [x + s * (12 - i * 2) * big, y + (5 - i) * big]], c); }
 const capeOn = (p, pts, stars) => p.poly(pts, '#3b3f8f').line([pts[0], pts[pts.length - 1]], '#5a60b8', 1).line([pts[2], pts[3]], '#262a66', 2).dots(stars, '#ffe28a');
 const toes = (p, x, y, w, c) => p.ell(x, y, w, 3, c, tone(c, -1)).rect(x - w + 2, y - 2, w, 1, tone(c, 1)).set(x - 1, y + 2, tone(c, -2)).set(x + 2, y + 2, tone(c, -2));
 // A tail that gets thinner to the tip, dark-ringed for the tabbies.
@@ -62,42 +78,47 @@ function tailOn(p, pts, k, w = 6) {
 const catCache = {};
 function catSprite(who, pose, eyes = 'open', f = 0) {
   return catCache[[who, pose, eyes, f, who === 'balou' ? Object.values(WORN) : '']] ??= make(64, 60, p => {
-    const k = dressed(who), m = mane(k), foot = k.boot || (k.plain ? m[2] : k.w), cape = k.hat === 'mooncape';
+    const k = dressed(who), m = mane(k), foot = k.boot || (k.plain ? m[2] : k.w), cape = k.wear === 'mooncape', wings = k.wear === 'wings';
     if (['sit', 'lick', 'bat'].includes(pose)) {
       const t = [0, 1, 2, 1][f % 4], b = f % 4 === 2 ? 1 : 0;
       tailOn(p, [[41, 54], [48, 54], [52, 49], [51 + t / 2, 42], [52 + t, 36]], k);
       if (cape) capeOn(p, [[24, 32], [40, 32], [48, 55], [16, 55]], [[19, 50], [45, 48], [21, 44]]);
+      if (wings) { wingOn(p, 25, 41, -1); wingOn(p, 39, 41, 1); }
       p.ball(32, 47, 13.5, 10.5, m, -.02).ball(32, 40, 9.5, 9, m, .04).ball(23.5, 50, 6, 6.5, m, .06).ball(40.5, 50, 6, 6.5, m, -.08);   // back, shoulders and haunches
       if (!k.plain) { for (const s of [-1, 1]) { stripe(p, [[32 + s * 13, 46], [32 + s * 9, 45]], k); stripe(p, [[32 + s * 13, 50], [32 + s * 9, 49]], k); stripe(p, [[32 + s * 9, 40], [32 + s * 6, 41]], k); } p.ell(32, 43, 5, 7, k.w, tone(k.w, -1)); }
       p.rect(27, 42, 4, 13, m[2]).rect(33, 42, 4, 13, m[2]).rect(27, 42, 1, 12, m[3]).rect(33, 42, 1, 12, m[3]).rect(31, 45, 2, 11, m[0]).rect(36, 44, 1, 11, m[1]);
       if (!k.plain) p.ell(32, 41, 5, 5, k.w).rect(29, 45, 7, 1, tone(k.w, -1)); if (k.tabby) for (const y of [48, 51]) { stripe(p, [[27, y], [29, y]], k); stripe(p, [[34, y], [36, y]], k); }
       if (k.tuft) p.rect(31, 38, 3, 2, k.tuft).set(32, 40, k.tuft).set(33, 39, '#c9bfd6');
+      if (who === 'balou') dress(p, k, (x, y) => y > 32 && y < 52 && inEll(32, 43, 12.5, 12)(x, y)); if (k.wear === 'raincoat') p.rect(32, 41, 1, 1, '#3b5b8f').rect(32, 46, 1, 1, '#3b5b8f');
       toes(p, 28, 55, 4.5, foot); toes(p, 36, 55, 4.5, foot);
-      if (pose === 'lick') { collar(p, 32, 36, k); catHead(p, 31, 26, k, 'shut'); hatOn(p, 31, 26, k.hat); p.line([[37, 47], [41, 41], [36, 35 + f % 2 * 2]], m[2], 5).line([[36, 46], [39, 40]], m[3], 1); toes(p, 35, 34 + f % 2 * 2, 4, foot); if (f % 2) p.rect(31, 33, 3, 2, '#e8798a'); }
-      else { collar(p, 32, 34, k); catHead(p, 32, 23 + b, k, eyes); hatOn(p, 32, 23 + b, k.hat); }
+      if (pose === 'lick') { neckerchief(p, k, [[22, 36], [42, 36], [32, 46]]); collar(p, 32, 36, k); catHead(p, 31, 26, k, 'shut'); hatOn(p, 31, 26, k.hat); p.line([[37, 47], [41, 41], [36, 35 + f % 2 * 2]], m[2], 5).line([[36, 46], [39, 40]], m[3], 1); toes(p, 35, 34 + f % 2 * 2, 4, foot); if (f % 2) p.rect(31, 33, 3, 2, '#e8798a'); }
+      else { if (cape) p.poly([[21, 34], [43, 34], [46, 42], [39, 39], [32, 37], [25, 39], [18, 42]], '#3b3f8f').line([[19, 41], [25, 38], [32, 36], [39, 38], [45, 41]], '#6a70d0', 1).ell(32, 37, 2, 1.8, '#ffe28a'); neckerchief(p, k, [[22, 34], [42, 34], [32, 45]]); collar(p, 32, 34, k); catHead(p, 32, 23 + b, k, eyes); hatOn(p, 32, 23 + b, k.hat); }
       if (pose === 'bat') { const h = f % 2 ? 38 : 46; p.line([[37, 43], [46, (43 + h) / 2 - 2], [54, h]], m[2], 5).line([[38, 41], [46, (43 + h) / 2 - 4]], m[3], 1); toes(p, 55, h, 4, foot); }
     } else if (pose === 'sleep') {   // a curled up loaf that breathes
       const up = (f % 2) * .8; p.ball(35, 46.5 - up / 2, 19, 10.5 + up, m, .03).ball(43, 48, 11, 8.5, m, 0);
       if (!k.plain) for (const x of [31, 36, 41, 46]) stripe(p, [[x, 37 + Math.abs(x - 36) / 4], [x + 2, 42 + Math.abs(x - 36) / 4]], k, 1);
-      tailOn(p, [[53, 49], [50, 55], [41, 56], [31, 55]], k); catHead(p, 22, 44, k, 'shut');
+      if (who === 'balou') dress(p, k, (x, y) => x > 30 && x < 47 - (y - 44) / 3); if (cape) capeOn(p, [[32, 37], [46, 38], [52, 50], [33, 52]], [[38, 42], [45, 46]]); if (wings) wingOn(p, 40, 40, 1, .8);
+      tailOn(p, [[53, 49], [50, 55], [41, 56], [31, 55]], k); neckerchief(p, k, [[28, 50], [38, 45], [37, 55]]); catHead(p, 22, 44, k, 'shut');
     } else if (pose === 'scratch') {   // on his hind legs, front paws up against something on the right
       const a = f % 2 ? 4 : -4; tailOn(p, [[21, 52], [13, 55], [7, 51], [6, 43 + a / 2]], k, 5);
+      if (cape) capeOn(p, [[25, 30], [34, 32], [28, 54], [13, 52]], [[21, 44], [24, 38]]); if (wings) wingOn(p, 25, 38, -1);
       p.line([[34, 32], [42, 28 + a / 2], [48, 22 + a]], m[1], 5); toes(p, 49, 21 + a, 3.5, foot);
       p.ball(27, 48, 10, 8, m, .03).ball(30, 39, 9, 13, m, .04); toes(p, 25, 56, 4.5, foot); toes(p, 34, 56, 4.5, foot);
-      if (k.tuft) p.rect(36, 34, 3, 2, k.tuft); collar(p, 33, 31, k); catHead(p, 33, 20, k, eyes); hatOn(p, 33, 20, k.hat);
-      p.line([[32, 38], [41, 35 - a / 2], [48, 29 - a]], m[2], 5).line([[32, 36], [41, 33 - a / 2]], m[3], 1); toes(p, 49, 28 - a, 3.5, foot);
+      if (k.tuft) p.rect(36, 34, 3, 2, k.tuft); if (who === 'balou') dress(p, k, (x, y) => y < 50 && y > 24 && x < 44 && x > 17); neckerchief(p, k, [[24, 33], [42, 33], [35, 42]]); collar(p, 33, 33, k); catHead(p, 33, 22, k, eyes); hatOn(p, 33, 22, k.hat);
+      const arm = CLOTHES[k.wear]?.[0]; p.line([[32, 38], [41, 35 - a / 2], [48, 29 - a]], arm || m[2], 5).line([[32, 36], [41, 33 - a / 2]], arm ? tone(arm, 1) : m[3], 1); toes(p, 49, 28 - a, 3.5, foot);
     } else if (pose === 'roll') {   // on his back, paws in the air
       const w = f % 2 ? 2 : -2; tailOn(p, [[52, 51], [59, 48], [60, 41 + w]], k, 5);
       for (const [x, y, d] of [[31, 42, -w], [47, 43, w]]) { p.line([[x, y], [x + d, y - 10]], m[1], 4); toes(p, x + d, y - 11, 3, foot); }
       p.ball(37, 48, 18, 9, m, .03).ell(39, 45, 10, 5, m[3], m[2]); for (const [x, y, d] of [[27, 45, w], [43, 45, -w]]) { p.line([[x, y], [x + d, y - 10]], m[2], 5); toes(p, x + d, y - 11, 3.5, foot); }
+      if (who === 'balou') dress(p, k, (x, y) => x > 25 && x < 49 && y > 37); if (cape) p.poly([[24, 53], [52, 53], [56, 57], [26, 57]], '#3b3f8f'); if (wings) p.ell(36, 55, 15, 3, '#ffe6f4', '#ff9fd2'); neckerchief(p, k, [[27, 41], [33, 53], [36, 45]]);
       catHead(p, 17, 45, k, eyes);
     } else if (pose === 'stretch') {   // front low, tail up
       tailOn(p, [[13, 36], [8, 28], [8, 19], [13, 12]], k, 5); p.line([[21, 42], [21, 54]], m[1], 5); p.line([[37, 50], [52, 55]], m[1], 4);
-      p.ball(18, 40, 9, 9, m, .04).ball(29, 45, 13, 7, m, .03); p.line([[15, 44], [15, 54]], m[2], 5).line([[36, 52], [55, 56]], m[2], 4); toes(p, 16, 55, 4, foot); toes(p, 56, 56, 4, foot); catHead(p, 43, 42, k, 'shut'); hatOn(p, 43, 42, k.hat);
+      p.ball(18, 40, 9, 9, m, .04).ball(29, 45, 13, 7, m, .03); p.line([[15, 44], [15, 54]], m[2], 5).line([[36, 52], [55, 56]], m[2], 4); toes(p, 16, 55, 4, foot); toes(p, 56, 56, 4, foot); if (who === 'balou') dress(p, k, (x, y) => x > 15 && x < 41 && y > 30 && y < 50); if (cape) capeOn(p, [[37, 40], [38, 47], [12, 46], [12, 34]], [[18, 40], [26, 43]]); if (wings) wingOn(p, 28, 40, -1, .9); catHead(p, 43, 42, k, 'shut'); hatOn(p, 43, 42, k.hat);
     } else if (pose === 'back') {   // from behind, looking out
       const t = f % 2 * 3, fm = mane(k); tailOn(p, [[36, 55], [46, 55], [52, 50], [50 + t, 43]], k);
       if (cape) capeOn(p, [[24, 32], [40, 32], [48, 55], [16, 55]], [[19, 50], [45, 48], [32, 44]]);
-      p.ball(32, 47, 14, 10.5, m, 0).ball(32, 40, 10, 9, m, .02); collar(p, 32, 34, k);
+      p.ball(32, 47, 14, 10.5, m, 0).ball(32, 40, 10, 9, m, .02); if (who === 'balou') dress(p, k, (x, y) => y > 32 && y < 51 && inEll(32, 43, 13, 13)(x, y)); if (cape) capeOn(p, [[23, 33], [41, 33], [48, 55], [16, 55]], [[22, 46], [36, 42], [40, 50], [29, 51]]); if (wings) { wingOn(p, 30, 40, -1); wingOn(p, 34, 40, 1); } if (k.wear === 'bandana') p.rect(22, 33, 20, 3, '#d8333f').poly([[30, 35], [34, 35], [36, 41], [32, 38], [28, 41]], '#d8333f'); collar(p, 32, 34, k);
       for (const s of [-1, 1]) p.poly([[32 + s * 15, 23], [32 + s * 15, 12], [32 + s * 13, 6], [32 + s * 7, 11], [32 + s * 2, 16]], s < 0 ? fm[2] : fm[1]);
       p.ball(32, 24, 15.5, 11, fm, .02); hatOn(p, 32, 23, k.hat);
     } else {   // walk, crouch, jump, eat: seen from the side, facing right
@@ -109,6 +130,7 @@ function catSprite(who, pose, eyes = 'open', f = 0) {
       for (const x of [15, 20, 25, 30]) stripe(p, [[x, 32 + y], [x + 1, 38 + y]], k); if (!k.plain) p.rect(20, 46 + y, 16, 1, mix(k.w, m[2], .4));
       if (cape) capeOn(p, [[37, 31 + y], [40, 40 + y], [12, 46 + y], [9, 34 + y]], [[16, 40 + low], [24, 37 + low], [30, 41 + low]]);
       leg(15, s - j, m[2], m[3]); leg(36, -s + j, m[2], m[3]);
+      if (who === 'balou') dress(p, k, (x, y0) => x > 14 && x < 47 && y0 > 27 + y && y0 < 48 + low / 2 && (x > 18 || y0 > 34 + y)); if (wings) wingOn(p, 28, 35 + y, -1, 1.05); if (pose !== 'eat' && pose !== 'slide') neckerchief(p, k, [[34, 33 + y], [48, 34 + y], [43, 45 + y]]); else neckerchief(p, k, [[31, 33 + y], [38, 32 + y], [37, 46 + y]]);
       if (pose === 'eat') catHead(p, 45, 40 + f % 2, k, eyes); else if (pose === 'slide') { catHead(p, 46, 43, k, eyes); } else { if (k.tuft) p.rect(43, 37 + y, 3, 1, k.tuft).rect(43, 38 + y, 2, 1, k.tuft).set(44, 39 + y, '#c9bfd6'); collar(p, 41, 34 + y, k); catHead(p, 43, 24 + y, k, eyes); hatOn(p, 43, 24 + y, k.hat); }
     }
   }, LINES[who], RIMS[who]);
@@ -128,7 +150,7 @@ function bitten(id, n) {
     g.putImageData(d, 0, 0); return c; })();
 }
 // Balou's own portrait, with what he wears now.
-const balouFace = () => catCache['face' + Object.values(WORN)] ??= make(38, 42, p => { const k = dressed('balou'); collar(p, 19, 38, k); catHead(p, 19, 27, k, 'open'); hatOn(p, 19, 27, k.hat); }, LINES.balou, RIMS.balou);
+const balouFace = () => catCache['face' + Object.values(WORN)] ??= make(38, 42, p => { const k = dressed('balou'), body = CLOTHES[k.wear]?.[0] || { bandana: '#d8333f', mooncape: '#3b3f8f', wings: '#ffc4e4' }[k.wear]; if (body) p.ell(19, 42, 13, 7, body, tone(body, -1)); collar(p, 19, 38, k); catHead(p, 19, 27, k, 'open'); hatOn(p, 19, 27, k.hat); }, LINES.balou, RIMS.balou);
 // A plush ferret: long, floppy, with a mask and a stitched seam. It lies in his room in place of the dragonfly, which hangs on its stick.
 const ferretPlush = () => catCache.ferret ??= make(48, 26, p => {
   const B = '#c99a63', D = '#6b442c', L = '#fff0d2';
@@ -215,7 +237,8 @@ const flySprite = (f, eyes = 'open') => catCache[['fly', f, eyes, Object.values(
   tailOn(p, [[10, 30], [5, 28], [2, 22], [3, 17]], k, 4);
   p.line([[12, 34], [6, 38]], m[1], 4).line([[30, 35], [37, 39]], m[1], 4); p.ball(20, 30, 13, 7.5, m, .04).ball(12, 31, 6, 6, m, .03);
   p.line([[14, 35], [9, 39]], m[2], 4).line([[28, 36], [34, 40]], m[2], 4); toes(p, 7, 40, 3, foot); toes(p, 36, 41, 3, foot);
-  if (k.hat === 'mooncape') capeOn(p, [[27, 23], [28, 31], [3, 35], [4, 25]], [[10, 29], [18, 27]]);
+  dress(p, k, (x, y) => x > 9 && x < 33 && y > 20 && y < 37); if (k.wear === 'bandana') p.poly([[28, 27], [34, 34], [20, 30]], '#d8333f').dots([[27, 29], [30, 31]], '#fff'); if (k.wear === 'wings') wingOn(p, 20, 25, -1, .9);
+  if (k.wear === 'mooncape') capeOn(p, [[27, 23], [28, 31], [3, 35], [4, 25]], [[10, 29], [18, 27]]);
   for (const s of [-1, 1]) p.poly([[X + s * 11, Y - 1], [X + s * 11, Y - 9], [X + s * 9, Y - 14], [X + s * 2, Y - 7]], s < 0 ? m[2] : m[1]).line([[X + s * 9, Y - 13], [X + s * 11, Y - 8]], s < 0 ? m[4] : m[2]).poly([[X + s * 9, Y - 5], [X + s * 9, Y - 10], [X + s * 5, Y - 7]], k.ear);
   p.rect(33, 32, 3, 1, k.tuft).rect(33, 33, 2, 1, k.tuft); p.ball(X, Y, 12, 9, m, .06).ball(X + 1, Y + 3, 9, 6, m, .02); if (k.collar) p.rect(30, 31, 11, 2, k.collar).rect(30, 31, 11, 1, tone(k.collar, 1));
   for (const x of [33, 43]) {
@@ -224,7 +247,7 @@ const flySprite = (f, eyes = 'open') => catCache[['fly', f, eyes, Object.values(
     else p.line([[x - 2, Y - 3], [x + 2, Y + 1]], k.eye).line([[x + 2, Y - 3], [x - 2, Y + 1]], k.eye);
   }
   p.rect(38, Y + 3, 2, 1, '#6b5060').rect(37, Y + 5, 4, 1, k.mouth);
-  if (k.hat && k.hat !== 'mooncape') hatOn(p, X, Y + 3, k.hat);
+  if (k.hat) hatOn(p, X, Y + 3, k.hat);
   wing(0, '#fff6e4');
 }, LINES.balou, RIMS.balou);
 
@@ -272,6 +295,12 @@ const ART = {
   heartcollar: [30, 24, p => ringArt(p, '#ffc93c', '#c98a10').ell(12, 18, 3, 3, '#d62828').ell(18, 18, 3, 3, '#d62828').poly([[9, 19], [21, 19], [15, 23]], '#d62828').set(11, 17, '#fff')],
   wizard: [36, 32, p => p.ell(18, 26, 16, 4, '#5a3a9c', '#3f2673').poly([[9, 25], [20, 2], [27, 25]], '#6d49b8').rect(10, 21, 17, 3, '#ffc93c').dots([[18, 12], [22, 17], [15, 18]], '#ffe28a').rect(20, 8, 1, 3, '#ffe28a').rect(19, 9, 3, 1, '#ffe28a')],
   cloudboots: [32, 28, p => { shoesArt(p, '#ffeaf6', '#fff', '#f2a6d2'); p.ell(5, 21, 4, 3, '#fff').ell(26, 21, 4, 3, '#fff').ell(15, 22, 3, 2.5, '#fff').dots([[7, 9], [20, 9]], '#ff63b8'); }],
+  partyhat: [30, 34, p => { p.poly([[4, 30], [15, 5], [26, 30]], '#3aa6a0').line([[7, 25], [23, 25]], '#ffd23c', 2).line([[10, 18], [20, 18]], '#ff8fb5', 2).line([[12, 12], [18, 12]], '#ffd23c', 1).ell(15, 30, 11, 2, '#fff6e4').ell(15, 5, 4, 4, '#ffd23c', '#e0952a', '#fff3b0'); }],
+  piratehat: [40, 28, p => { p.poly([[2, 22], [8, 11], [15, 4], [25, 4], [32, 11], [38, 22], [27, 18], [13, 18]], '#5a3550').line([[3, 21], [9, 11], [15, 5], [25, 5], [31, 11], [37, 21]], '#ffc93c', 1).line([[3, 22], [13, 18], [27, 18], [37, 22]], '#ffc93c', 1).ell(20, 11, 4, 3.4, '#fff6e4').rect(18, 14, 5, 2, '#fff6e4').rect(18, 11, 2, 2, '#3d1a20').rect(21, 11, 2, 2, '#3d1a20'); }],
+  sweater: [38, 32, p => { p.poly([[2, 12], [10, 4], [28, 4], [36, 12], [31, 19], [28, 16], [28, 29], [10, 29], [10, 16], [7, 19]], '#c22f3d').rect(10, 27, 19, 3, '#8f2030').rect(14, 3, 11, 3, '#8f2030').rect(16, 3, 7, 1, '#5a1420').rect(10, 9, 19, 1, '#fff6e4').rect(10, 20, 19, 1, '#fff6e4'); for (let x = 10; x < 28; x += 3) p.set(x, 8, '#fff6e4').set(x + 1, 10, '#fff6e4').set(x, 19, '#fff6e4').set(x + 1, 21, '#fff6e4').rect(x, 24, 2, 1, '#3f9a55'); p.poly([[19, 11], [23, 18], [15, 18]], '#3f9a55').set(19, 11, '#ffd23c').rect(19, 18, 1, 1, '#ffd23c'); }],
+  raincoat: [38, 34, p => { p.poly([[2, 16], [10, 7], [28, 7], [36, 16], [31, 22], [28, 19], [30, 32], [8, 32], [10, 19], [7, 22]], '#ffce34').ell(19, 7, 8, 5.5, '#ffce34', '#d99a1c', '#fff3b0').ell(19, 8, 5, 3.5, '#a8741a').rect(19, 12, 1, 20, '#d99a1c').rect(8, 30, 23, 2, '#e0a522'); for (const y of [15, 20, 25]) p.rect(21, y, 2, 2, '#3b5b8f'); p.rect(11, 24, 6, 1, '#d99a1c').rect(24, 24, 5, 1, '#d99a1c'); }],
+  armour: [38, 34, p => { p.ell(7, 11, 6, 5, '#b9c6d8', '#7f8da6', '#eef4fb').ell(31, 11, 6, 5, '#b9c6d8', '#7f8da6', '#eef4fb').poly([[8, 6], [30, 6], [30, 20], [19, 32], [8, 20]], '#b9c6d8').line([[9, 7], [9, 20], [18, 30]], '#eef4fb', 1).line([[29, 7], [29, 20], [20, 30]], '#7f8da6', 2).line([[19, 7], [19, 30]], '#8d9bb3', 1).rect(12, 4, 14, 3, '#ffc93c').ell(19, 16, 4.5, 3.8, '#ffc93c', '#d39a22', '#fff0a0').rect(14, 10, 3, 3, '#ffc93c').rect(18, 9, 3, 3, '#ffc93c').rect(22, 10, 3, 3, '#ffc93c'); }],
+  wings: [44, 34, p => { wingOn(p, 20, 22, -1, 1.15); wingOn(p, 24, 22, 1, 1.15); p.ell(22, 22, 3, 4, '#ffc93c', '#d39a22', '#fff0a0').dots([[4, 27], [40, 27], [22, 4]], '#ffc93c').dots([[10, 30], [34, 30]], '#ff9fd2'); }],
   bandana: [34, 22, p => p.poly([[2, 4], [31, 4], [17, 20]], '#d62828').rect(2, 3, 30, 3, '#a81c1c').dots([[10, 9], [17, 8], [24, 9], [14, 13], [20, 13], [17, 17]], '#fff')],
   strawhat: [38, 20, p => p.ell(19, 14, 17, 4, '#e8c15a', '#c4952f').ell(19, 9, 9, 7, '#f2d27a').rect(10, 10, 19, 3, '#c93a4c')],
   mooncape: [34, 32, p => p.poly([[11, 2], [22, 2], [32, 29], [1, 29]], '#3b3f8f').rect(11, 1, 12, 3, '#ffe28a').ell(17, 17, 5, 5, '#ffe28a').ell(19, 15, 4, 4, '#3b3f8f').dots([[9, 23], [25, 24], [14, 9], [26, 18]], '#fff')],
@@ -335,6 +364,8 @@ const CLOTH = {
   strawhat: [['#e8c15a','weave',.7],['#f2d27a','weave',.7]],
   wizard: [['#6d49b8','fold',.6]],
   mooncape: [['#3b3f8f','fold',.6]],
+  sweater: [['#c22f3d','knit',.6]],
+  raincoat: [['#ffce34','fold',.35]],
   picture: [['#f7c64c','plank',.6]],
   booties: [['#9c6235','speck',.6]],
   socks: [['#d84f6a','knit',.7]],

@@ -245,6 +245,8 @@ function doMove(t, k, aims, hitOn, log) {
   if (k.storm) for (const a of aims) strike(t, a, k.storm * f.hand.length, log);
   if (k.royal) { drawCards(t, k.royal); f.energy += f.hand.reduce((s, c) => s + Math.min(3, cardOf(c).stuck ? 0 : cardOf(c).cost), 0); }
   if (k.copy) f.hand.push(...f.hand.filter(c => CARDS[c.id].kind !== 'junk').slice(0, HAND - f.hand.length).map(c => ({ ...c })));
+  if (k.disarm) { let n = k.disarm; for (const a of aims) { n += a.block; a.block = 0; } f.block += n; log.add({ k: 'fluff', n }); }
+  if (k.again) f.wait = { [k.slot]: k.wait };
   if (k.air) f.air = 1; if (k.free) f.free = 1;
   if (k.hit || k.flop) for (let n = k.power || !k.kind ? k.times || 1 : cardTimes(t, k); n > 0; n--) {
     const l = k.rnd ? alive(f).length ? [pickOne(alive(f))] : [] : aims;

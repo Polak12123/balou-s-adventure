@@ -9,7 +9,7 @@ const FREE = ITEMS.filter(i => i.r < 0).map(i => i.id);
 /* ================= the save ================= */
 // fish: gold, the only money. It comes from Nine Lives Below and keeps its old name so that older saves still work. lv: the level of every kind of item.
 const fresh = () => ({ at: Date.now(), fish: 20, xp: 0, needs: { food: 45, fun: 50, love: 45, rest: 90 }, slept: Date.now(), rested: 0, sound: true, volume: .8, still: matchMedia('(prefers-reduced-motion:reduce)').matches, advisor: 'both', turn: 'felix',
-  have: Object.fromEntries(FREE.map(i => [i, 1])), pieces: {}, seen: {}, sets: [], fresh: [], decor: { wall: 'teal', rug: 'oval', bed: 'cushion', corner: '', plant: '', art: '', toy: 'dragonfly', collar: '', cape: '', boots: '' },
+  have: Object.fromEntries(FREE.map(i => [i, 1])), pieces: {}, seen: {}, sets: [], fresh: [], decor: { wall: 'teal', rug: 'oval', bed: 'cushion', corner: '', plant: '', art: '', toy: 'dragonfly', collar: '', cape: '', wear: '', boots: '' },
   lv: Object.fromEntries(Object.keys(PATH).map(k => [k, 0])), depth: null, friends: {}, feast: 0, boost: {}, lunch: [], open: 1, ing: {}, full: 0, calm: 0, gift: '', hot: 'garden', best: {}, flights: 0, bosses: 0, view: 'home', trip: null });
 function load(raw) {
   const s = fresh(); if (!raw || typeof raw !== 'object') return s;
@@ -22,10 +22,13 @@ function load(raw) {
   if (raw.advisor in ADVISORS) s.advisor = raw.advisor;
   for (const k in s.needs) if (num(raw.needs?.[k])) s.needs[k] = Math.min(100, raw.needs[k]);
   for (const i of FINDS) { if (raw.seen?.[i.id]) s.seen[i.id] = 1; if (raw.have?.[i.id] > 0) s.have[i.id] = raw.have[i.id]; if (raw.pieces?.[i.id] > 0) s.pieces[i.id] = raw.pieces[i.id]; }
+  // Wearables used to share a place with the hats. The hat level stays, and pieces for the old cape count for the hat that took its place.
+  const old = raw.lv && !('wear' in raw.lv); if (old && s.pieces.mooncape) { s.pieces.piratehat = (s.pieces.piratehat || 0) + s.pieces.mooncape; delete s.pieces.mooncape; }
   for (const slot in PATH) {
     const n = raw.lv?.[slot], own = PATH[slot].flat().filter(id => s.have[id]);
     s.lv[slot] = num(n) ? Math.min(topLevel(slot), Math.floor(n)) : own.length ? 1 : 0;   // before there were levels: keep every item, start at common 1
     if (!raw.lv && own.length) for (const id of PATH[slot][0]) { s.have[id] ||= 1; s.seen[id] = 1; }
+    if (slot === 'cape') for (let r = 0; r <= tierOf(s.lv.cape); r++) for (const id of PATH.cape[r]) { s.have[id] ||= 1; s.seen[id] = 1; }
     for (const l of PATH[slot]) for (const id of l.slice(1)) if (s.pieces[id]) { s.pieces[l[0]] = (s.pieces[l[0]] || 0) + s.pieces[id]; delete s.pieces[id]; }
   }
   for (const p in PLACES) if (num(raw.purse?.[p])) s.fish += raw.purse[p];   // every place used to have its own coins
@@ -37,6 +40,7 @@ function load(raw) {
   for (const i of ITEMS) if (i.friend && raw.have?.[i.id]) s.have[i.id] = 1;
   for (const id in FRIENDS) { const f = raw.friends?.[id]; if (num(f?.p) && num(f?.met)) s.friends[id] = { p: f.p, met: f.met }; }
   for (const k in s.decor) { const v = raw.decor?.[k]; if (v === '' && CAN_BE_EMPTY.includes(k) || ITEM[v]?.slot === k && s.have[v]) s.decor[k] = v; }
+  if (ITEM[raw.decor?.cape]?.slot === 'wear' && s.have[raw.decor.cape]) s.decor.wear = raw.decor.cape;
   if (Array.isArray(raw.sets)) s.sets = raw.sets.filter(x => SLOTS.some(y => y[0] === x));
   if (Array.isArray(raw.fresh)) s.fresh = raw.fresh.filter(x => ITEM[x]);
   for (const p in PLACES) if ('flights' in raw && num(raw.best?.[p])) s.best[p] = raw.best[p];   // older saves have metres here
@@ -186,7 +190,7 @@ function offerOf(slot) {
 }
 const warePic = (slot, o) => o.miss ? pic(pieceSprite(o.id, need(o.id) - o.miss)) : itemPic(o.show);
 function shopItem(slot) {
-  const o = offerOf(slot), name = slotName(slot).replace('Hats and capes', 'Hats');
+  const o = offerOf(slot), name = slotName(slot);
   return `<button class="ware ${S.fish < o.cost ? 'dear' : ''}" ${rar(o.r)} data-pick="${slot}" aria-pressed="${picked === slot}" aria-label="${slotName(slot)}, ${levelName(o.n)}${o.cost ? `, ${o.cost} gold` : ''}"><i class="im">${warePic(slot, o)}</i><span class="tag2"><b>${name}</b>${o.cost ? priceTag(o.cost) : `<span class="price">${o.full ? 'Best!' : 'Find it'}</span>`}</span></button>`;
 }
 function counter() {
@@ -199,7 +203,7 @@ const shelf = (name, note, html) => `<div class="sign"><b>${name}</b><small>${no
 function shopPage() {
   const list = Object.keys(PATH).filter(k => !GEAR.includes(k)), st = $('sheet').style;
   st.setProperty('--wall', `url(${url(itemSprite(S.decor.wall))})`); st.setProperty('--plank', `url(${url(plankSprite())})`); st.setProperty('--drape', `url(${url(drapeSprite())})`); st.setProperty('--p', V.css);
-  return `<div class="shelves">${shelf('Gear', 'Powers to use in a fight', GEAR.map(shopItem).join('') + keeper('mickey'))}${shelf('Furniture', 'Always helps', list.slice(0, 4).map(shopItem).join(''))}<div class="shelf">${list.slice(4).map(shopItem).join('') + keeper('balou')}</div></div>${counter()}`;
+  return `<div class="shelves">${shelf('Gear', 'Powers to use in a fight', GEAR.map(shopItem).join(''))}${shelf('Furniture', 'Always helps', list.slice(0, 4).map(shopItem).join(''))}<div class="shelf">${list.slice(4).map(shopItem).join('') + keeper('balou')}</div></div>${counter()}`;
 }
 // For testing only: remove testRow and the DO.test buttons before the game is released. The real save is put aside first.
 const ASIDE = 'balou.before', aside = () => { try { return localStorage.getItem(ASIDE); } catch { return null; } };
@@ -436,7 +440,7 @@ function marks() {
 }
 
 /* ================= sheets ================= */
-let sheet = null, tab = 'wall', opener = null;
+let toldLook = false, sheet = null, tab = 'wall', opener = null;
 function openSheet(kind, must = false) { if (!$('stage').classList.contains('open')) opener = document.activeElement; sheet = kind; $('sheet').inert = false; $('stage').classList.add('open'); $('stage').classList.toggle('must', must); drawSheet(); $('body').scrollTop = 0; }
 function closeSheet() { if (!sheet) return; sheet = null; $('stage').classList.remove('open', 'must'); $('sheet').inert = true; if (opener?.isConnected) opener.focus({ preventScroll: true }); }
 // Balou's own menu: how he looks, and how his room looks.
@@ -471,7 +475,7 @@ const SHEETS = {
   feed: () => ['Dinner time', `<p>${S.full > Date.now() ? `<b>Balou is full for ${hours((S.full - Date.now()) / HOUR)} more.</b> Only better food can tempt him.` : 'What will Balou have?'}</p><div class="grid">${[ITEM.kibble, ...DINNERS.filter(i => S.have[i.id] > 0)].map(i => `<button class="box" ${rar(i.r)} data-feed="${i.id}"><span class="im">${itemPic(i.id)}</span>${i.name}${i.r < 0 ? '' : ` x${S.have[i.id]}`}<small>Full for ${hours(fullHours(i))}</small></button>`).join('')}</div>${DINNERS.some(i => S.have[i.id] > 0) ? '' : '<p>Nothing cooked yet. Cook him something better than kibble in the kitchen.</p>'}<button class="btn wide" data-do="kitchen">Go to the kitchen</button>`],
   kitchen: () => ["Balou's kitchen", `<div class="stove">${ic('pot')}<p>${S.full > Date.now() ? `<b>Balou is full for ${hours((S.full - Date.now()) / HOUR)} more.</b> ` : ''}Cook with what he finds while flying. Better dinners last longer and make him stronger in Nine Lives Below.</p></div>${pantry()}${[ITEM.kibble, ...DINNERS.filter(i => i.r <= S.open || S.have[i.id])].map(dinnerRow).join('')}${S.open < ORDER.length ? `<p>Better ingredients: open the <b>${PLACES[ORDER[S.open]].name.toLowerCase()}</b>. ${goalText()}</p>` : ''}${tradeRows()}`],
   look: () => ['Balou', `${profileTabs('look')}<div class="mirror">${pic(catSprite('balou', 'sit', 'happy'))}${pic(catSprite('balou', 'walk'))}</div>${GEAR.map(k => `<div class="shead"><b>${slotName(k)}</b><small>${levelName(S.lv[k])}</small></div>${ITEMS.some(i => i.slot === k && S.have[i.id]) ? looks(k) : `<p>Nothing unlocked yet. The first one costs ${levelCost(0)} gold in the shop.</p>`}`).join('')}<button class="btn wide" data-do="shop" style="margin-bottom:12px">To the shop</button>${GEAR.some(k => S.lv[k]) ? `<details><summary>What his gear does in a fight</summary>${GEAR.map(k => S.lv[k] ? `<p>${slotName(k)}</p>${bonusBox(k)}` : '').join('')}</details>` : ''}`],
-  room: () => { if (GEAR.includes(tab)) tab = 'wall'; return ['Balou', `${profileTabs('room')}<div class="tabs">${SLOTS.filter(s => s[0] !== 'food' && !GEAR.includes(s[0])).map(([id, n]) => `<button class="btn" data-tab="${id}" aria-pressed="${id === tab}">${n}</button>`).join('')}</div>${looks(tab)}${upgradeRow(tab)}${bonusBox(tab)}`]; },
+  room: () => { if (GEAR.includes(tab)) tab = 'wall'; return ['Balou', `${profileTabs('room')}<canvas id="peek" role="img" aria-label="His room as it looks now"></canvas><div class="tabs">${SLOTS.filter(s => s[0] !== 'food' && !GEAR.includes(s[0])).map(([id, n]) => `<button class="btn" data-tab="${id}" aria-pressed="${id === tab}">${n}</button>`).join('')}</div>${looks(tab)}${upgradeRow(tab)}${bonusBox(tab)}`]; },
   menu: () => ['Menu', `<div class="shead"><b>Sound</b></div>${toggle('sound', 'Sound', S.sound)}<label class="set"><span>Volume</span><input id="volume" type="range" min="0" max="100" value="${Math.round(S.volume * 100)}" ${S.sound ? '' : 'disabled'}></label>
     <div class="shead"><b>Game</b></div>${toggle('still', 'Reduce motion', S.still, 'Fewer screen effects')}${setting('advisor', 'Advice', { mickey: 'Mickey', felix: 'Felix', both: 'Both' }[S.advisor])}${setting('help', 'How to play')}
     <div class="shead"><b>Your save</b></div>${setting('backup', 'Back up or restore')}${setting('reset', 'Start over')}
@@ -578,7 +582,7 @@ $('stage').addEventListener('click', e => {
   if (d.tab) { const x = b.parentElement.scrollLeft; tab = d.tab; drawSheet(); const n = $('body').querySelector('.tabs'); n.scrollLeft = x; const q = n.querySelector('[aria-pressed=true]'); q.scrollIntoView({ block: 'nearest', inline: 'nearest' }); q.focus({ preventScroll: true }); return Sound.tap(); }
   if (d.offer) { if (offer.length < 3) offer.push(d.offer); Sound.tap(); return drawSheet(); }
   if (d.unoffer) { offer.splice(d.unoffer, 1); Sound.tap(); return drawSheet(); }
-  if ('put' in d) { S.decor[d.slot] = d.put; wear(); toast('Looks good! All his bonuses stay on.'); Sound.tap(); hud(); drawSheet(); return save(); }
+  if ('put' in d) { S.decor[d.slot] = d.put; wear(); if (!toldLook) { toldLook = true; toast('Looks good! All his bonuses stay on.'); } Sound.tap(); hud(); drawSheet(); return save(); }
   if (d.cook) return cook(d.cook, +d.from);
   if (d.trade) return tradeUp(+d.trade);
   if (d.boost) return buyBoost(d.boost);
@@ -623,6 +627,14 @@ Fly.onEvent = (k, v) => {
 const wear = () => GEAR.forEach(k => { WORN[k] = S.decor[k]; });
 
 /* ================= the main loop ================= */
+// The framed picture of his room in his own menu. It follows the kind of thing that is being changed.
+let peekAt = 0;
+function drawPeek() {
+  const c = $('peek'); if (!c || !c.clientWidth || clock < peekAt && c.dataset.on) return; peekAt = clock + .08; c.dataset.on = 1;
+  const w = Math.min(V.w, Math.round(c.clientWidth / V.css)), h = Math.round(c.clientHeight / V.css), f = floorY(), low = ['rug', 'toy'].includes(tab), y = low ? V.bot - h + 2 : S.decor.art === 'lights' && tab === 'art' ? V.top - 3 : f + 27 - h;
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const old = V.g, g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.setTransform(1, 0, 0, 1, Math.round((w - V.w) / 2), -y); V.g = g; if (!room.toy) room.toy = toyHome();
+  try { drawHome(S.decor, clock); } finally { V.g = old; }
+}
 let prev = 0, tick = 0, popAt = 0;
 function idle() {
   if (idleAt > clock + 60) idleAt = clock + rand(3, 7); if (clock < idleAt || last) return; idleAt = clock + rand(4, 8); if (guest && Math.random() < .4) return;
@@ -650,6 +662,7 @@ function frame(now) {
   if (S.view === 'home' && !napping && !sheet && !play && !bowl && cat.trick !== 'pot' && clock > chatAt) { chatAt = clock + rand(45, 80); chat('home'); }
   if (S.view === 'home') homeFrame(dt); else if (S.view === 'town') { drawTown(clock, S.hot, S.open); const [x, y] = placeXY('home'); shadow(x + 27, y + 25, 13); stand(catSprite('balou', 'sit', clock % 4.3 < .13 ? 'shut' : 'open', Math.floor(clock * 2.5) % 4), x + 27, y + 27); }
   else if (S.view === 'camp') drawCamp(clock, Object.keys(S.boost).length); else if (S.view === 'fly') { if (!sheet) Fly.update(dt); Fly.draw(clock); } else if (S.view === 'dungeon') Below.frame(dt);
+  if (sheet === 'room') drawPeek();
   if (tick > 1) { tick = 0; passTime(); if (S.view === 'home') { if (sheet === 'sleep' && SHEETS.sleep().join() !== sleepShown) drawSheet(); hud(); if (!play && !sheet) autoTip(); } if (S.view !== 'fly') save(); }
 }
 function start(kept) {

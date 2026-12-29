@@ -241,3 +241,6 @@ button.me{display:flex;align-items:center;gap:9px;text-align:left;color:#fff;min
 textarea{display:block;width:calc(100% - 6px);height:74px;margin:3px 3px 10px;padding:7px;resize:none;border:0;border-radius:0;background:#fff8e6;box-shadow:0 0 0 3px var(--frame);color:var(--ink);font:16px/1.2 ui-monospace,monospace;word-break:break-all;user-select:text;-webkit-user-select:text}
 .danger{--bg:#c93a4c;--hi:#ef8a90;--lo:#8f2436;color:#fff}
 .still .veil>i,.still .needs .low .px,.still .mnode,.still .intent2,.still .hand .deal,.still .bpanel,.still .bsay{animation:none!important}.still #sheet{transition:none!important}
+
+/* the framed view of his room */
+#peek{display:block;width:calc(100% - 18px);height:200px;margin:9px 9px 14px;image-rendering:pixelated;box-shadow:0 0 0 3px var(--frame),0 0 0 7px #c98a4a,0 0 0 9px var(--frame)}@media(max-height:700px){#peek{height:170px}}
