@@ -139,19 +139,28 @@ const FLY = {
 const DEPTH = { max: 199, luck: .4, hp: .15, hit: .1, coins: .05, godlike: 2, salmon: .35 };   // godlike: from this many bosses on, every boss gives a godlike piece. salmon: the chance that the boss also has godlike food
 const entryFee = depth => 30 + 10 * depth;   // gold
 
-// What Mickey and Felix sell in front of the cave, for gold. Everything works for one run, and he can take one of each.
+// What Mickey and Felix trade in front of the cave, for ingredients. Everything works for one run, and he can take one of each. From handy to most helpful, and the price goes up with it. want: about how many ingredients they ask. kinds: of how many places.
 // b: bonuses as in BONUS_TEXT. treats, charm and spare are handled when the run starts. pic: which drawing, from below-art.js.
 const BOOSTS = {
-  soup:   { name: 'Hearty soup', price: 20, b: { hp: 10 }, pic: ['treat', 'soup'] },
-  polish: { name: 'Claw polish', price: 25, b: { swat: 2 }, pic: ['sign', 'attack'] },
-  vest:   { name: 'Padded blanket', price: 25, b: { fluff: 6 }, pic: ['charm', 'blanket'] },
-  snacks: { name: 'Snack box', price: 20, treats: 2, text: '2 surprise treats to use in a fight', pic: ['charm', 'lunchbox'] },
-  luck:   { name: 'Lucky button', price: 30, b: { luck: 2 }, text: 'better loot', pic: ['charm', 'button'] },
-  milk:   { name: 'Fresh milk', price: 40, b: { energy: 1 }, pic: ['treat', 'milk'] },
-  charm:  { name: 'Mystery sack', price: 50, charm: 1, text: 'a surprise lucky charm', pic: ['charm', 'sack'] },
-  spare:  { name: 'Spare life', price: 150, spare: 1, text: 'get up once with half health', pic: ['charm', 'spare'] },
+  snacks: { name: 'Snack box', want: 10, kinds: 2, treats: 2, text: '2 surprise treats to use in a fight', pic: ['charm', 'lunchbox'] },
+  soup:   { name: 'Hearty soup', want: 13, kinds: 2, b: { hp: 10 }, pic: ['treat', 'soup'] },
+  vest:   { name: 'Padded blanket', want: 18, kinds: 2, b: { fluff: 6 }, pic: ['charm', 'blanket'] },
+  milk:   { name: 'Fresh milk', want: 23, kinds: 3, b: { energy: 1 }, pic: ['treat', 'milk'] },
+  luck:   { name: 'Lucky button', want: 30, kinds: 3, b: { luck: 2 }, text: 'better loot', pic: ['charm', 'button'] },
+  polish: { name: 'Claw polish', want: 38, kinds: 3, b: { swat: 2 }, pic: ['sign', 'attack'] },
+  charm:  { name: 'Mystery sack', want: 50, kinds: 4, charm: 1, text: 'a surprise lucky charm', pic: ['charm', 'sack'] },
+  spare:  { name: 'Spare life', want: 100, kinds: 5, spare: 1, text: 'get up once with half health', pic: ['charm', 'spare'] },
 };
-const boostPrice = (id, depth) => Math.round(BOOSTS[id].price * (1 + DEPTH.coins * depth));   // follows the gold he finds there
+const REFRESH = 10;   // minutes before he can ask for other orders again
+// Their orders: for every boost a list of [rarity of the ingredient, how many]. Random, but a more helpful boost always asks for more in total, and every open place is asked for, so the old places stay worth a visit.
+function newOrders(open) {
+  const queue = [], next = has => { if (!queue.some(r => !has.includes(r))) queue.push(...Array.from({ length: open }, (_, k) => k).sort(() => Math.random() - .5)); return queue.splice(queue.findIndex(r => !has.includes(r)), 1)[0]; };
+  return Object.fromEntries(Object.entries(BOOSTS).map(([id, b]) => {
+    const kinds = []; while (kinds.length < Math.min(b.kinds, open)) kinds.push(next(kinds));
+    const part = kinds.map(() => .6 + Math.random()), sum = part.reduce((x, y) => x + y), total = Math.round(b.want * (.9 + Math.random() * .2)), n = part.map(x => Math.max(1, Math.round(total * x / sum)));
+    n[0] = Math.max(1, n[0] + total - n.reduce((x, y) => x + y)); return [id, kinds.map((r, k) => [r, n[k]]).sort((x, y) => x[0] - y[0])];
+  }));
+}
 
 // Advice. Mickey is the wise eldest: dry, sensible, and secretly a big cuddler. Felix is bouncy and brave (placeholder). {b} is filled in by the game.
 const ADVISORS = { mickey: 'Mickey', felix: 'Felix' };
@@ -164,7 +173,7 @@ const TIPS = {
   ready: { felix: ["Balou looks ready. Race you to Nine Lives Below!", "Let's go outside! We need ingredients!", "Legendary things exist. I chased one once!"],
     mickey: ["Everything looks good. Fly for dinner, or try the cave.", "Below, he can go home from any sunny spot. No shame in that.", "Furniture always helps below. Gear only helps if you tap it.", "Every level counts. Even the small ones."] },
   town: { felix: ["Pick a place and FLY! The sparkly one pays double!", "Further means more dinner. Go go go!", "New place, new ingredient! Unlock them ALL!"], mickey: ["The sparkle marks a lucky place. Ingredients count double there.", "Every 25 gates, an ingredient counts once more.", "Every place has its own ingredient. Rarer ones make better dinners.", "Save up ingredients to open the next place. Then stop eating them."] },
-  camp: { felix: ["Welcome to our stall! Everything is great! I tasted some of it!", "Claw polish! So shiny! So slashy!", "Is it scary in there? It is. Go go go!"], mickey: ["We sell help. No refunds.", "More dinner, more floors. Pack a good lunch.", "After a boss he can go home with everything. Think about it.", "I will be right here. Felix too, unfortunately."] },
+  camp: { felix: ["Welcome to our stall! Everything is great! I tasted some of it!", "Claw polish! So shiny! So slashy!", "I need the ingredients for work! What work? Eating work!", "Is it scary in there? It is. Go go go!"], mickey: ["We trade help for ingredients. Gold tastes of nothing.", "Our orders change after every run. Felix gets bored.", "More dinner, more floors. Pack a good lunch.", "After a boss he can go home with everything. Think about it.", "I will be right here. Felix too, unfortunately."] },
   fly: { felix: ["Flap!"], mickey: ["Small taps."] },
   flown: { felix: ["AGAIN! AGAIN!", "You were so close! Closer than last time! Probably!", "I would have flown into the first one. On purpose."], mickey: ["Calm taps. It is not a race.", "Look at the next gate, not at Balou.", "Gear first, wallpaper later. That is my advice.", "Missing a piece? Find it in Nine Lives Below, or buy it with gold."] },
   map: { felix: ["That way! It has the best loot.", "Big trouble means big loot. My favourite."], mickey: ["I marked the path I would take.", "A sunny spot heals Balou. Plan for one."] },
