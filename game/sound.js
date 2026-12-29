@@ -6,6 +6,9 @@ const Sound = {
     try { this.ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); } catch { return null; }
     return this.ctx;
   },
+  // Everything goes through one volume knob.
+  vol: 1, knob: null, out(c) { if (!this.knob) { this.knob = c.createGain(); this.knob.gain.value = this.vol; this.knob.connect(c.destination); } return this.knob; },
+  level(v) { this.vol = v / .8; if (this.knob) this.knob.gain.value = this.vol; },
   tone(type, notes, vol, filter) {
     const c = this.wake(); if (!c) return;
     const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(), t = c.currentTime;
@@ -13,7 +16,7 @@ const Sound = {
     notes.forEach(([dt, hz], i) => i ? o.frequency.exponentialRampToValueAtTime(hz, t + dt) : o.frequency.setValueAtTime(hz, t));
     const end = t + notes.at(-1)[0];
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, end);
-    o.connect(f).connect(g).connect(c.destination); o.start(t); o.stop(end + 0.02);
+    o.connect(f).connect(g).connect(this.out(c)); o.start(t); o.stop(end + 0.02);
   },
   meow() { const p = 0.92 + Math.random() * 0.2; this.tone('sawtooth', [[0, 480 * p], [0.12, 800 * p], [0.3, 690 * p], [0.5, 400 * p]], 0.09, 1700); },
   flap() { this.tone('triangle', [[0, 300], [0.09, 520]], 0.06, 1800); },
@@ -27,7 +30,7 @@ const Sound = {
     const c = this.wake(); if (!c) return;
     const o = c.createOscillator(), am = c.createOscillator(), depth = c.createGain(), g = c.createGain(), t = c.currentTime;
     o.type = 'triangle'; o.frequency.value = 78; am.frequency.value = 23; depth.gain.value = 0.07;
-    g.gain.setValueAtTime(0.08, t); am.connect(depth).connect(g.gain); o.connect(g).connect(c.destination);
+    g.gain.setValueAtTime(0.08, t); am.connect(depth).connect(g.gain); o.connect(g).connect(this.out(c));
     o.start(t); am.start(t); o.stop(t + 0.55); am.stop(t + 0.55);
   },
 };

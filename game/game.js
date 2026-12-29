@@ -8,14 +8,15 @@ const FREE = ITEMS.filter(i => i.r < 0).map(i => i.id);
 
 /* ================= the save ================= */
 // fish: gold, the only money. It comes from Nine Lives Below and keeps its old name so that older saves still work. lv: the level of every kind of item.
-const fresh = () => ({ at: Date.now(), fish: 20, xp: 0, needs: { food: 45, fun: 50, love: 45, rest: 90 }, slept: Date.now(), rested: 0, sound: true, advisor: 'both', turn: 'felix',
+const fresh = () => ({ at: Date.now(), fish: 20, xp: 0, needs: { food: 45, fun: 50, love: 45, rest: 90 }, slept: Date.now(), rested: 0, sound: true, volume: .8, still: matchMedia('(prefers-reduced-motion:reduce)').matches, advisor: 'both', turn: 'felix',
   have: Object.fromEntries(FREE.map(i => [i, 1])), pieces: {}, seen: {}, sets: [], fresh: [], decor: { wall: 'teal', rug: 'oval', bed: 'cushion', corner: '', plant: '', art: '', toy: 'dragonfly', collar: '', cape: '', boots: '' },
   lv: Object.fromEntries(Object.keys(PATH).map(k => [k, 0])), depth: null, friends: {}, feast: 0, boost: {}, lunch: [], open: 1, ing: {}, full: 0, calm: 0, gift: '', hot: 'garden', best: {}, flights: 0, bosses: 0, view: 'home', trip: null });
 function load(raw) {
   const s = fresh(); if (!raw || typeof raw !== 'object') return s;
   const num = v => Number.isFinite(v) && v >= 0;
   for (const k of ['at', 'fish', 'xp', 'bosses', 'flights', 'feast', 'full', 'calm', 'rested']) if (num(raw[k])) s[k] = raw[k];
-  for (const k of ['sound']) if (typeof raw[k] === 'boolean') s[k] = raw[k];
+  if (num(raw.volume)) s.volume = Math.min(1, raw.volume);
+  for (const k of ['sound', 'still']) if (typeof raw[k] === 'boolean') s[k] = raw[k];
   if (typeof raw.gift === 'string') s.gift = raw.gift;
   s.slept = Math.min(Date.now(), num(raw.slept) && raw.slept || s.at); s.rested = Math.min(3, num(raw.restFrom) && s.rested ? 2 : s.rested);
   if (raw.advisor in ADVISORS) s.advisor = raw.advisor;
@@ -145,7 +146,7 @@ function dungeonBonus() {
 }
 
 /* ================= small helpers for the screen ================= */
-const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const reduced = () => S.still;
 let toastT; function toast(t, ms = 2600) { $('toast').textContent = t; $('toast').classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('show'), ms); }
 const ic = id => pic(icon(id));
 const chip = (id, v, more = '') => `<span class="chip" ${more}>${ic(id)}${v}</span>`;
@@ -198,7 +199,7 @@ const shelf = (name, note, html) => `<div class="sign"><b>${name}</b><small>${no
 function shopPage() {
   const list = Object.keys(PATH).filter(k => !GEAR.includes(k)), st = $('sheet').style;
   st.setProperty('--wall', `url(${url(itemSprite(S.decor.wall))})`); st.setProperty('--plank', `url(${url(plankSprite())})`); st.setProperty('--drape', `url(${url(drapeSprite())})`); st.setProperty('--p', V.css);
-  return `<div class="shelves">${shelf('Gear', 'Powers to use in a fight', GEAR.map(shopItem).join('') + keeper('mickey'))}${shelf('Furniture', 'Always helps', list.slice(0, 4).map(shopItem).join(''))}<div class="shelf">${list.slice(4).map(shopItem).join('') + keeper('balou')}</div>${testRow()}</div>${counter()}`;
+  return `<div class="shelves">${shelf('Gear', 'Powers to use in a fight', GEAR.map(shopItem).join('') + keeper('mickey'))}${shelf('Furniture', 'Always helps', list.slice(0, 4).map(shopItem).join(''))}<div class="shelf">${list.slice(4).map(shopItem).join('') + keeper('balou')}</div></div>${counter()}`;
 }
 // For testing only: remove testRow and the DO.test buttons before the game is released. The real save is put aside first.
 const ASIDE = 'balou.before', aside = () => { try { return localStorage.getItem(ASIDE); } catch { return null; } };
@@ -359,7 +360,7 @@ function trick(id) { getUp(); run(TRICKS[id](), false); cat.trick = id; recent =
 // Which thing in the room is under the finger.
 function thingAt([x, y]) {
   const { f, c, rug, bowl: b } = spot(), hit = (s, sx, sy, m = 2) => s && Math.abs(x - sx) < s.width / 2 + m && y > sy - s.height - m && y < sy + m + 2, d = S.decor, q = room.toy;
-  if (room.pot === 'broken' && hit(brokenPot(), ...room.mess, 4)) return 'mess'; if (q && hit(itemSprite(d.toy), q[0], q[1], 5)) return 'toy'; if (hit(bowlSprite(), ...b, 5)) return 'bowl';
+  if (room.pot === 'broken' && hit(brokenPot(), ...room.mess, 4)) return 'mess'; if (q && hit(floorToy(d.toy), q[0], q[1], 5)) return 'toy'; if (hit(bowlSprite(), ...b, 5)) return 'bowl';
   if (d.corner ? hit(itemSprite(d.corner), c + 58, f + 16) : x > c + 40 && y > f - 60 && y < f) return 'corner'; if (d.plant && hit(itemSprite(d.plant), c + 6, f + 9)) return 'plant'; if (d.art && (d.art === 'lights' ? y < V.top + 28 && y > V.top : hit(itemSprite(d.art), c + 34, f - 26))) return 'art';
   if (x > c - 86 && x < c - 14 && y > f - 95 && y < f - 24) return 'window'; if (Math.hypot((x - rug[0]) / 56, (y - rug[1]) / 17) < 1) return 'rug';
 }
@@ -393,11 +394,13 @@ const bedTag = () => slept() ? `${ic('rest')}Collect!` : `${ic('rest')}${sleptHo
 const onBed = p => { const [x, y] = spot().bed, w = itemSprite(S.decor.bed); return Math.abs(p[0] - x) < w.width / 2 + 3 && p[1] > y + 6 - Math.max(24, w.height) && p[1] < y + 14; };
 
 /* ================= top and bottom of the screen ================= */
+let hudShown = '';
 function hud() {
   if (S.view === 'dungeon') return;
-  if (S.view === 'fly') { const w = Fly.s; $('hud').innerHTML = `<div class="me gates"><b>${w.n}</b><small>${Fly.worth() > 1 ? `Every find counts ${Fly.worth()} times` : 'Best: ' + (S.best[w.place] || 0)}</small></div>${chip('ing-' + w.place, w.food)}`; return; }
+  if (S.view === 'fly') { const w = Fly.s; $('hud').innerHTML = hudShown = `<div class="me gates"><b>${w.n}</b><small>${Fly.worth() > 1 ? `Every find counts ${Fly.worth()} times` : 'Best: ' + (S.best[w.place] || 0)}</small></div>${chip('ing-' + w.place, w.food)}`; return; }
   const l = level();
-  $('hud').innerHTML = `<div class="me"><b>Balou</b>${bar(l.x, l.n, `Friend level ${l.l}`, '#d98a00')}</div><button class="chip" data-do="sound" aria-label="Sound ${S.sound ? 'on' : 'off'}">${ic(S.sound ? 'on' : 'off')}</button>${chip('coin', S.fish, 'aria-label="Coins"')}`;
+  const html = `<button class="me" data-do="look" aria-label="Balou's profile"><span class="face">${pic(balouFace())}</span><span><b>Balou</b>${bar(l.x, l.n, `Level ${l.l}`, '#d98a00')}</span></button>${chip('coin', S.fish, 'aria-label="Gold"')}<button class="chip menu" data-do="menu" aria-label="Menu">${ic('menu')}</button>`;
+  if (hudShown !== html) $('hud').innerHTML = hudShown = html;   // only when something changed, so that no tap gets lost
   for (const [k] of NEEDS) { const b = $('n-' + k); if (b) { b.querySelector('i').style.width = S.needs[k] + '%'; b.classList.toggle('low', S.needs[k] < 30); b.setAttribute('aria-label', `${b.innerText.trim()}, ${Math.round(S.needs[k])} percent`); } }
   const bed = $('bedtag'); if (bed && bed.dataset.t !== bedTag()) { bed.dataset.t = bed.innerHTML = bedTag(); bed.classList.toggle('full', slept()); }
   const care = $('n-care'); if (care) { const [k, , c] = NEEDS.reduce((a, b) => S.needs[b[0]] < S.needs[a[0]] ? b : a), i = care.querySelector('i'); i.style.width = S.needs[k] + '%'; care.querySelector('.bar').style.setProperty('--c', c); care.classList.toggle('low', S.needs[k] < 30); }   // Care shows what he needs most
@@ -436,6 +439,20 @@ function marks() {
 let sheet = null, tab = 'wall', opener = null;
 function openSheet(kind, must = false) { if (!$('stage').classList.contains('open')) opener = document.activeElement; sheet = kind; $('sheet').inert = false; $('stage').classList.add('open'); $('stage').classList.toggle('must', must); drawSheet(); $('body').scrollTop = 0; }
 function closeSheet() { if (!sheet) return; sheet = null; $('stage').classList.remove('open', 'must'); $('sheet').inert = true; if (opener?.isConnected) opener.focus({ preventScroll: true }); }
+// Balou's own menu: how he looks, and how his room looks.
+const profileTabs = on => `<div class="row two">${[['look', 'His look'], ['room', 'His room']].map(([id, n]) => `<button class="btn" data-do="${id === 'room' ? 'roomtab' : id}" aria-pressed="${id === on}">${n}</button>`).join('')}</div>`;
+const looks = slot => `<div class="grid">${(CAN_BE_EMPTY.includes(slot) ? [`<button class="box" data-put="" data-slot="${slot}" aria-pressed="${!S.decor[slot]}"><span class="im"></span>Nothing</button>`] : []).concat(ITEMS.filter(i => i.slot === slot && S.have[i.id]).map(i => `<button class="box" ${rar(i.r)} data-put="${i.id}" data-slot="${slot}" aria-pressed="${S.decor[slot] === i.id}"><span class="im">${itemPic(i.id)}</span>${i.name}${i.friend ? '<small>A gift</small>' : i.r >= 0 ? `<small>${RARITY[i.r].name}</small>` : ''}</button>`)).join('')}</div>`;
+// The menu with the settings.
+const VERSION = '0.9', back = '<button class="btn wide" data-do="menu">Back to the menu</button>';
+const toggle = (id, name, on, note = '') => `<button class="set" role="switch" aria-checked="${on}" data-do="${id}"><span>${name}${note ? `<small>${note}</small>` : ''}</span><i class="switch"></i></button>`;
+const setting = (id, name, value = '') => `<button class="set" data-do="open-${id}"><span>${name}</span><em>${value}</em><i class="go-on">&gt;</i></button>`;
+const EARLIER = 'balou.earlier', earlier = () => { try { return JSON.parse(localStorage.getItem(EARLIER)); } catch { return null; } };
+const keepEarlier = () => { try { localStorage.setItem(EARLIER, JSON.stringify(S)); } catch {} };
+const toCode = s => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(s))));
+const fromCode = t => { try { const s = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g, '')), c => c.charCodeAt(0)))); return s?.needs && s.lv ? s : null; } catch { return null; } };
+const applySettings = () => { Sound.on = S.sound; Sound.level(S.volume); $('stage').classList.toggle('still', S.still); };
+// Puts another game in place of the one that is open.
+function adopt(raw) { settle(); napping = false; bowl = null; room.pot = 'shelf'; room.bites = room.marks = room.tilt = 0; talk = []; const { gift } = S; S = load(raw); S.gift = gift; applySettings(); wear(); passTime(); if (S.trip) goBelow(); else goHome(); save(); }
 const SHEETS = {
   sleep: () => {
     const h = sleptHours(), full = slept(), got = dreams(), list = ORDER.filter(p => got[p]), stage = restStage(), bag = list.length ? `<div class="purse">${list.map(p => `<span title="${INGREDIENT[p][0]}">${ic('ing-' + p)}+${got[p]}</span>`).join('')}</div>` : '<p>Nothing yet. Give him a little time.</p>';
@@ -453,7 +470,17 @@ const SHEETS = {
   },
   feed: () => ['Dinner time', `<p>${S.full > Date.now() ? `<b>Balou is full for ${hours((S.full - Date.now()) / HOUR)} more.</b> Only better food can tempt him.` : 'What will Balou have?'}</p><div class="grid">${[ITEM.kibble, ...DINNERS.filter(i => S.have[i.id] > 0)].map(i => `<button class="box" ${rar(i.r)} data-feed="${i.id}"><span class="im">${itemPic(i.id)}</span>${i.name}${i.r < 0 ? '' : ` x${S.have[i.id]}`}<small>Full for ${hours(fullHours(i))}</small></button>`).join('')}</div>${DINNERS.some(i => S.have[i.id] > 0) ? '' : '<p>Nothing cooked yet. Cook him something better than kibble in the kitchen.</p>'}<button class="btn wide" data-do="kitchen">Go to the kitchen</button>`],
   kitchen: () => ["Balou's kitchen", `<div class="stove">${ic('pot')}<p>${S.full > Date.now() ? `<b>Balou is full for ${hours((S.full - Date.now()) / HOUR)} more.</b> ` : ''}Cook with what he finds while flying. Better dinners last longer and make him stronger in Nine Lives Below.</p></div>${pantry()}${[ITEM.kibble, ...DINNERS.filter(i => i.r <= S.open || S.have[i.id])].map(dinnerRow).join('')}${S.open < ORDER.length ? `<p>Better ingredients: open the <b>${PLACES[ORDER[S.open]].name.toLowerCase()}</b>. ${goalText()}</p>` : ''}${tradeRows()}`],
-  room: () => [GEAR.includes(tab) ? "Balou's gear" : "Balou's room", `<div class="tabs">${SLOTS.filter(s => s[0] !== 'food').map(([id, n]) => `<button class="btn" data-tab="${id}" aria-pressed="${id === tab}">${n}</button>`).join('')}</div>${upgradeRow(tab)}${bonusBox(tab)}<p>Pick any look you have unlocked:</p><div class="grid">${(CAN_BE_EMPTY.includes(tab) ? [`<button class="box" data-put="" aria-pressed="${!S.decor[tab]}"><span class="im"></span>Nothing</button>`] : []).concat(ITEMS.filter(i => i.slot === tab && S.have[i.id]).map(i => `<button class="box" ${rar(i.r)} data-put="${i.id}" aria-pressed="${S.decor[tab] === i.id}"><span class="im">${itemPic(i.id)}</span>${i.name}${i.friend ? '<small>A gift</small>' : i.r >= 0 ? `<small>${RARITY[i.r].name}</small>` : ''}</button>`)).join('')}</div>`],
+  look: () => ['Balou', `${profileTabs('look')}<div class="mirror">${pic(catSprite('balou', 'sit', 'happy'))}${pic(catSprite('balou', 'walk'))}</div>${GEAR.map(k => `<div class="shead"><b>${slotName(k)}</b><small>${levelName(S.lv[k])}</small></div>${ITEMS.some(i => i.slot === k && S.have[i.id]) ? looks(k) : `<p>Nothing unlocked yet. The first one costs ${levelCost(0)} gold in the shop.</p>`}`).join('')}<button class="btn wide" data-do="shop" style="margin-bottom:12px">To the shop</button>${GEAR.some(k => S.lv[k]) ? `<details><summary>What his gear does in a fight</summary>${GEAR.map(k => S.lv[k] ? `<p>${slotName(k)}</p>${bonusBox(k)}` : '').join('')}</details>` : ''}`],
+  room: () => { if (GEAR.includes(tab)) tab = 'wall'; return ['Balou', `${profileTabs('room')}<div class="tabs">${SLOTS.filter(s => s[0] !== 'food' && !GEAR.includes(s[0])).map(([id, n]) => `<button class="btn" data-tab="${id}" aria-pressed="${id === tab}">${n}</button>`).join('')}</div>${looks(tab)}${upgradeRow(tab)}${bonusBox(tab)}`]; },
+  menu: () => ['Menu', `<div class="shead"><b>Sound</b></div>${toggle('sound', 'Sound', S.sound)}<label class="set"><span>Volume</span><input id="volume" type="range" min="0" max="100" value="${Math.round(S.volume * 100)}" ${S.sound ? '' : 'disabled'}></label>
+    <div class="shead"><b>Game</b></div>${toggle('still', 'Reduce motion', S.still, 'Fewer screen effects')}${setting('advisor', 'Advice', { mickey: 'Mickey', felix: 'Felix', both: 'Both' }[S.advisor])}${setting('help', 'How to play')}
+    <div class="shead"><b>Your save</b></div>${setting('backup', 'Back up or restore')}${setting('reset', 'Start over')}
+    <div class="shead"><b>About</b></div>${setting('privacy', 'Privacy')}${setting('about', 'About the game', VERSION)}${testRow()}`],
+  help: () => ['How to play', `<p><b>Care for Balou.</b> Feed him, play with him and stroke him with your finger. Tap the things in his room to see what he does with them.</p><p><b>Go outside</b> to fly. Tap to flap, go through the gates and collect ingredients. Cook them in the kitchen.</p><p><b>9 Lives</b> is where the adventure is. Play attack and defense cards, beat the bosses and bring home gold and pieces.</p><p><b>Shop:</b> gold makes his gear and furniture better. That helps him get further.</p><p><b>His bed</b> collects rewards, also when the game is closed. They are best after ${SLEEP.hours} hours.</p>${back}`],
+  privacy: () => ['Privacy', `<p>The game keeps your progress on this device only. It has no accounts, no ads and no tracking, and it doesn't collect or send anything about you.</p>${back}`],
+  about: () => ['About the game', `<p style="text-align:center"><b>Balou's adventure</b><br>Version ${VERSION}</p><p>Starring Balou, Mickey and Felix.</p><p>Lettering: Jersey, by The Soft Type Project Authors, under the SIL Open Font License 1.1.</p>${back}`],
+  reset: () => ['Start over?', `<p>Balou begins again with an empty room: all gold, items, ingredients and records are gone.</p><p>Until you start over another time, you can get this game back under "Back up or restore".</p><button class="btn wide danger" data-do="resetnow">Yes, start over</button><button class="btn go wide" data-do="menu">No, keep my game</button>`],
+  backup: () => ['Back up or restore', `<p>This code holds your whole game. Copy it and keep it somewhere safe, for example in your notes.</p><textarea id="code" readonly aria-label="Your backup code">${toCode(S)}</textarea><button class="btn go wide" data-do="copycode">Copy the code</button><div class="shead"><b>Restore</b></div><p>Paste a code here. It replaces the game you have now.</p><textarea id="paste" aria-label="Paste a backup code" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><button class="btn wide" data-do="usecode">Restore this code</button>${earlier() ? '<button class="btn wide" data-do="undoreset">Bring back my earlier game</button>' : ''}${back}`],
   store: () => ['Shop', shopPage()],
   book: () => { const n = FINDS.filter(i => S.seen[i.id]).length; return ['Scrapbook', `<p>${n} of ${FINDS.length} complete. Every item has 100 levels in each rarity. After level 100 it needs pieces for the next rarity: find them in Nine Lives Below, or buy them with gold in the shop. A full page gives 500 gold coins, and godlike finds do not count for that.</p><button class="btn go wide" data-do="trade" style="margin-bottom:14px">Trade up pieces</button>${SLOTS.map(([id, name]) => { const l = FINDS.filter(i => i.slot === id); return `<p><b>${name}</b>, ${l.filter(i => S.seen[i.id]).length} of ${l.length}</p><div class="grid">${l.map(i => S.seen[i.id] ? `<div class="box" ${rar(i.r)}><span class="im">${itemPic(i.id)}</span>${i.name}<small>${RARITY[i.r].name}</small>${effectHtml(i.id)}</div>` : `<div class="box ${i.r ? '' : 'un'}" ${rar(i.r)}>${progress(i)}${S.pieces[i.id] ? i.name : '?'}<small>${RARITY[i.r].name}</small>${countText(i)}</div>`).join('')}</div>`; }).join('')}`]; },
   trade: () => {
@@ -489,7 +516,7 @@ function goBelow() { closeSheet(); talk = []; S.view = 'dungeon'; ui(); Below.sh
 // Between home and the cave the screen closes like an eye, shows where he is going, and opens again.
 let travelling = false;
 function travel(title, text, then) {
-  if (travelling) return; travelling = true; closeSheet(); talk = []; const v = document.createElement('div'), quick = reduced; v.className = 'veil'; v.innerHTML = `<i></i><div><span class="walker">${pic(catSprite('balou', 'walk', 'open', 0))}</span><b>${title}</b><small>${text}</small></div>`; $('stage').append(v); Sound.tone('triangle', [[0, 330], [.18, 262], [.36, 196]], .07);
+  if (travelling) return; travelling = true; closeSheet(); talk = []; const v = document.createElement('div'), quick = reduced(); v.className = 'veil'; v.innerHTML = `<i></i><div><span class="walker">${pic(catSprite('balou', 'walk', 'open', 0))}</span><b>${title}</b><small>${text}</small></div>`; $('stage').append(v); Sound.tone('triangle', [[0, 330], [.18, 262], [.36, 196]], .07);
   let f = 0; const w = v.querySelector('.walker'), walk = setInterval(() => { w.innerHTML = pic(catSprite('balou', 'walk', 'open', ++f % 4)); }, 130);
   setTimeout(() => { v.classList.add('shut'); then(); }, quick ? 0 : 480); setTimeout(() => v.classList.add('open'), quick ? 700 : 1500); setTimeout(() => { clearInterval(walk); v.remove(); travelling = false; }, quick ? 750 : 1980);
 }
@@ -521,10 +548,14 @@ const DO = {
   testpot() { goHome(); room.pot = 'shelf'; trick('pot'); },
   testpieces() { testStart(); for (const l of Object.values(PATH).flat()) if (ITEM[l[0]].r > 0 && !S.have[l[0]]) S.pieces[l[0]] = need(l[0]); S.open = ORDER.length; for (const p of ORDER) S.ing[p] = (S.ing[p] || 0) + 99; ui(); testDone('All the pieces, every place, and 99 of every ingredient.'); },
   testback() { const old = aside(); if (!old) return; try { S = load(JSON.parse(old)); localStorage.removeItem(ASIDE); } catch { return; } S.at = Date.now(); S.view = 'town'; wear(); ui(); testDone('Your real save is back.'); },
-  sound() { S.sound = Sound.on = !S.sound; Sound.tap(); hud(); save(); }, stop: () => endPlay(), home: goHome,
+  look() { Sound.tap(); openSheet('look'); }, roomtab() { Sound.tap(); openSheet('room'); }, menu() { Sound.tap(); openSheet('menu'); },
+  sound() { S.sound = !S.sound; applySettings(); Sound.tap(); drawSheet(); save(); }, still() { S.still = !S.still; applySettings(); Sound.tap(); drawSheet(); save(); },
+  resetnow() { keepEarlier(); adopt(null); toast('A new beginning! Stroke Balou to say hello.', 4000); }, undoreset() { const old = earlier(); keepEarlier(); adopt(old); toast('Your earlier game is back.'); },
+  copycode() { const c = $('code'); c.select(); const done = () => toast('Copied! Keep it somewhere safe.'), old = () => { let ok = false; try { ok = document.execCommand('copy'); } catch {} ok ? done() : toast('Copying is not allowed here. Hold your finger on the code to copy it.', 4000); }; navigator.clipboard?.writeText ? navigator.clipboard.writeText(c.value).then(done, old) : old(); },
+  usecode() { const s = fromCode($('paste').value); if (!s) return toast('That is not a complete backup code.'); keepEarlier(); adopt(s); toast('Your game is restored!'); }, stop: () => endPlay(), home: goHome,
   food: () => !bowl && openSheet('feed'), fun: startPlay, love: () => run([walkTo(() => spot().front, 62), act(() => toast('Stroke Balou with your finger.')), wait(9)]),
-  room() { if (S.fresh.length) { const i = ITEM[S.fresh.at(-1)]; if (i.slot !== 'food') tab = i.slot; S.fresh = []; } openSheet('room'); }, book: () => openSheet('book'),
-  gear() { tab = 'collar'; openSheet('room'); }, trade() { offer = []; openSheet('trade'); },
+  room() { if (S.fresh.length) { const i = ITEM[S.fresh.at(-1)]; S.fresh = []; if (GEAR.includes(i.slot)) return openSheet('look'); if (i.slot !== 'food') tab = i.slot; } openSheet('room'); }, book: () => openSheet('book'),
+  gear() { openSheet('look'); }, trade() { offer = []; openSheet('trade'); },
   dotrade() { if (offer.length < 3) return; const r = ITEM[offer[0]].r + 1; offer.forEach(takeOne); offer = []; traded = pickItem(r, S); justMade = addPiece(traded); addXp(3); Sound.good(); save(); openSheet('traded'); },
   town() { closeSheet(); talk = []; if (bowl) return; settle(); S.view = 'town'; ui(); save(); },
   fly() { closeSheet(); Fly.start(placeId, placeId === S.hot); if (S.view !== 'fly') fill('fun', 6); S.view = 'fly'; talk = []; $('toast').classList.remove('show'); dock(); hud(); measure(); Fly.start(placeId, placeId === S.hot); ui(); save(); },
@@ -540,14 +571,14 @@ $('stage').addEventListener('click', e => {
   if (b.id === 'who') { if (S.view === 'fly') return; return sheet === 'advisor' ? leaveAdvisor() : openSheet('advisor'); }
   if (b.id === 'say') { if (talk.length) return nextLine(); Sound.tap(); autoTip(true); return; }
   if (d.do !== 'care' && careOpen()) openCare(false);
-  if (d.do) { if ([...IN_HOME, 'town', 'cave'].includes(d.do)) getUp(); if (IN_HOME.includes(d.do) && S.view === 'home') { if (bowl) return toast('Balou is having dinner.'); } return DO[d.do]?.(); }
+  if (d.do) { if ([...IN_HOME, 'town', 'cave'].includes(d.do)) getUp(); if (IN_HOME.includes(d.do) && S.view === 'home') { if (bowl) return toast('Balou is having dinner.'); } if (d.do.startsWith('open-')) { Sound.tap(); return openSheet(d.do.slice(5)); } return DO[d.do]?.(); }
   if (d.place) { Sound.tap(); if (d.place === 'home') return goHome(); placeId = d.place; return openSheet('place'); }
   if (d.advisor) { S.advisor = d.advisor; tipKey = ''; leaveAdvisor(); return save(); }
   if (d.feed) return feed(d.feed);
   if (d.tab) { const x = b.parentElement.scrollLeft; tab = d.tab; drawSheet(); const n = $('body').querySelector('.tabs'); n.scrollLeft = x; const q = n.querySelector('[aria-pressed=true]'); q.scrollIntoView({ block: 'nearest', inline: 'nearest' }); q.focus({ preventScroll: true }); return Sound.tap(); }
   if (d.offer) { if (offer.length < 3) offer.push(d.offer); Sound.tap(); return drawSheet(); }
   if (d.unoffer) { offer.splice(d.unoffer, 1); Sound.tap(); return drawSheet(); }
-  if ('put' in d) { S.decor[tab] = d.put; wear(); toast('Looks good! All his bonuses stay on.'); Sound.tap(); drawSheet(); return save(); }
+  if ('put' in d) { S.decor[d.slot] = d.put; wear(); toast('Looks good! All his bonuses stay on.'); Sound.tap(); hud(); drawSheet(); return save(); }
   if (d.cook) return cook(d.cook, +d.from);
   if (d.trade) return tradeUp(+d.trade);
   if (d.boost) return buyBoost(d.boost);
@@ -571,6 +602,8 @@ scene.addEventListener('pointerdown', e => {
 });
 scene.addEventListener('pointermove', e => { if (!last) return; const p = point(e); if (play) moveToy(p); else if (S.view === 'home') pet(p, Math.hypot(p[0] - last[0], p[1] - last[1])); last = p; });
 for (const n of ['pointerup', 'pointercancel']) scene.addEventListener(n, () => { last = null; if (play) play.held = false; });
+$('sheet').addEventListener('input', e => { if (e.target.id === 'volume') { S.volume = e.target.value / 100; applySettings(); } });
+$('sheet').addEventListener('change', e => { if (e.target.id === 'volume') { Sound.meow(); save(); } });
 addEventListener('keydown', e => {
   if (e.key === 'Escape') openCare(false);
   if (e.key === 'Escape' && sheet && !$('stage').classList.contains('must')) closeSheet();
@@ -621,7 +654,7 @@ function frame(now) {
 }
 function start(kept) {
   if (booted) return; let raw = kept?.needs ? kept : null; if (!raw) try { raw = JSON.parse(localStorage.getItem(KEY)); } catch {}
-  S = load(raw); const away = raw ? (Date.now() - S.at) / HOUR : 0; passTime(); Sound.on = S.sound; wear(); booted = true; if (S.view === 'home') invite(); ui(); const s = spot(); cat.x = s.c; cat.y = s.y1;
+  S = load(raw); const away = raw ? (Date.now() - S.at) / HOUR : 0; passTime(); applySettings(); wear(); booted = true; if (S.view === 'home') invite(); ui(); const s = spot(); cat.x = s.c; cat.y = s.y1;
   Below.init({ get S() { return S; }, save, toast, ic, undoRun, fill, addXp, putAway, gearOf, dungeonBonus, pickedDepth, findBox, findBoxes, itemPic, measure, speaker: () => S.advisor === 'both' ? S.turn : S.advisor, nextSpeaker() { if (S.advisor === 'both') S.turn = S.turn === 'mickey' ? 'felix' : 'mickey'; }, leave() { Below.hide(); toCamp(); } });
   if (S.trip) goBelow(); if (S.left) { putAway(S.left); delete S.left; }
   const d = new Date(), today = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;

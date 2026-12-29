@@ -127,6 +127,21 @@ function bitten(id, n) {
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const q = Math.hypot(x - x0, y - y0), o = (y * w + x) * 4; if (q < r) a[o + 3] = 0; else if (q < r + 1.1 && a[o + 3]) { a[o] = 30; a[o + 1] = 60; a[o + 2] = 50; } } }
     g.putImageData(d, 0, 0); return c; })();
 }
+// Balou's own portrait, with what he wears now.
+const balouFace = () => catCache['face' + Object.values(WORN)] ??= make(38, 42, p => { const k = dressed('balou'); collar(p, 19, 38, k); catHead(p, 19, 27, k, 'open'); hatOn(p, 19, 27, k.hat); }, LINES.balou, RIMS.balou);
+// A plush ferret: long, floppy, with a mask and a stitched seam. It lies in his room in place of the dragonfly, which hangs on its stick.
+const ferretPlush = () => catCache.ferret ??= make(48, 26, p => {
+  const B = '#c99a63', D = '#6b442c', L = '#fff0d2';
+  p.line([[12, 19], [6, 18], [3, 13], [5, 8]], D, 5).line([[12, 18], [7, 17], [4, 13]], '#8a5c3c', 1);
+  p.ell(18, 17, 10, 6, B, '#a3743f', '#e8c28c').ell(27, 16, 8, 5.5, B, '#a3743f', '#e8c28c').ell(22, 20, 10, 2.4, L);
+  for (const x of [13, 18, 29, 33]) p.rect(x, 20, 4, 4, D).rect(x, 20, 4, 1, '#8a5c3c');
+  for (const x of [14, 18, 22, 26]) p.rect(x, 13, 2, 1, '#8a5c2f');
+  p.ell(33, 6, 2.6, 2.6, B, '#a3743f').ell(41, 6, 2.6, 2.6, B, '#a3743f').ell(33, 6, 1.2, 1.2, '#f0a3a0').ell(41, 6, 1.2, 1.2, '#f0a3a0');
+  p.ell(37, 11, 7.5, 6.5, L, '#e0c79c', '#fffaf0').ell(34, 10.5, 2.8, 2.4, D).ell(40.5, 10.5, 2.8, 2.4, D).rect(33, 7, 8, 1, B).rect(34, 6, 6, 1, B);
+  p.rect(33, 10, 2, 2, '#120c16').rect(40, 10, 2, 2, '#120c16').set(33, 10, '#fff').set(40, 10, '#fff').rect(36, 13, 3, 2, '#e07a84').rect(37, 15, 1, 1, D);
+  p.rect(30, 17, 5, 3, '#4fa0b0').rect(30, 17, 5, 1, '#8ccbd0');
+});
+const floorToy = id => id === 'dragonfly' ? ferretPlush() : itemSprite(id);
 const portrait = who => catCache['p' + who] ??= make(36, 34, p => catHead(p, 18, 20, COATS[who], 'open'), LINES[who], RIMS[who]);
 
 /* ---------- the neighbourhood ---------- */
@@ -390,6 +405,7 @@ ICON.kitchen = () => make(24, 21, p => p.line([[8, 1], [7, 3], [9, 5]], '#fff6e4
 // The shop: a shelf board on brackets, and the top of the curtains from his window.
 const plankSprite = () => catCache.plank ??= make(48, 13, p => { p.rect(0, 0, 48, 6, '#b87333').rect(0, 0, 48, 1, '#efc080').rect(0, 1, 48, 1, '#d08d48').rect(0, 5, 48, 1, '#6b3a20').rect(0, 6, 48, 2, '#24123f50'); for (const [x, w] of [[3, 11], [20, 15], [39, 6]]) p.rect(x, 3, w, 1, '#9a5c2a'); for (const x of [6, 38]) p.poly([[x, 6], [x + 4, 6], [x + 4, 7], [x + 1, 12], [x, 12]], '#8a4f2a').rect(x, 6, 1, 6, '#c98a4a'); }, null);
 const drapeSprite = () => catCache.drape ??= make(10, 15, p => { for (let x = 0; x < 10; x++) { const y = Math.round(Math.sin(x / 10 * Math.PI) * 3); p.rect(x, 0, 1, 9 + y, tone('#e8873a', x === 0 ? -1.2 : x < 4 ? .6 : x > 7 ? -.6 : 0)).rect(x, 9 + y, 1, 1, '#fff1c4').rect(x, 10 + y, 1, 1, '#7a3418').rect(x, 11 + y, 1, 1, '#24123f40'); } p.rect(0, 0, 10, 2, '#a34e1c'); }, null);
+ICON.menu = () => make(20, 18, p => { for (const y of [2, 8, 14]) p.rect(2, y, 16, 3, '#a5622f').rect(2, y, 16, 1, '#dc9a4e'); });
 const icon = id => catCache['c' + id] ??= ICON[id]();
 const url = c => c.url ??= c.toDataURL();
 const pic = (c, cls = '') => `<img class="px ${cls}" src="${url(c)}" alt="" style="--w:${c.width};--h:${c.height}">`;
