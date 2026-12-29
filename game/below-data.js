@@ -200,7 +200,7 @@ const EVENTS = [
   { title: 'Someone left the tap on', text: 'Drip. Drip. Drip. Balou can not look away.', options: [
     { label: 'Fight the drip', note: 'Learn Tail chase', card: 'tail' }, { label: 'Drink from it', note: 'Get 6 more Health for this run', max: 6 }] },
   { title: 'A glass on the edge', text: 'It stands right on the edge of the table. It is asking for it.', options: [
-    { label: 'Push it off', note: 'Learn Knock it over, and get 6 coins', card: 'knock', fish: 6 }, { label: 'Walk away', note: 'Get 5 more Health. Growth', max: 5 }] },
+    { label: 'Push it off', note: 'Learn Knock it over, and get 6 coins', card: 'knock', fish: 6 }, { label: 'Walk away', note: 'Get 5 more Health. That is growth', max: 5 }] },
   { title: 'The wool shop', text: 'Baskets and baskets of yarn. Is this heaven?', options: [
     { label: 'Roll in it', note: "Learn Cat's cradle, and get a hairball", card: 'cradle', junk: 'hairball' }, { label: 'Take one thread', note: 'Learn Loose thread', card: 'thread' }] },
   { title: 'A strange button', text: 'It is big and red. A sign says "Please do not".', options: [

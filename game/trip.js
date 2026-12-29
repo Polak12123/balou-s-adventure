@@ -40,7 +40,7 @@ const reachable = t => t.row < 0 ? t.map[0].flatMap((n, c) => n ? [c] : []) : t.
 const BASE_HP = 50, TREAT_ROOM = 3, NAP = .35, STAIRS_HEAL = .4;
 function newTrip(bonus, gear = [], depth = 0) {
   const max = BASE_HP + (bonus.hp || 0), d = Math.min(DEPTH.max, depth);
-  const t = { v: 4, floor: 0, row: -1, col: 0, map: makeMap(), hp: max, max, bonus: { ...bonus }, charms: [], treats: [], gear, depth: d, rules: rulesAt(d).map(r => r.id), deck: STARTER.map(id => ({ id, up: 0 })), fish: 0, bag: [], seen: [], count: 0, won: 0, phase: 'pack', fight: null, data: null };
+  const t = { v: 4, floor: 0, row: -1, col: 0, map: makeMap(), hp: max, max, bonus: { ...bonus }, charms: [], treats: [], gear, depth: d, rules: rulesAt(d).map(r => r.id), deck: STARTER.map(id => ({ id, up: 0 })), fish: 0, bag: [], seen: [], count: 0, won: 0, boss: pickOne(FLOORS[0].boss), phase: 'pack', fight: null, data: null };
   for (const c of shuffle([...t.deck]).slice(0, bonus.train || 0)) c.up = 1;
   t.data = { packs: ['mickey', 'felix', 'balou'].map(who => ({ who, i: between(0, PACKS[who].length - 1) })) }; return t;
 }
@@ -70,7 +70,7 @@ function gain(t, o, home) {
   if (o.junk) { t.deck.push({ id: o.junk, up: 0 }); out.push(`A ${CARDS[o.junk].name.toLowerCase()} is in his cards now`); }
   if (o.improve) { const l = improve(t, o.improve); if (l.length) out.push(`Better now: ${l.map(c => CARDS[c.id].name).join(' and ')}`); }
   for (const id of [].concat(o.forget || [])) if (forget(t, id)) out.push(`Forgot ${CARDS[id].name}`);
-  const treats = [...(o.treats || []), ...Array.from({ length: o.treat || 0 }, rollTreat)]; if (treats.length) { const l = addTreats(t, treats); out.push(l.length ? `Got ${l.map(x => TREATS[x].name).join(', ')}` : 'No room for more treats'); }
+  const treats = [...(o.treats || []), ...Array.from({ length: o.treat || 0 }, rollTreat)]; if (treats.length) { const l = addTreats(t, treats); out.push(l.length ? `Got ${[...new Set(l)].map(x => { const n = l.filter(y => y === x).length; return `${n > 1 ? n + ' x ' : ''}${TREATS[x].name.toLowerCase()}`; }).join(' and ')}` : 'No room for more treats'); }
   if (o.charm) { const id = o.charm === 1 ? rollCharms(t, 1)[0] : o.charm; if (id && !has(t, id)) { addCharm(t, id); out.push(`${CHARMS[id].name}: ${charmText(id)}`); } }
   let find = null; if (o.find) { find = rollFind(t, home, o.find); t.bag.push(find); }
   return { text: out.join('. '), find };
@@ -113,7 +113,7 @@ function enterNode(t, col, home) {
     t.data = { cards: rollCards(t, 4).map(c => ({ ...c, price: p(12 + CARDS[c.id].r * 9) })), charms: rollCharms(t, 2).map(id => ({ id, price: p(45) })), treats: [rollTreat(), rollTreat()].map(id => ({ id, price: p(TREATS[id].rare ? 24 : 13) })), find: { id: f, price: p([10, 20, 45, 90, 180, 400][ITEM[f].r]) }, forget: p(18) };
   }
 }
-function nextFloor(t) { t.floor++; t.row = -1; t.col = 0; t.map = makeMap(); healTrip(t, Math.ceil(t.max * STAIRS_HEAL)); t.data = null; t.phase = 'map'; }
+function nextFloor(t) { t.floor++; t.boss = pickOne(FLOORS[t.floor].boss); t.row = -1; t.col = 0; t.map = makeMap(); healTrip(t, Math.ceil(t.max * STAIRS_HEAL)); t.data = null; t.phase = 'map'; }
 
 /* ---------- fights ---------- */
 const hpScale = d => 1 + DEPTH.hp * d, hitScale = d => 1 + DEPTH.hit * d;
@@ -123,7 +123,7 @@ function makeFoe(t, id, first) {
 }
 function startFight(t, kind) {
   const F = FLOORS[t.floor], b = t.bonus, pool = kind === 'fight' ? (t.row < 3 ? F.easy : F.hard) : F[kind], fresh = pool.filter(x => String(x) !== t.last);
-  const one = pickOne(fresh.length ? fresh : pool), ids = kind === 'boss' && one === 'mother' ? ['gosling', 'mother', 'gosling'] : [].concat(one); t.last = String(one);
+  const one = kind === 'boss' ? t.boss : pickOne(fresh.length ? fresh : pool), ids = kind === 'boss' && one === 'mother' ? ['gosling', 'mother', 'gosling'] : [].concat(one); t.last = String(one);
   t.fight = { kind, foes: ids.map(id => makeFoe(t, id, true)), draw: shuffle(t.deck.map(c => ({ ...c }))), hand: [], disc: [], energy: 0, block: 0, bold: b.bold || 0, dizzy: 0, wet: 0, dodge: b.dodge || 0, purr: has(t, 'pebble') ? 3 : 0, sneak: 0, habits: {}, turn: 0, n: 0, count: 0, sides: {}, wait: {}, still: chance(b.still) };
   if (rule(t, 'leaks')) addWet(t, 1); if (rule(t, 'dust')) giveCard(t.fight, 'hairball', 1); if (kind !== 'fight' && has(t, 'blanket')) healTrip(t, 12);
   t.phase = 'fight'; beginTurn(t);
