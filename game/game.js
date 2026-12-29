@@ -243,12 +243,16 @@ function hud() {
   const l = level();
   $('hud').innerHTML = `<div class="me"><b>Balou</b>${bar(l.x, l.n, `Friend level ${l.l}`, '#d98a00')}</div><button class="chip" data-do="sound" aria-label="Sound ${S.sound ? 'on' : 'off'}">${ic(S.sound ? 'on' : 'off')}</button>${chip('coin', S.fish, 'aria-label="Coins"')}`;
   for (const [k] of NEEDS) { const b = $('n-' + k); if (b) { b.querySelector('i').style.width = S.needs[k] + '%'; b.classList.toggle('low', S.needs[k] < 30 && !S.sleeping); b.setAttribute('aria-label', `${b.innerText.trim()}, ${Math.round(S.needs[k])} percent`); } }
+  const care = $('n-care'); if (care) { const [k, , c] = S.sleeping ? NEEDS[3] : NEEDS.reduce((a, b) => S.needs[b[0]] < S.needs[a[0]] ? b : a), i = care.querySelector('i'); i.style.width = S.needs[k] + '%'; care.querySelector('.bar').style.setProperty('--c', c); care.classList.toggle('low', S.needs[k] < 30 && !S.sleeping); }   // Care shows what he needs most
 }
+// Feed, play, cuddle and sleep: they pop up above the bar.
+function openCare(on) { const c = $('care'); if (!c) return; c.classList.toggle('open', on); c.inert = !on; if (!S.sleeping) $('n-care').setAttribute('aria-expanded', on); }
+const careOpen = () => !!$('care')?.classList.contains('open');
 function dock() {
   $('stage').classList.toggle('fly', S.view === 'fly');
   const d = $('dock');
   if (S.view === 'home') d.innerHTML = play ? '<button class="btn go wide" id="stop" data-do="stop">Stop playing</button>'
-    : `<button class="btn go wide" data-do="town">Go outside</button><div class="needs">${NEEDS.map(([k, n, c]) => `<button id="n-${k}" data-do="${k}">${ic(k)}${bar(0, 100, '', c)}<span>${k === 'rest' && S.sleeping ? 'Wake' : n}</span></button>`).join('')}<button data-do="room">${ic('room')}<i></i><span>Room</span></button><button data-do="book">${ic('book')}<i></i><span>Finds</span></button></div>`;
+    : `<button class="btn go wide" data-do="town">Go outside</button><div class="needs"><div id="care" class="care" inert>${NEEDS.map(([k, n, c]) => `<button id="n-${k}" data-do="${k}">${ic(k)}${bar(0, 100, '', c)}<span>${n}</span></button>`).join('')}</div>${S.sleeping ? `<button id="n-care" data-do="rest">${ic('rest')}${bar(0, 100, '', NEEDS[3][2])}<span>Wake</span></button>` : `<button id="n-care" data-do="care" aria-expanded="false">${ic('care')}${bar(0, 100, '')}<span>Care</span></button>`}<button data-do="room">${ic('room')}<i></i><span>Room</span></button><button data-do="book">${ic('book')}<i></i><span>Finds</span></button><button data-do="shop">${ic('shop')}<i></i><span>Shop</span></button></div>`;
   else if (S.view === 'town') d.innerHTML = `<div class="turn"><button class="btn go" data-do="shop" style="flex:2">Shop</button><button class="btn" data-do="home" style="flex:1">Home</button></div>`;
   else if (S.trip?.phase === 'fight') fightDock(); else d.innerHTML = '';
 }
@@ -399,6 +403,7 @@ function pickCard(i) { if (locked) return; const f = S.trip.fight, k = cardOf(f.
 /* ================= everything you can press ================= */
 const pickedDepth = () => Math.min(S.depth ?? S.bosses, S.bosses, DEPTH.max);
 const DO = {
+  care() { openCare(!careOpen()); Sound.tap(); },
   testcoins() { testStart(); S.fish = 999999; testDone('999999 gold coins. They pay for anything.'); },
   testpieces() { testStart(); for (const l of Object.values(PATH).flat()) if (ITEM[l[0]].r > 0 && !S.have[l[0]]) S.pieces[l[0]] = need(l[0]); S.have.stardust = Math.max(3, S.have.stardust || 0); testDone('All the pieces, and three godlike dinners.'); },
   testback() { const old = aside(); if (!old) return; try { S = load(JSON.parse(old)); localStorage.removeItem(ASIDE); } catch { return; } S.at = Date.now(); S.view = 'town'; wear(); ui(); testDone('Your real save is back.'); },
@@ -425,7 +430,8 @@ $('stage').addEventListener('click', e => {
   if (b.id === 'close') { return sheet === 'deck' && t && t.phase !== 'fight' ? showTrip() : closeSheet(); }
   if (b.id === 'who') { if (S.view === 'fly') return; return sheet === 'advisor' ? leaveAdvisor() : openSheet('advisor'); }
   if (b.id === 'say') { if (talk.length) return nextLine(); Sound.tap(); autoTip(true); if (sheet && S.view === 'dungeon') drawSheet(); return; }
-  if (d.do) { if (IN_HOME.includes(d.do) && S.view === 'home') { if (S.sleeping) return wakeUp(d.do === 'rest' ? 'Good morning, Balou!' : 'Balou woke up.'); if (bowl) return toast('Balou is having dinner.'); } if (S.view === 'home' && S.sleeping && ['room'].includes(d.do)) wakeUp('Balou woke up.'); return DO[d.do]?.(); }
+  if (d.do !== 'care' && careOpen()) openCare(false);
+  if (d.do) { if (IN_HOME.includes(d.do) && S.view === 'home') { if (S.sleeping) return wakeUp(d.do === 'rest' ? 'Good morning, Balou!' : 'Balou woke up.'); if (bowl) return toast('Balou is having dinner.'); } if (S.view === 'home' && S.sleeping && ['room', 'shop'].includes(d.do)) wakeUp('Balou woke up.'); return DO[d.do]?.(); }
   if (d.place) { Sound.tap(); if (d.place === 'home') return goHome(); placeId = d.place; return openSheet(d.place === 'cellar' ? 'cellar' : 'place'); }
   if (d.say) return choose(+d.say);
   if (d.advisor) { S.advisor = d.advisor; tipKey = ''; leaveAdvisor(); return save(); }
@@ -470,6 +476,7 @@ const moveToy = p => { play.hx = clamp(p[0], 12, V.w - 12); play.hy = clamp(p[1]
 scene.addEventListener('pointerdown', e => {
   if (!booted) return; Sound.wake(); const p = point(e);
   if (S.view === 'fly') return sheet ? undefined : Fly.tap();
+  if (careOpen()) return openCare(false);
   if (sheet && !$('stage').classList.contains('must')) return closeSheet();
   if (S.view === 'dungeon' && chosen >= 0) { const f = S.trip.fight; if (!needsTarget(cardOf(f.hand[chosen]))) return playHand(chosen, 0); chosen = -1; fightDock(); return foeMarks(); }
   if (S.view === 'home' && guest && !play && !S.sleeping) { const [x, y] = guestAt(); if (Math.abs(p[0] - x) < 28 && p[1] < y + 6 && p[1] > y - 60 && Math.hypot(p[0] - cat.x, p[1] - cat.y + 25) > 30) return greet(); }
@@ -479,6 +486,7 @@ scene.addEventListener('pointerdown', e => {
 scene.addEventListener('pointermove', e => { if (!last) return; const p = point(e); if (play) moveToy(p); else if (S.view === 'home') pet(p, Math.hypot(p[0] - last[0], p[1] - last[1])); last = p; });
 for (const n of ['pointerup', 'pointercancel']) scene.addEventListener(n, () => { last = null; if (play) play.held = false; });
 addEventListener('keydown', e => {
+  if (e.key === 'Escape') openCare(false);
   if (e.key === 'Escape' && sheet && !$('stage').classList.contains('must')) closeSheet();
   if ((e.key === ' ' || e.key === 'ArrowUp') && S?.view === 'fly' && !sheet) { e.preventDefault(); if (!e.repeat) Fly.tap(); }
 });

@@ -36,7 +36,7 @@ b{font-weight:400}.me b{display:block;font-size:32px;line-height:1;font-weight:4
 #who::after{content:"";position:absolute;inset:-9px}
 
 #dock{position:absolute;inset:auto 0 0;padding:0 8px calc(env(safe-area-inset-bottom) + 8px)}
-.needs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:5px -8px calc((env(safe-area-inset-bottom) + 8px)*-1);padding:8px 4px calc(env(safe-area-inset-bottom) + 8px);background:var(--paper);box-shadow:0 -3px 0 var(--ink)}
+.needs{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:5px -8px calc((env(safe-area-inset-bottom) + 8px)*-1);padding:8px 4px calc(env(safe-area-inset-bottom) + 8px);background:var(--paper);box-shadow:0 -3px 0 var(--ink)}
 .needs button{display:grid;grid-template-rows:38px 9px auto;justify-items:center;align-items:center;gap:3px;font-size:18px}
 .needs .px{--k:1.6}
 .needs .bar{width:44px;height:7px;box-shadow:0 0 0 2px var(--ink)}
@@ -152,3 +152,9 @@ h2{font-size:29px;font-weight:400;line-height:1.1}
 .place span i{display:flex;align-items:center;justify-content:center;gap:4px;font-style:normal;font-size:17px;line-height:1.1;--k:.75}
 [data-do=enter]{display:flex;align-items:center;justify-content:center;gap:7px}[data-do=enter] small{font-size:17px}
 [data-do=enter]{position:sticky;bottom:3px;z-index:2}
+
+/* Feed, play, cuddle and sleep, above the bar at home */
+.care{position:absolute;left:8px;right:8px;bottom:calc(100% + 8px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:12px 4px 9px;background:var(--paper);box-shadow:0 0 0 3px var(--ink);visibility:hidden}
+.care.open{visibility:visible}
+.care::after{content:"";position:absolute;left:calc(12.5% - 12px);bottom:-11px;border:8px solid transparent;border-top-color:var(--ink);border-bottom:0}
+#n-care[aria-expanded=true]{background:var(--sun);box-shadow:0 0 0 4px var(--sun)}
