@@ -273,10 +273,21 @@ function feed(id) {
   run([walkTo(() => [spot().bowl[0] - 30, spot().bowl[1] + 1], 62), act(() => { cat.dir = 1; cat.pose = 'eat'; }), wait(2.8, t => { if (t > bites * .4) { bites++; Sound.munch(); } }),
     act(() => { bowl = null; fill('food', p.food); fill('love', p.love); S.full = Math.max(S.full, Date.now() + fullHours(i) * HOUR); if (id === 'stardust') S.calm = Math.max(S.calm, S.full); if (i.r >= 0) { S.feast = Math.max(S.feast, i.r + 1); toast(`Next run below: ${bonusText(DINNER[S.feast - 1])}.`, 3500); } addXp(5 + i.r * 2); happyUntil = clock + 2.5; cat.pose = 'sit'; popUp('love', cat.x, cat.y - 52); ui(); chat('eaten'); save(); }), wait(1.5)]);
 }
+// While he is stroked a heart bar above him shows how far it is. petDone: he has said that it is enough, this time.
+let petUntil = 0, petDone = false, petFull = -9;
+function drawPet() {
+  if (clock > petUntil || play || napping) return; const n = Math.min(100, S.needs.love + (petDone ? 0 : stroke / 28 * 4)), full = petDone, w = 44, x = Math.round(clamp(cat.x - w / 2 + 6, 20, V.w - w - 6)), y = Math.round(Math.max(V.top + 4, cat.y - 74)), flash = full && clock - petFull < .5 && Math.floor(clock * 12) % 2;
+  box(x - 2, y - 2, w + 4, 10, '#6b2f1c'); box(x - 1, y - 1, w + 2, 8, '#ffeecb'); box(x, y, w, 6, '#5a3026'); const c = flash ? '#fff' : full ? '#ffc93c' : '#ec4f73', q = full ? w : Math.min(w - 1, Math.round(w * n / 100)); box(x, y, q, 6, c); box(x, y, q, 1, tone(c, 1.5)); box(x, y + 5, q, 1, tone(c, -1));
+  const h = icon('love'); put(h, x - 5 - h.width / 2, y + 3 - h.height / 2);
+}
 function pet(p, dist) {
   if (cat.pose !== 'sit' || Math.abs(p[0] - cat.x) > 28 || p[1] > cat.y + 4 || p[1] < cat.y - 62) return false;
-  happyUntil = clock + .9; idleAt = clock + 5; stroke += dist; if (stroke < 28) return true;
-  stroke = 0; Sound.purr(); popUp('love', p[0] + rand(-8, 8), p[1] - 6); if (S.needs.love < 97) addXp(1); fill('love', 4); ui(); return true;
+  happyUntil = clock + .9; idleAt = clock + 5; if (clock > petUntil) petDone = false; petUntil = clock + 2.5; stroke += dist; if (stroke < 28) return true;
+  stroke = 0; popUp('love', p[0] + rand(-8, 8), p[1] - 6); if (S.needs.love < 97) addXp(1); fill('love', 4);
+  if (S.needs.love >= 99.9 && !petDone) {   // that was exactly what he wanted
+    petDone = true; petFull = clock; happyUntil = clock + 2.6; Sound.meow(); for (let i = 0; i < 5; i++) popUp('love', cat.x - 24 + i * 12, cat.y - 40 - i % 2 * 10); toast('Meow! Balou is happy and satisfied.', 2500); save();
+  } else Sound.purr();
+  hud(); return true;
 }
 function startPlay() {
   const s = spot(); play = { left: 25, caught: 0, x: s.c + 40, y: s.y1 - 30, hx: s.c + 40, hy: s.y1 - 30, vx: 0, vy: 0, phase: 'chase', t: 0 }; run([chase]); ui(); toast('Swing the toy with your finger. Hold it still and Balou will pounce!', 3400);
@@ -407,7 +418,10 @@ function hud() {
   if (hudShown !== html) $('hud').innerHTML = hudShown = html;   // only when something changed, so that no tap gets lost
   for (const [k] of NEEDS) { const b = $('n-' + k); if (b) { b.querySelector('i').style.width = S.needs[k] + '%'; b.classList.toggle('low', S.needs[k] < 30); b.setAttribute('aria-label', `${b.innerText.trim()}, ${Math.round(S.needs[k])} percent`); } }
   const bed = $('bedtag'); if (bed && bed.dataset.t !== bedTag()) { bed.dataset.t = bed.innerHTML = bedTag(); bed.classList.toggle('full', slept()); }
-  const care = $('n-care'); if (care) { const [k, , c] = NEEDS.reduce((a, b) => S.needs[b[0]] < S.needs[a[0]] ? b : a), i = care.querySelector('i'); i.style.width = S.needs[k] + '%'; care.querySelector('.bar').style.setProperty('--c', c); care.classList.toggle('low', S.needs[k] < 30); }   // Care shows what he needs most
+  const care = $('n-care'); if (care) {   // Care shows what he needs most, and the cuddles while he is being stroked
+    const [k, , c] = clock < petUntil ? NEEDS[2] : NEEDS.reduce((a, b) => S.needs[b[0]] < S.needs[a[0]] ? b : a), i = care.querySelector('i'), other = i.dataset.need !== k;
+    if (other) { i.style.transition = 'none'; i.dataset.need = k; } i.style.width = S.needs[k] + '%'; care.querySelector('.bar').style.setProperty('--c', c); if (other) { i.offsetWidth; i.style.transition = ''; } care.classList.toggle('low', S.needs[k] < 30);
+  }
 }
 // Feed, play and cuddle: they pop up above the bar.
 function openCare(on) { const c = $('care'); if (!c) return; c.classList.toggle('open', on); c.inert = !on; $('n-care').setAttribute('aria-expanded', on); }
@@ -416,7 +430,7 @@ function dock() {
   $('stage').classList.toggle('fly', S.view === 'fly'); $('stage').classList.toggle('in-dungeon', S.view === 'dungeon');
   const d = $('dock');
   if (S.view === 'home') d.innerHTML = play ? '<button class="btn go wide" id="stop" data-do="stop">Stop playing</button>'
-    : `<button class="btn go wide" data-do="town">Go outside</button><div class="needs"><div id="care" class="care" inert>${NEEDS.map(([k, n, c]) => `<button id="n-${k}" data-do="${k}">${ic(k)}${bar(0, 100, '', c)}<span>${n}</span></button>`).join('')}<button data-do="kitchen">${ic('kitchen')}<i></i><span>Kitchen</span></button></div><button id="n-care" data-do="care" aria-expanded="false">${ic('care')}${bar(0, 100, '')}<span>Care</span></button><button data-do="cave">${ic('cave')}<i></i><span>9 Lives</span></button><button data-do="room">${ic('room')}<i></i><span>Room</span></button><button data-do="book">${ic('book')}<i></i><span>Finds</span></button><button data-do="shop">${ic('shop')}<i></i><span>Shop</span></button></div>`;
+    : `<button class="btn go wide" data-do="town">Go outside</button><div class="needs"><div id="care" class="care" inert>${NEEDS.map(([k, n, c]) => `<button id="n-${k}" data-do="${k}">${ic(k)}${bar(S.needs[k], 100, '', c)}<span>${n}</span></button>`).join('')}<button data-do="kitchen">${ic('kitchen')}<i></i><span>Kitchen</span></button></div><button id="n-care" data-do="care" aria-expanded="false">${ic('care')}${bar(0, 100, '')}<span>Care</span></button><button data-do="cave">${ic('cave')}<i></i><span>9 Lives</span></button><button data-do="room">${ic('room')}<i></i><span>Room</span></button><button data-do="book">${ic('book')}<i></i><span>Finds</span></button><button data-do="shop">${ic('shop')}<i></i><span>Shop</span></button></div>`;
   else if (S.view === 'town') d.innerHTML = `<div class="turn"><button class="btn go" data-do="shop" style="flex:1">Shop</button><button class="btn" data-do="kitchen" style="flex:1">Kitchen</button><button class="btn" data-do="home" style="flex:1">Home</button></div>`;
   else if (S.view === 'camp') d.innerHTML = '<button class="btn go wide" data-do="dive">Enter Nine Lives Below</button><div class="turn"><button class="btn" data-do="stall" style="flex:1">Boosts</button><button class="btn" data-do="home" style="flex:1">Home</button></div>';
   else d.innerHTML = '';
@@ -648,7 +662,7 @@ function homeFrame(dt) {
   const flip = cat.dir < 0 && !['sit', 'sleep', 'lick', 'back', 'roll'].includes(cat.pose), blink = clock % 4.3 < .13, eyes = cat.eyes ? cat.eyes : clock < happyUntil ? 'happy' : blink ? 'shut' : 'open';
   const f = cat.pose === 'walk' ? Math.floor(clock * 8) % 4 : cat.pose === 'eat' ? Math.floor(clock * 6) % 2 : cat.pose === 'sleep' ? Math.floor(clock) % 2 : cat.pose === 'sit' ? Math.floor(clock * 2.5) % 4 : cat.pose === 'back' ? Math.floor(clock * 1.5) % 2 : ['lick', 'bat', 'roll'].includes(cat.pose) ? Math.floor(clock * 4) % 2 : Math.floor(clock * 8) % 2;
   if (cat.pose !== 'none') { if (cat.pose !== 'sleep' && !cat.on) shadow(cat.x, cat.y - 1, 15); stand(catSprite('balou', cat.pose, eyes, f), cat.x, cat.y + 1 - cat.hop + (cat.on === 'bed' ? room.dip : 0), flip); }
-  if (napping && !cat.job || cat.on === 'bed' || cat.on === 'air' && cat.trick === 'bed' && cat.y < spot().bed[1] + 4) drawBedFront(S.decor.bed); if (room.pot === 'falling') stand(shelfPot(), ...room.mess); drawBowl(bowl); drawBits(dt);
+  if (napping && !cat.job || cat.on === 'bed' || cat.on === 'air' && cat.trick === 'bed' && cat.y < spot().bed[1] + 4) drawBedFront(S.decor.bed); if (room.pot === 'falling') stand(shelfPot(), ...room.mess); drawBowl(bowl); drawBits(dt); drawPet();
   if (play) { const s = stickToy(S.decor.toy), y = play.y + Math.sin(clock * 6) * 2; const tx = play.hx + 26, ty = play.hy - 62, y0 = y - s.height / 2;
     for (let i = 0; i <= 40; i++) { const u = i / 40; box(play.x + (tx - play.x) * u, y0 + (ty - y0) * u + Math.sin(u * Math.PI) * 9, 1, 2, '#dfe3ea'); }
     for (let i = -2; i < 46; i++) { box(tx + i * .8 - 1, ty + i * 1.5 - 1, 5, 4, INK); } for (let i = 0; i < 44; i++) box(tx + i * .8, ty + i * 1.5, 3, 2, ['#ffb3d1', '#ffe28a', '#a8e6a3', '#9fd3f5'][Math.floor(i / 11)]);
