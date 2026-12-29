@@ -83,7 +83,7 @@ const levelCost = n => { const [a, b] = RARITY[Math.floor(n / LEVELS)].cost; ret
 const LEVEL_BONUS = { collar: ['fluffUp', 1], cape: ['powUp', 1], boots: ['hitUp', 1] };
 const levelBonus = (slot, n) => LEVEL_BONUS[slot] ? { [LEVEL_BONUS[slot][0]]: n * LEVEL_BONUS[slot][1] } : { hp: Math.floor(n / 10) };
 // How many hours Balou stays full after a meal, from kibble (r: -1) up to godlike. His food does not go down in that time.
-const FULL_HOURS = [.5, 1, 2, 4, 8, 16, 24];
+const FULL_HOURS = [.5, 1, 2, 3, 6, 12, 24];
 const fullHours = i => FULL_HOURS[i.r + 1];
 const foodPower = i => ({ food: 25 + (i.r + 1) * 15, love: (i.r + 1) * 6 });
 
