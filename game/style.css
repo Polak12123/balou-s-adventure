@@ -7,7 +7,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 button:disabled{cursor:default}
 h2,p{margin:0}
-#stage{position:relative;width:100vw;height:100dvh;margin:auto;overflow:hidden;background:var(--teal)}
+#stage{position:relative;width:100vw;height:100dvh;margin:auto;overflow:hidden;overflow:clip;background:var(--teal)}
 @media(min-width:501px){#stage{width:52dvh;min-width:340px}}
 #scene{position:absolute;inset:0;image-rendering:pixelated;touch-action:none}
 .px{image-rendering:pixelated;display:block;flex:none;width:calc(var(--w)*var(--k,2)*1px);height:calc(var(--h)*var(--k,2)*1px)}
@@ -156,7 +156,7 @@ h2{font-size:29px;font-weight:400;line-height:1.1}
 /* Feed, play, cuddle and sleep, above the bar at home */
 .care{position:absolute;left:8px;right:8px;bottom:calc(100% + 16px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:12px 4px 9px;background:var(--paper);color:var(--ink);text-shadow:none;box-shadow:inset 0 2px 0 #fffaf0,0 0 0 2px var(--frame),0 0 0 6px var(--wood),0 0 0 8px var(--frame);visibility:hidden}
 .care.open{visibility:visible}
-.care::after{content:"";position:absolute;left:calc(12.5% - 12px);bottom:-15px;border:8px solid transparent;border-top-color:var(--frame);border-bottom:0}
+.care::after{content:"";position:absolute;left:calc(10% - 14px);bottom:-15px;border:8px solid transparent;border-top-color:var(--frame);border-bottom:0}
 #n-care[aria-expanded=true]{background:#7a4326;box-shadow:0 0 0 4px #7a4326}
 
 /* The bonus that counts, whatever is on show */
@@ -165,3 +165,30 @@ h2{font-size:29px;font-weight:400;line-height:1.1}
 
 .active ul{margin:4px 0;padding-left:20px}.active li{list-style:square}.active em{font-style:normal;color:var(--rt)}.active small{margin-top:4px}
 .powers span{display:flex;flex-wrap:wrap;gap:2px 5px;align-items:center}.powers em{display:flex;align-items:center;gap:2px;font-style:normal}.powers em .px{--k:calc(15/var(--h))}
+
+/* kitchen and ingredients */
+.place span[style]{border-bottom:4px solid var(--rc)}
+.stove{display:flex;align-items:center;gap:12px;margin-bottom:6px;--k:1.4}.stove p{flex:1;margin:0}.stove>.px{flex:none}
+.rare{color:var(--rt)}
+.dish .pay{min-width:92px;gap:6px}.dish .pay .btn{min-height:44px;width:100%;display:flex;align-items:center;justify-content:center;gap:5px;padding:4px 8px;font-size:18px;white-space:nowrap}.dish .short{opacity:.6}
+.purse small{opacity:.75}
+
+/* the wide home on the map */
+.place.home{width:92%}
+
+/* the clearing in front of Nine Lives Below */
+.needs{grid-template-columns:repeat(5,minmax(0,1fr))}.needs .care{grid-template-columns:repeat(4,minmax(0,1fr))}
+.spot{position:absolute;pointer-events:auto}
+.turn{display:flex}
+.box.packed{--bg:#dff0c8}.box.packed b{color:#2f7a3a}
+#body .rules{padding:7px 10px 1px;margin:0 3px 11px;background:#f3d3a0;box-shadow:0 0 0 2px var(--wood)}#body .rules p{margin:0 0 6px;font-size:18px;line-height:1.15}
+#body .lvrow{display:flex;align-items:center;margin-bottom:9px}#body .lvrow b{flex:1;text-align:center;font-size:25px}#body .lvrow .btn{width:58px;font-size:26px}
+#body details{margin:0 0 10px}#body summary{cursor:pointer;min-height:32px;color:var(--teal)}#body details p{font-size:18px;margin:0 0 5px}
+.lunch .btn{width:calc(100% - 6px);justify-content:flex-start;gap:12px;text-align:left;margin-bottom:9px;--ln:var(--rc);line-height:1.1}.lunch .on{--bg:#dff0c8}.lunch small{display:block;font-size:16px;opacity:.85}.lunch .px{--k:1.2;flex:none}
+.veil{position:absolute;inset:0;z-index:30;overflow:hidden;color:#fff;text-align:center}
+.veil>i{position:absolute;left:50%;top:50%;width:0;height:0;border-radius:50%;box-shadow:0 0 0 200vmax #1a1030;animation:iris .48s steps(9) both}
+.veil.shut>i{animation:none;width:0;height:0;margin:0}.veil.open>i{animation:iris .48s steps(9) reverse both}
+.veil>div{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px}.veil.shut>div{display:flex}.veil.open>div{display:none}
+.veil b{font-size:36px}.veil small{font-size:21px;color:#cfc3f0}.veil .px{--k:2}
+@keyframes iris{from{width:150vmax;height:150vmax;margin:-75vmax}to{width:0;height:0;margin:0}}
+@media(prefers-reduced-motion:reduce){.veil>i{animation:none!important}}

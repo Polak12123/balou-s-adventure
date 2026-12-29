@@ -59,16 +59,6 @@ const Below = (() => {
   function bestCard(cards) { const v = c => { const k = cardOf(c), hit = ((k.hit || 0) * (k.times || 1) * (k.all ? 1.4 : 1) + (k.tangle || 0) * 2.5) / Math.max(1, k.cost), soft = ((k.block || 0) + (k.heal || 0) * 2 + (k.purr || 0) * 3) / Math.max(1, k.cost) + (k.draw || 0) * 3 + (k.dizzy || 0) * 3; return (bold() ? hit * 1.5 + (k.bold || 0) * 5 + soft * .4 : soft * 1.5 + hit * .4) + k.r * 2 + (k.hab ? 6 : 0); }; return cards.reduce((a, c, i) => v(c) > v(cards[a]) ? i : a, 0); }
   function bestNode(t, cols) { const low = t.hp < t.max * .45, w = low ? { rest: 9, event: 5, shop: 6, stash: 8, fight: 2, elite: 0, boss: 1 } : bold() ? { elite: 9, fight: 6, event: 5, stash: 8, shop: 3, rest: 1, boss: 9 } : { rest: 6, shop: 7, event: 8, stash: 9, fight: 4, elite: 1, boss: 9 }; return cols.reduce((a, c) => w[t.map[t.row + 1][c].type] > w[t.map[t.row + 1][a].type] ? c : a, cols[0]); }
 
-  /* ---------- the way in ---------- */
-  function door() {
-    const s = S(), d = G.pickedDepth(), fee = entryFee(d), rules = rulesAt(d), b = G.dungeonBonus(), gear = G.gearOf(s);
-    return panel('Nine Lives Below', `${s.bosses ? `<div class="lvrow">${btn('lv-', '-', 'small', !d)}<b>Level ${d + 1}</b>${btn('lv+', '+', 'small', d >= Math.min(DEPTH.max, s.bosses))}</div>` : ''}
-      <p>Three floors, a boss on every one. After each boss: go home with your loot, or go deeper for better loot. If Balou loses, the loot of this run is gone.</p>
-      ${rules.length ? `<div class="rules">${rules.map(r => `<p><b>${r.name}.</b> ${r.text}.</p>`).join('')}</div>` : ''}
-      <details><summary>What helps him from home</summary><p>${cap(bonusText(b)) || 'Nothing yet. Feed and cuddle Balou, or upgrade furniture.'}</p>${gear.map(g => `<p><b>${g.name}:</b> ${addsText(g)}</p>`).join('')}</details>
-      ${btn('enter', `Go in for <span class="price">${G.ic('coin-market')}${fee}</span>`, 'go wide')}<p class="small">You have ${s.purse.market || 0} fish market coins and ${s.fish} gold.</p>`);
-  }
-
   /* ---------- the map: a cut through the ground, from the stairs at the top down to the boss ---------- */
   const STEP = 50, mapY = r => 92 + r * STEP, mapX = (r, c, w) => r === ROWS - 1 ? w / 2 : Math.round(w * (.14 + c * .24) + ((r * 7 + c * 5) % 5 - 2) * 2);
   function mapArt() {
@@ -195,8 +185,8 @@ const Below = (() => {
 
   /* ---------- putting it on the screen ---------- */
   function draw() {
-    root.hidden = false; const t = T(), fight = t?.phase === 'fight' && !sub, name = sub ? 'page' : t ? t.phase : 'door';
-    let v; if (fight) v = { html: fightView() }; else if (sub) v = PAGES[sub.id](t); else if (!t) v = door(); else v = VIEWS[t.phase](t);
+    const t = T(); if (!t) return; root.hidden = false; const fight = t?.phase === 'fight' && !sub, name = sub ? 'page' : t.phase;
+    let v; if (fight) v = { html: fightView() }; else if (sub) v = PAGES[sub.id](t); else v = VIEWS[t.phase](t);
     const same = view === name + (t?.row ?? '') + (sub?.id || ''), y = same ? $('.bbody')?.scrollTop : 0; view = name + (t?.row ?? '') + (sub?.id || '');
     root.className = `in-${name}`; root.innerHTML = `<div class="btop">${top()}</div>${v.html}`; if (y) $('.bbody').scrollTop = y;
     const d = $('.fdock') || $('.bpanel') || $('.mapbar'); V.bot = Math.round(d.offsetTop / V.css); if (fight) { const m = $('.marks2'); m.innerHTML = marks(); } v.after?.(); G.save();
@@ -265,15 +255,13 @@ const Below = (() => {
   const open = (id, more = {}) => { sub = { id, ...more }; chosen = -1; look = ''; Sound.tap(); draw(); }, close = () => { sub = null; look = ''; draw(); };
   const leave = how => { endTrip(T(), how); Sound.good(); show(); };
   const DO = {
-    leave: () => G.leave('town'), 'lv-': () => { S().depth = Math.max(0, G.pickedDepth() - 1); Sound.tap(); draw(); }, 'lv+': () => { S().depth = Math.min(S().bosses, G.pickedDepth() + 1); Sound.tap(); draw(); },
-    enter() { const s = S(), d = G.pickedDepth(), fee = entryFee(d); if (!G.pay('market', fee)) return; s.trip = newTrip(G.dungeonBonus(), G.gearOf(s), d); s.trip.paid = fee; G.fill('food', -8); s.feast = 0; Sound.good(); show(); },
-    undo() { const s = S(); s.purse.market = (s.purse.market || 0) + (s.trip.paid || 0); s.trip = null; G.leave('town'); },
+    leave: () => G.leave(), undo() { G.undoRun(); G.leave(); },
     hush() { says = ''; draw(); }, close, deck: () => sub?.id === 'deck' ? close() : !locked && open('deck'),
     skip: () => afterReward(), next: toMap, nap() { const n = healTrip(T(), napOf(T())); Sound.purr(); G.toast(`Healed ${n}.`); toMap(); }, train: () => open('train'), forget: () => open('forget'),
     buyfind() { const t = T(), f = t.data.find; if (t.fish < f.price) return; t.fish -= f.price; f.sold = 1; t.bag.push(f.id); Sound.coin(); draw(); },
     gohome() { const t = T(); if (t.phase === 'map' && !atFlap(t)) return open('slip'); leave('home'); }, slip: () => leave('slip'), deeper() { nextFloor(T()); Sound.good(); banner(FLOORS[T().floor].name); show(); },
     won() { const s = S(), t = T(); if (t.depth >= s.bosses) { s.bosses = t.depth + 1; s.depth = null; } G.addXp(25); leave('boss'); },
-    done() { const s = S(), t = T(); s.fish += t.fish; G.putAway(t.bag); G.fill('fun', 20); s.trip = null; G.leave('home'); },
+    done() { const s = S(), t = T(); s.fish += t.fish; G.putAway(t.bag); G.fill('fun', 20); s.trip = null; G.leave(); },
     endturn() { if (locked) return; says = ''; playback(endTurn(T()), () => { const t = T(); if (t.hp > 0 && alive(t.fight).length) advise(); afterMove(); }); },
     eat() { const i = sub.i; sub = null; if (!T().fight) { useTreat(T(), i); Sound.good(); return draw(); } Sound.good(); playback(useTreat(T(), i), afterMove); }, toss() { T().treats.splice(sub.i, 1); close(); },
   };
@@ -322,7 +310,7 @@ const Below = (() => {
     const cat = catSprite('balou', pose, me.flash ? 'shut' : happy ? 'happy' : blink ? 'shut' : 'open', pose === 'sit' ? Math.floor(clock * 2.5) % 4 : pose === 'sleep' ? Math.floor(clock) % 2 : 0);
     if (!up) shadow(x + me.dx, y, 15); stand(me.flash ? white(cat) : cat, x + Math.round(me.dx), y + 2 - up - (me.pose === 'jump' ? Math.round(Math.sin(Math.min(1, me.dx / (me.to || 1)) * 3.1) * 10) : 0));
     if (f?.block > 0) { const p = Math.floor(clock * 3) % 2; for (let a = -2.4; a < -.6; a += .12) box(x + Math.cos(a) * (25 + p), y - 24 + Math.sin(a) * (30 + p), 2, 2, '#9ad0ff90'); }
-    if (!t) { stand(thing('stairs'), w * .7, y + 2); } if (t?.phase === 'pack') { stand(catSprite('mickey', 'sit', 'open', two), w * .62, y - 3); stand(catSprite('felix', 'sit', 'open', two * 2), w * .86, y); }
+    if (t?.phase === 'pack') { stand(catSprite('mickey', 'sit', 'open', two), w * .62, y - 3); stand(catSprite('felix', 'sit', 'open', two * 2), w * .86, y); }
     for (const p of fx) { p.t += dt; const u = p.t / p.life; if (u > 1) continue; if (p.kind === 'bit') { p.vy += 160 * dt; p.x += p.vx * dt; p.y += p.vy * dt; const s = u < .5 ? 3 : 2; box(p.x, p.y, s, s, p.c); } else if (p.kind === 'ring') { const r = 10 + u * 26; for (let a = 0; a < 6.28; a += .16) box(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, u < .5 ? 3 : 2, 2, p.c); } else if (p.kind === 'slash') for (let k = -1; k < 2; k++) { const n = Math.floor(u * 26) + 4; for (let j = Math.max(0, n - 16); j < n && j < 26; j++) box(p.x + 12 - j * .9 + k * 8, p.y - 13 + j, 3 - Math.abs(j - n + 8) / 6, 2, '#fffbe8'); } else if (p.kind === 'stars') stars(p.x, p.y); } fx = fx.filter(p => p.t < p.life);
     g.restore();
   }

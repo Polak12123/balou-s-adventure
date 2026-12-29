@@ -51,7 +51,7 @@ const addsText = k => Object.keys(ADD_TEXT).filter(x => k[x]).map(x => ADD_TEXT[
 const SPECIAL = {
   palace: ['Thick walls', p => ({ keep: 40 + 30 * p })], sunrug: ['Sunbeam', p => ({ sun: 2 + 2 * p })], ship: ['Treasure hunt', p => ({ plunder: 1 + p })], tower: ['High ground', p => ({ perch: 1 + .75 * p })], lifetree: ['Full bloom', p => ({ bloom: 60 + 60 * p })],
   golden: ['Golden touch', p => ({ gold: 60 + 90 * p })], star: ['Wish', p => ({ wish: 2 + Math.floor(p * 2) })], galaxy: ['Time stands still', p => ({ still: 1 + .5 * p })], cloudbed: ['Nine lives', p => ({ revive: 40 + 60 * p })],
-  heartcollar: ['Make a friend'], crown: ['Royal order'], thunder: ['Thunder'], halo: ['The First Cat'], cloudboots: ['Walk on air'], cake: ['Birthday feast'], stardust: ['Perfect day'],
+  heartcollar: ['Make a friend'], crown: ['Royal order'], thunder: ['Thunder'], halo: ['The First Cat'], cloudboots: ['Walk on air'], stardust: ['Perfect day'],
 };
 const BONUS = {};   // gifts from friends, see friends.js
 const round = n => Math.round(n * 10) / 10, orMore = (n, one, two) => n % 1 > .004 ? `${one} (${Math.round(n % 1 * 100)}% chance of ${two})` : one;
@@ -66,7 +66,7 @@ const isSpecial = id => !!SPECIAL[id];
 // What an item brings when it is unlocked, in words.
 const effectText = id => {
   const i = ITEM[id], g = GEAR_POWER[i.slot], sp = SPECIAL[id];
-  const t = id === 'cake' ? 'eat it for 15 health on the next trip below' : id === 'stardust' ? 'play, cuddles and sleep stay up as long as he is full' : g && i.r >= 0 ? addsText(i.r ? g.adds[i.r] : g.base) : sp ? bonusText(sp[1](0)) : bonusText(BONUS[id]);
+  const t = id === 'stardust' ? 'play, cuddles and sleep stay up as long as he is full' : i.slot === 'food' ? '' : g && i.r >= 0 ? addsText(i.r ? g.adds[i.r] : g.base) : sp ? bonusText(sp[1](0)) : bonusText(BONUS[id]);
   return sp ? `${sp[0]}: ${t}` : t && t[0].toUpperCase() + t.slice(1);
 };
 const ITEM = Object.fromEntries(ITEMS.map(i => [i.id, i]));
@@ -93,6 +93,11 @@ function gearPower(slot, n, owned = []) {
 // How many hours Balou stays full after a meal, from kibble (r: -1) up to godlike. His food does not go down in that time.
 const FULL_HOURS = [.5, 1, 2, 3, 6, 12, 24];
 const fullHours = i => FULL_HOURS[i.r + 1];
+// A cooked dinner makes Balou stronger on his next run in Nine Lives Below, by rarity. The best dinner he ate since the last run counts, and so does every dinner in his lunch bag.
+const DINNER = [{ hp: 4 }, { hp: 7, swat: 1 }, { hp: 11, swat: 1, fluff: 4 }, { hp: 16, swat: 2, fluff: 6 }, { hp: 22, swat: 3, fluff: 9 }, { hp: 30, swat: 4, fluff: 14 }];
+// The ways to cook a dinner of rarity r: [rarity of the ingredient, how many]. A few of its own ingredient, or many of the one below it.
+const recipes = r => r < 0 ? [] : [[r, 3], [r - 1, 8]].filter(x => x[0] >= 0);
+const LUNCH = 2;   // how many dinners fit in the lunch bag
 const foodPower = i => ({ food: 25 + (i.r + 1) * 15, love: (i.r + 1) * 6 });
 
 // Points lost per hour at home. Needs stop at FLOOR: Balou can get grumpy but never sick.
@@ -101,41 +106,60 @@ const FLOOR = 8;
 
 // The neighbourhood. x and y are places on the map, from 0 to 1.
 const PLACES = {
-  home: { name: 'Home', x: .24, y: .1 },
-  roofs: { name: 'Rooftops', x: .76, y: .1, fly: true, pays: ['corner', 'art'], coin: ['#d9705c', '#a8483a', '#f3ab98'] },
-  garden: { name: 'Garden', x: .24, y: .355, fly: true, pays: ['plant', 'rug'], coin: ['#6cc05e', '#3f8a42', '#b9eba0'] },
-  market: { name: 'Fish market', x: .76, y: .355, fly: true, pays: ['food'], coin: ['#ff8fa3', '#cc5a74', '#ffd0d9'] },
-  park: { name: 'Park', x: .24, y: .61, fly: true, pays: ['toy', 'bed'], coin: ['#f0913a', '#b9621b', '#ffc88a'] },
+  home: { name: 'Home', x: .5, y: .1 },
+  garden: { name: 'Garden', x: .24, y: .36, fly: true, pays: ['plant', 'rug'], coin: ['#6cc05e', '#3f8a42', '#b9eba0'] },
+  roofs: { name: 'Rooftops', x: .76, y: .36, fly: true, pays: ['corner', 'art'], coin: ['#d9705c', '#a8483a', '#f3ab98'] },
+  market: { name: 'Fish market', x: .24, y: .61, fly: true, pays: ['food'], coin: ['#ff8fa3', '#cc5a74', '#ffd0d9'] },
   alley: { name: 'Alley', x: .76, y: .61, fly: true, pays: ['collar', 'boots'], coin: ['#a9bccb', '#72879a', '#e2ecf3'] },
-  cellar: { name: 'Nine Lives Below', x: .24, y: .865 },
+  park: { name: 'Park', x: .24, y: .865, fly: true, pays: ['toy', 'bed'], coin: ['#f0913a', '#b9621b', '#ffc88a'] },
   harbour: { name: 'Harbour', x: .76, y: .865, fly: true, pays: ['cape', 'wall'], coin: ['#4f93e6', '#2f63ad', '#a8cdfa'] },
 };
-// Which place has the coins for a kind of item. The way into Nine Lives Below is paid at the fish market, just like food.
+// The order in which places unlock. The first is common, the last godlike, and each has its own ingredient: [name, one of it].
+const ORDER = ['garden', 'roofs', 'market', 'alley', 'park', 'harbour'];
+const INGREDIENT = { garden: ['Catnip', 'catnip'], roofs: ['Nest eggs', 'nest eggs'], market: ['Little fish', 'little fish'], alley: ['Sweet cream', 'sweet cream'], park: ['Golden mushrooms', 'golden mushrooms'], harbour: ['Star shrimp', 'star shrimp'] };
+// A place opens when Balou flies through this many gates in one flight at the place before it, or for this many of that place's ingredients.
+const UNLOCK = [null, [20, 30], [30, 80], [40, 160], [50, 300], [60, 500]];
+const STALL = [8, 14, 22, 34, 50, 75];   // what one ingredient costs at the fish market, in fish market coins, by rarity
+// Which place has the coins for a kind of item. The way into Nine Lives Below costs coins of any place.
 const placeOf = slot => Object.keys(PLACES).find(p => PLACES[p].pays?.includes(slot));
 const FLY = {
   gravity: 560, flap: 178, fall: 235,             // pixels per second
   speed: [64, 104], gap: [104, 74], hardAt: 40,   // from the first gate to gate 40
   apart: 108, shift: [55, 105], swayAt: 20,             // distance between gates, how far the opening may move, gates that sway
-  step: 25, loose: .4,                            // every 25 gates, a gate is worth one coin more. Chance of loose coins at a gate
+  step: 25, loose: .4, food: .32, far: .05,       // every 25 gates, a gate is worth one coin more. Chance of loose coins and of an ingredient at a gate. far: how much harder every next place is
   body: [9, 8],                                   // half the size of what can bump
-  snack: [8, 20, 40, 80, 160],                    // price of food, by rarity
 };
 // Every boss Balou has calmed makes Nine Lives Below one level deeper: tougher animals and more coins.
 const DEPTH = { max: 199, luck: .4, hp: .15, hit: .1, coins: .05, godlike: 2, salmon: .35 };   // godlike: from this many bosses on, every boss gives a godlike piece. salmon: the chance that the boss also has godlike food
 const entryFee = depth => 30 + 10 * depth;   // fish market coins
 
+// What Mickey and Felix sell in front of the cave, for gold. Everything works for one run, and he can take one of each.
+// b: bonuses as in BONUS_TEXT. treats, charm and spare are handled when the run starts. pic: which drawing, from below-art.js.
+const BOOSTS = {
+  soup:   { name: 'Hearty soup', price: 20, b: { hp: 10 }, pic: ['treat', 'soup'] },
+  polish: { name: 'Claw polish', price: 25, b: { swat: 2 }, pic: ['sign', 'attack'] },
+  vest:   { name: 'Padded blanket', price: 25, b: { fluff: 6 }, pic: ['charm', 'blanket'] },
+  snacks: { name: 'Snack box', price: 20, treats: 2, text: '2 surprise treats to use in a fight', pic: ['charm', 'lunchbox'] },
+  luck:   { name: 'Lucky button', price: 30, b: { luck: 2 }, text: 'better loot', pic: ['charm', 'button'] },
+  milk:   { name: 'Fresh milk', price: 40, b: { energy: 1 }, pic: ['treat', 'milk'] },
+  charm:  { name: 'Mystery sack', price: 50, charm: 1, text: 'a surprise lucky charm', pic: ['charm', 'sack'] },
+  spare:  { name: 'Spare life', price: 150, spare: 1, text: 'get up once with half health', pic: ['charm', 'spare'] },
+};
+const boostPrice = (id, depth) => Math.round(BOOSTS[id].price * (1 + DEPTH.coins * depth));   // follows the gold he finds there
+
 // Advice. Mickey is the wise eldest: dry, sensible, and secretly a big cuddler. Felix is bouncy and brave (placeholder). {b} is filled in by the game.
 const ADVISORS = { mickey: 'Mickey', felix: 'Felix' };
 const TIPS = {
   sleeping: { felix: ["Shh. Can I curl up next to him?"], mickey: ["Let him sleep. I'll lie down next to him. For warmth, of course."] },
-  food: { felix: ["His tummy is louder than a dog! Fill that bowl, then we play."], mickey: ["Feed him, or we'll never hear the end of it. Above 60 food he gets 5 extra health below.", "Better food keeps him full for longer. Kibble lasts half an hour. If that."] },
+  food: { felix: ["His tummy is louder than a dog! Fill that bowl, then we play."], mickey: ["Feed him, or we'll never hear the end of it. Above 60 food he gets 5 extra health below.", "Cook him a proper dinner. He fights better on a full stomach, and complains less.", "Kibble lasts half an hour. If that. Fly for ingredients and cook something."] },
   tired: { felix: ["Nap time! I'll keep his spot warm."], mickey: ["A nap helps too. Above 60 sleep he gets 5 extra health below."] },
   love: { felix: ["Cuddle time! Behind the ears, that's the best spot. Then do me!"], mickey: ["A cuddle helps. Above 60 love he gets 5 extra health below. I'm next, by the way."] },
   fun: { felix: ["Play play play! Wave a toy, hold it still, then BAM!"], mickey: ["Play with him. Above 60 play he gets 5 extra health below, and I get some peace."] },
   fresh: { felix: ["New stuff! Put it up, I want to climb on it!"], mickey: ["There is something new to place. Have a look under Room."] },
-  ready: { felix: ["Balou looks ready. Race you to Nine Lives Below!", "Let's go outside! Last one there is a goose!", "Legendary things exist. I chased one once!"],
-    mickey: ["Everything looks good. You could go outside now.", "Below, he can go home from any sunny spot. No shame in that.", "Furniture always helps below. Gear only helps if you tap it.", "Every level counts. Even the small ones."] },
-  town: { felix: ["Pick a place and FLY! The sparkly one pays double!", "Further means more coins. Go go go!"], mickey: ["The sparkle marks a lucky place. Coins count double there.", "Every 25 gates, a gate is worth one coin more.", "Every place has its own coins. Tap a place to see what they are for."] },
+  ready: { felix: ["Balou looks ready. Race you to Nine Lives Below!", "Let's go outside! We need ingredients!", "Legendary things exist. I chased one once!"],
+    mickey: ["Everything looks good. Fly for dinner, or try the cave.", "Below, he can go home from any sunny spot. No shame in that.", "Furniture always helps below. Gear only helps if you tap it.", "Every level counts. Even the small ones."] },
+  town: { felix: ["Pick a place and FLY! The sparkly one pays double!", "Further means more coins and more dinner. Go go go!", "New place, new ingredient! Unlock them ALL!"], mickey: ["The sparkle marks a lucky place. Coins and ingredients count double there.", "Every 25 gates, a gate is worth one coin more.", "Every place has its own ingredient. Rarer ones make better dinners.", "To unlock the next place, fly far in the one before it. Or save up its coins."] },
+  camp: { felix: ["Welcome to our stall! Everything is great! I tasted some of it!", "Claw polish! So shiny! So slashy!", "Is it scary in there? It is. Go go go!"], mickey: ["We sell help. No refunds.", "More dinner, more floors. Pack a good lunch.", "After a boss he can go home with everything. Think about it.", "I will be right here. Felix too, unfortunately."] },
   fly: { felix: ["Flap!"], mickey: ["Small taps."] },
   flown: { felix: ["AGAIN! AGAIN!", "You were so close! Closer than last time! Probably!", "I would have flown into the first one. On purpose."], mickey: ["Calm taps. It is not a race.", "Look at the next gate, not at Balou.", "Gear first, wallpaper later. That is my advice.", "Missing a piece? Find it in Nine Lives Below, or buy it with gold."] },
   map: { felix: ["That way! It has the best loot.", "Big trouble means big loot. My favourite."], mickey: ["I marked the path I would take.", "A sunny spot heals Balou. Plan for one."] },

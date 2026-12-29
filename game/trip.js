@@ -90,6 +90,7 @@ function pickItem(r, home, bag = []) {
   const all = FINDS.filter(i => i.r === r && isLead(i.id) && (r < 5 || i.slot !== 'food')), open = all.filter(i => i.slot === 'food' || !home.have[i.id] && (home.pieces[i.id] || 0) < RARITY[r].pieces), begun = open.filter(i => home.pieces[i.id] || bag.includes(i.id));
   const stuck = r > 0 ? open.filter(i => home.lv?.[i.slot] === r * LEVELS) : []; if (stuck.length && Math.random() < .5) return pickOne(stuck).id;   // items that wait for pieces come first
   if (r > 0 && begun.length && Math.random() < .6) return pickOne(begun).id;
+  const things = open.filter(i => i.slot !== 'food'); if (things.length && Math.random() < .9) return pickOne(things).id;   // dinner comes from flying and cooking, so food is a rare find here
   return pickOne(open.length && (r > 0 || Math.random() < .5) ? open : all).id;
 }
 const luckOf = t => (t.bonus.luck || 0) + (t.bonus.luckUp || 0) * .015 + (rule(t, 'dust') ? 2 : 0);

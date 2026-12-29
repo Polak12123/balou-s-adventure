@@ -68,28 +68,40 @@ const treeSprite = (i, big) => catCache['tree' + i + big] ??= (([c, d, l]) => ma
   p.poly([[23, 44], [31, 44], [32, 66], [36, 72], [18, 72], [22, 66]], '#8a4f2a').tex('#8a4f2a', 'trunk', 1.4).line([[26, 50], [15, 40]], '#8a4f2a', 3).line([[29, 48], [39, 38]], '#7a4326', 3); leaves(p, 14, 32, 12, 11, c, d, l); leaves(p, 40, 32, 12, 11, c, d, l); leaves(p, 27, 19, 18, 16, c, d, l); leaves(p, 27, 36, 14, 9, c, d, l);
 }))([['#4fa04a', '#2f7a4a', '#a8d65a'], ['#e8862e', '#b0481f', '#ffc04a'], ['#d9563b', '#96303a', '#f79a5a'], ['#e0b03a', '#a8702a', '#ffe58a'], ['#5fae7a', '#357a62', '#b4e09a']][i]);
 const lampPost = () => catCache.lamppost ??= make(14, 44, p => p.rect(6, 12, 2, 30, '#574a70').rect(6, 12, 1, 30, '#8a7fa6').rect(4, 40, 6, 3, '#574a70').rect(3, 3, 8, 9, '#ffe9a0').rect(4, 4, 2, 7, '#fff8dc').rect(2, 1, 10, 3, '#574a70').rect(3, 11, 8, 2, '#574a70').rect(6, 0, 2, 2, '#574a70'));
-function drawTown(t, hot, date = new Date()) {
+// Balou's own house, as wide as the map: the house in the middle, his garden on both sides.
+const homeFront = () => catCache.homefront ??= make(168, 70, p => {
+  leaves(p, 20, 38, 17, 15, '#4fa04a', '#2f7a4a', '#a8d65a'); leaves(p, 148, 38, 17, 15, '#4fa04a', '#2f7a4a', '#a8d65a'); for (const [x, y] of [[12, 34], [22, 30], [27, 41], [142, 32], [152, 38], [158, 30]]) p.ell(x, y, 2, 2, '#e2483c').set(x - 1, y - 1, '#ffb0a0');
+  p.rect(100, 4, 9, 16, '#a86a5a').rect(100, 4, 2, 16, '#c98a76').rect(98, 2, 13, 3, '#7d4540');
+  for (const [x, w] of [[36, 30], [102, 30]]) { p.rect(x, 36, w, 26, '#f3d9a4').rect(x, 58, w, 4, '#9087a0'); roofOn(p, [[x - 4, 38], [x + 3, 25], [x + w - 3, 25], [x + w + 3, 38]], '#c9563a'); win(p, x + 9, 44, 11, 9); flowers(p, x + 7, 55, 15); }
+  p.rect(58, 28, 52, 34, '#ffe9bd').rect(104, 28, 6, 34, '#e6c08c').rect(58, 58, 52, 4, '#9087a0').rect(58, 58, 52, 1, '#b4abc2'); for (const x of [58, 73, 93, 108]) p.rect(x, 28, 2, 30, '#a5622f');
+  roofOn(p, [[51, 31], [68, 9], [100, 9], [117, 31]], '#d9483b'); p.rect(51, 31, 67, 2, '#8a3030').rect(66, 8, 36, 2, '#f0805f'); p.poly([[70, 30], [84, 13], [98, 30]], '#ffe9bd').line([[69, 31], [84, 12], [99, 31]], '#a5622f', 2).ell(84, 23, 4, 4, '#8a4f2a').ell(84, 23, 3, 3, '#ffe08a').rect(84, 20, 1, 7, '#8a4f2a').rect(81, 23, 7, 1, '#8a4f2a');
+  p.rect(76, 37, 16, 25, '#6b3a20').rect(77, 38, 14, 24, '#a5622f').rect(77, 38, 3, 24, '#c98a4a').rect(88, 49, 2, 2, '#ffd23c').rect(80, 54, 8, 7, '#5a2f22').rect(72, 62, 24, 3, '#b4abc2'); win(p, 62, 40, 9, 9); win(p, 97, 40, 9, 9); flowers(p, 61, 51, 12); flowers(p, 96, 51, 11);
+  for (let x = 2; x < 166; x += 6) if (x < 68 || x > 96) p.rect(x, 54, 4, 13, '#fff6e4').rect(x + 1, 53, 2, 1, '#fff6e4').rect(x + 3, 55, 1, 12, '#d9c3b0'); p.rect(1, 58, 70, 2, '#e8d5bd').rect(98, 58, 69, 2, '#e8d5bd'); flowers(p, 2, 67, 68); flowers(p, 98, 67, 68);
+});
+// open: how many places Balou may fly to. The others are pale, with a lock.
+function drawTown(t, hot, open = ORDER.length, date = new Date()) {
+  const shut = id => ORDER.indexOf(id) >= open;
   const mid = Math.round(V.w / 2), day = partOfDay(date.getHours()), dark = day === 'night' || day === 'dusk', list = Object.keys(PLACES).map(id => [id, ...placeXY(id)]);
-  V.g.drawImage(layer(['town', V.w, V.h, V.top, V.bot], V.w, V.h, () => {
+  V.g.drawImage(layer(['town', V.w, V.h, V.top, V.bot, open], V.w, V.h, () => {
     for (let y = 0; y < V.h; y += 1) for (let x = 0; x < V.w; x++) { const n = Math.sin(x / 19 + y / 31) + Math.sin(y / 17 - x / 41 + 2), q = bayer(x, y) - .5; box(x, y, 1, 1, n + q * .7 > .9 ? '#92cc57' : n + q * .7 < -.9 ? '#6fb24a' : '#80c050'); }
     for (let i = 0; i < V.w * V.h / 70; i++) { const x = Math.floor(rnd(i) * V.w), y = Math.floor(rnd(i, 3) * V.h), k = i % 3 ? '#5f9f42' : '#b0dc6a'; box(x, y, 1, 2, k); box(x + 2, y, 1, 2, k); box(x + 1, y + 1, 1, 1, k); }
     for (let i = 0; i < 46; i++) { const x = Math.floor(rnd(i, 11) * V.w), y = Math.floor(rnd(i, 12) * V.h), k = ['#fff', '#ffd23c', '#ff8fb0', '#c79af0'][i % 4]; box(x, y + 2, 1, 2, '#4a8a3a'); box(x - 1, y, 3, 1, k); box(x, y - 1, 1, 3, k); box(x, y, 1, 1, '#ff9f3c'); }
     // sandy paths with worn edges and pebbles
     const way = new Set(), dig = (x0, y0, w, h) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { const e = Math.min(x - x0, x0 + w - 1 - x, h > w ? 9 : y - y0, h > w ? 9 : y0 + h - 1 - y); if (e > 0 || rnd(x >> 1, y >> 1) > .4) way.add(y * 1000 + x); } };
-    dig(mid - 8, 0, 16, V.h); for (const [id, x, y] of list) dig(Math.min(x, mid), y + 7, Math.abs(mid - x), 13);
+    dig(mid - 8, placeXY('home')[1] + 8, 16, V.h); for (const [id, x, y] of list) dig(Math.min(x, mid), y + 7, Math.abs(mid - x), 13);
     for (const k of way) { const x = k % 1000, y = (k - x) / 1000, up = way.has(k - 1000), dn = way.has(k + 1000), lf = way.has(k - 1), rt = way.has(k + 1); box(x, y, 1, 1, !up ? '#a8784a' : !lf || !rt ? '#c79a62' : !dn ? '#f4dfae' : rnd(x, y) > .95 ? '#d0a870' : rnd(x + 7, y) > .96 ? '#f8e8bc' : '#e6c88f'); if (!dn) box(x, y + 1, 1, 1, '#5f9f42'); }
     for (let i = 0; i < V.h / 9; i++) { const x = mid - 6 + Math.floor(rnd(i, 21) * 9), y = i * 9 + Math.floor(rnd(i, 22) * 6); box(x, y, 3, 2, '#b4a5b0'); box(x, y, 2, 1, '#d8ccd0'); box(x, y + 2, 3, 1, '#a07848'); }
     // trees and bushes wherever there is room, back to front
-    const free = (x, y, r) => Math.abs(x - mid) > r + 8 && list.every(([, a, b]) => Math.abs(x - a) > 28 + r || y < b - 40 || y - r > b + 46), deco = [];
+    const free = (x, y, r) => Math.abs(x - mid) > r + 8 && list.every(([, a, b]) => Math.abs(x - a) > (a === mid ? 84 : 28 + r) || y < b - 40 || y - r > b + 46), deco = [];
     for (let i = 0; i < 150; i++) { const x = Math.round(rnd(i, 31) * V.w), y = Math.round(rnd(i, 32) * (V.h + 20)); if (free(x, y, 6) && deco.every(q => Math.hypot(q[0] - x, q[1] - y) > 15)) deco.push([x, y, i]); }
     for (let x = 6; x < V.w; x += 21) if (Math.abs(x - mid) > 20) deco.push([x, 30 + Math.round(rnd(x) * 10), x]);
     deco.sort((a, b) => a[1] - b[1]).forEach(([x, y, i]) => { const s = y < 60 || rnd(i, 40) > .55 ? treeSprite(i % 5 === 0 ? 4 : 0) : bushSprite(i % 4); shadow(x, y, s.width / 2 - 4); stand(s, x, y); });
-    for (const [id, x, y] of list) { shadow(x, y + 14, 29); stand(placeSprite(id), x, y + 14); const s = x < mid ? 1 : -1; if (s > 0 === (Math.round(PLACES[id].y * 10) % 4 < 2) && y + 14 < V.bot) { shadow(mid - s * 13, y + 6, 5); stand(lampPost(), mid - s * 13, y + 7); } }
+    for (const [id, x, y] of list) { if (id === 'home') { shadow(x, y + 14, 74); stand(homeFront(), x, y + 14); continue; } shadow(x, y + 14, 29); stand(shut(id) ? far(placeSprite(id), '#5d6f7a', .62) : placeSprite(id), x, y + 14); if (shut(id)) stand(icon('lock'), x, y + 2); const s = x < mid ? 1 : -1; if (s > 0 === (Math.round(PLACES[id].y * 10) % 4 < 2) && y + 14 < V.bot) { shadow(mid - s * 13, y + 6, 5); stand(lampPost(), mid - s * 13, y + 7); } }
   }), 0, 0);
-  const home = list.find(q => q[0] === 'home'); for (let i = 0; i < 4; i++) { const k = (t * .5 + i / 4) % 1; disc(home[1] + 16 + Math.sin(k * 5 + i) * 2 + k * 5, home[2] - 34 - k * 20, 2 + k * 3, '#ffffff' + ['70', '58', '40', '20'][Math.floor(k * 4)]); }
+  const home = list.find(q => q[0] === 'home'); for (let i = 0; i < 4; i++) { const k = (t * .5 + i / 4) % 1; disc(home[1] + 21 + Math.sin(k * 5 + i) * 2 + k * 5, home[2] - 50 - k * 20, 2 + k * 3, '#ffffff' + ['70', '58', '40', '20'][Math.floor(k * 4)]); }
   for (let i = 0; i < 2; i++) { const x = (t * 5 + i * 150) % (V.w + 160) - 80, y = V.top + 60 + i * 130; disc(x, y, 34, '#24123f14', 9); disc(x + 20, y - 7, 24, '#24123f14', 8); }
   for (let i = 0; i < 3; i++) { const x = V.w * (.2 + i * .3) + Math.sin(t * .7 + i * 2) * 24, y = V.top + 70 + i * 80 + Math.sin(t * 1.3 + i) * 12, o = Math.floor(t * 8 + i) % 2, k = ['#ffd23c', '#ff9fc0', '#fff'][i]; box(x - 1 - o, y, 1 + o, 2, k); box(x + 1, y, 1 + o, 2, k); box(x, y, 1, 3, '#3a1526'); }
-  if (dark) { box(0, 0, V.w, V.h, day === 'night' ? '#17125a52' : '#5a1f4a22'); for (const [id, x, y] of list) { glow(x, y - 4, 34, '#ffc46a', .3); const q = mid - (x < mid ? 1 : -1) * 13; if (x < mid === (Math.round(PLACES[id].y * 10) % 4 < 2) && y + 14 < V.bot) glow(q, y - 28, 18, '#ffe08a', .55); } }
+  if (dark) { box(0, 0, V.w, V.h, day === 'night' ? '#17125a52' : '#5a1f4a22'); for (const [id, x, y] of list) { glow(x, y - 4, 34, '#ffc46a', .3); if (x === mid) continue; const q = mid - (x < mid ? 1 : -1) * 13; if (x < mid === (Math.round(PLACES[id].y * 10) % 4 < 2) && y + 14 < V.bot) glow(q, y - 28, 18, '#ffe08a', .55); } }
   V.g.drawImage(vignette(V.w, V.h, .8), 0, 0);
   if (hot) { const [x, y] = placeXY(hot); for (let i = 0; i < 8; i++) { const a = i * .785 + Math.floor(t * 4) * .3, r = i % 2 ? 30 : 26, s = Math.floor(t * 4 + i) % 3; if (s) { box(x + Math.cos(a) * r - 1, y - 9 + Math.sin(a) * r * .75, 3, 1, '#fff6b8'); box(x + Math.cos(a) * r, y - 10 + Math.sin(a) * r * .75, 1, 3, '#fff6b8'); } } }
 }
