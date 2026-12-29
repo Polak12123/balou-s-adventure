@@ -254,3 +254,7 @@ textarea{display:block;width:calc(100% - 6px);height:74px;margin:3px 3px 10px;pa
 @keyframes blink{70%{opacity:.6}}
 #stage.title :is(#top,#dock,#marks,#sheet,#below,#toast),#stage.title :is(#top,#dock,#marks,#sheet,#below) *{visibility:hidden!important}
 @media(prefers-reduced-motion:reduce){#title span{animation:none}}
+/* weapons */
+.arm .im{width:66px}.arm .im .px{--k:calc(min(1.6,48/var(--h),64/var(--w)))}.arm em{margin-left:5px;font-size:17px}.arm.on{box-shadow:inset 0 -4px 0 #b8702c50,0 0 0 3px var(--ink),0 0 0 6px #ffc93c}.arm.no{opacity:.62}.arm .pay{min-width:64px}
+.arm b{display:inline}.shelf.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+.up small::first-letter{text-transform:uppercase}

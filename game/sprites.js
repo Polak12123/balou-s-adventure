@@ -49,7 +49,7 @@ function catHead(p, x, y, k, eyes) {
   if (k.tabby) for (const s of [-1, 1]) { p.line([[x + s * 5, y + 5], [x + s * 10, y + 4], [x + s * 15, y + 5]], '#e6dfd0').line([[x + s * 6, y + 7], [x + s * 10, y + 7], [x + s * 13, y + 8]], '#cfc6b4'); }
 }
 // What Balou wears. The game fills this in from the save.
-const WORN = { collar: '', cape: '', wear: '', boots: '' };
+const WORN = { collar: '', cape: '', wear: '', boots: '', weapon: '' };
 const COLLAR_COLOR = { oldcollar: '#8a5a34', bellcollar: '#3aa04a', fishbone: '#e8eef2', starcollar: '#3b4fc4', heartcollar: '#ffc93c' };
 const BOOT_COLOR = { moonboots: '#e8e6f5', socks: '#d84f6a', rainboots: '#ffd23c', booties: '#7d4a27', thunder: '#5ad1f0', cloudboots: '#ffd9ef' };
 const dressed = who => who !== 'balou' ? COATS[who] : { ...COATS.balou, collar: COLLAR_COLOR[WORN.collar], boot: BOOT_COLOR[WORN.boots], hat: WORN.cape, wear: WORN.wear };
@@ -151,6 +151,27 @@ function catSprite(who, pose, eyes = 'open', f = 0) {
     }
     if (k.tabby) speckle(p);
   }, LINES[who], RIMS[who]);
+}
+// Weapons, lying flat: x, y is where he holds them, and they reach about 40 pixels to the right. The same drawing is used in his mouth and on its stand.
+const ARMS = {
+  woodsword: (p, x, y) => { p.rect(x - 11, y - 2, 4, 5, '#c98a4c').rect(x - 11, y - 2, 4, 1, '#f0bd7a').rect(x - 7, y - 1, 11, 3, '#c23a4e'); for (let i = 0; i < 4; i++) p.rect(x - 6 + i * 3, y - 1, 1, 3, '#8a2438'); p.rect(x + 4, y - 6, 4, 13, '#a5622f').rect(x + 4, y - 6, 1, 13, '#dc9a4e').rect(x + 7, y - 6, 1, 13, '#7a4426'); p.poly([[x + 8, y - 4], [x + 32, y - 4], [x + 39, y], [x + 32, y + 4], [x + 8, y + 4]], '#dcae6c').rect(x + 8, y - 4, 25, 2, '#f7dfa8').rect(x + 8, y + 3, 25, 2, '#ad7a40').line([[x + 11, y], [x + 21, y + 1], [x + 33, y]], '#c4914f').set(x + 25, y - 1, '#ad7a40').set(x + 26, y - 1, '#ad7a40'); },
+  rod: (p, x, y) => { p.line([[x - 11, y + 1], [x + 14, y - 1]], '#b0703c', 4).line([[x - 10, y], [x + 13, y - 2]], '#e0a860', 1).line([[x + 14, y - 1], [x + 40, y - 6]], '#d9b060', 2).line([[x + 15, y - 2], [x + 39, y - 7]], '#fbe6a8', 1); for (const i of [4, 14, 24, 33]) p.rect(x + i, y - 2 - Math.floor(i / 9), 1, 3, '#7a4426'); p.rect(x - 11, y - 1, 6, 4, '#3f5a8a').rect(x - 11, y - 1, 6, 1, '#7f9fd0'); p.ell(x + 7, y + 5, 4, 4, '#c9d3dd', '#8494a8', '#fff').ell(x + 7, y + 5, 1.5, 1.5, '#d9483b').rect(x + 11, y + 5, 3, 1, '#5a4a52'); p.line([[x + 40, y - 6], [x + 41, y + 5]], '#dfe8f0', 1).rect(x + 39, y + 5, 4, 3, '#e2404f').rect(x + 39, y + 5, 4, 1, '#fff').line([[x + 41, y + 8], [x + 41, y + 11], [x + 39, y + 11]], '#b9c6d8', 1); },
+  pan: (p, x, y) => { p.rect(x - 11, y - 1, 15, 4, '#a5622f').rect(x - 11, y - 1, 15, 1, '#dc9a4e').rect(x - 11, y + 2, 15, 1, '#7a4426').rect(x - 9, y, 2, 2, '#4a2a2a').rect(x + 4, y, 9, 3, '#6d7088').rect(x + 4, y, 9, 1, '#a9adc4'); p.ell(x + 26, y + 1, 15, 9.5, '#4f5268', '#33344a', '#8a8ea8').ell(x + 26, y, 12.5, 7.2, '#2f3044').ell(x + 26, y + 1, 11, 5.8, '#3c3e55'); p.ell(x + 25, y + 1, 8, 4.4, '#fffaf0').ell(x + 30, y + 2, 4.4, 2.6, '#fffaf0').ell(x + 25, y, 3.4, 2.6, '#ffc93c', '#f0962a', '#fff0a0'); },
+  rapier: (p, x, y) => { p.rect(x + 7, y - 1, 30, 3, '#c9d6e6').rect(x + 7, y - 1, 32, 1, '#ffffff').rect(x + 7, y + 1, 28, 1, '#8a9cb8').rect(x + 37, y, 3, 1, '#c9d6e6'); p.rect(x - 8, y - 1, 13, 3, '#3a4f9a').rect(x - 8, y - 1, 13, 1, '#7f95e0'); for (let i = 0; i < 4; i++) p.rect(x - 6 + i * 3, y - 1, 1, 3, '#ffc93c'); p.ell(x - 10, y + .5, 2.4, 2.4, '#ffc93c', '#c98a1f', '#fff3b0'); p.ell(x + 5, y, 2.6, 7, '#ffc93c', '#c98a1f', '#fff3b0').line([[x + 4, y + 6], [x - 2, y + 8], [x - 8, y + 5], [x - 10, y + 2]], '#ffc93c', 2).line([[x + 3, y + 6], [x - 2, y + 7]], '#fff3b0', 1); p.rect(x + 4, y - 1, 2, 3, '#e2404f').set(x + 4, y - 1, '#ffb0b0'); },
+  trident: (p, x, y) => { p.rect(x - 13, y - 1, 36, 4, '#2f8f9f').rect(x - 13, y - 1, 36, 1, '#8ff0e8').rect(x - 13, y + 2, 36, 1, '#1f5a74').ell(x - 13, y + .5, 2.6, 2.6, '#ffc93c', '#c98a1f', '#fff3b0'); for (const i of [-5, 12]) p.rect(x + i, y - 2, 3, 6, '#ffc93c').rect(x + i, y - 2, 3, 1, '#fff3b0'); p.rect(x + 22, y - 8, 4, 18, '#ffc93c').rect(x + 22, y - 8, 1, 18, '#fff3b0'); for (const [dy, l] of [[-8, 11], [0, 14], [8, 11]]) p.rect(x + 25, y + dy - (dy > 0 ? 1 : 0), l, 3, '#ffd24a').rect(x + 25, y + dy - (dy > 0 ? 1 : 0), l, 1, '#fff3b0').poly([[x + 24 + l, y + dy - 3], [x + 30 + l, y + dy + .5], [x + 24 + l, y + dy + 4]], '#ffc93c'); p.ell(x + 23.5, y + .5, 3.4, 3.4, '#5fd6ff', '#2f86c4', '#fff'); p.line([[x + 28, y - 4], [x + 31, y - 3], [x + 33, y - 5], [x + 37, y - 4]], '#b8f4ff', 1).line([[x + 28, y + 5], [x + 31, y + 4], [x + 34, y + 6], [x + 37, y + 5]], '#b8f4ff', 1); },
+  fang: (p, x, y) => { p.poly([[x + 7, y - 4], [x + 18, y - 7], [x + 30, y - 7], [x + 42, y - 3], [x + 33, y + 1], [x + 20, y + 4], [x + 7, y + 5]], '#ffc4e4').poly([[x + 8, y - 4], [x + 18, y - 7], [x + 30, y - 7], [x + 41, y - 3], [x + 29, y - 4], [x + 18, y - 3], [x + 8, y - 1]], '#fff6fb').line([[x + 8, y + 5], [x + 20, y + 4], [x + 33, y + 1], [x + 41, y - 2]], '#ff63b8', 2).line([[x + 10, y + 1], [x + 19, y], [x + 28, y - 3]], '#ffc93c', 1); for (const i of [13, 19, 25]) p.rect(x + i, y - (i > 20 ? 3 : 1), 2, 2, '#ffc93c'); p.rect(x - 9, y - 1, 13, 4, '#6d3fa0').rect(x - 9, y - 1, 13, 1, '#b98af0'); for (let i = 0; i < 3; i++) p.rect(x - 6 + i * 4, y - 1, 1, 4, '#ffc93c'); p.poly([[x + 3, y - 3], [x + 1, y - 9], [x + 7, y - 6], [x + 8, y + 7], [x + 1, y + 10], [x + 3, y + 5]], '#ffc93c').line([[x + 2, y - 8], [x + 5, y - 5], [x + 5, y + 4]], '#fff3b0', 1).ell(x + 5, y + .5, 2.4, 2.4, '#5fe8ff', '#2f9fc0', '#fff'); p.ell(x - 11, y + .5, 3, 3, '#ffc93c', '#c98a1f', '#fff3b0'); for (const [a, b] of [[34, -11], [21, -11], [38, 5]]) p.rect(x + a - 1, y + b, 3, 1, '#fff0f8').rect(x + a, y + b - 1, 1, 3, '#fff0f8'); },
+};
+const armStand = p => { p.rect(4, 29, 54, 4, '#a5622f').rect(4, 29, 54, 1, '#dc9a4e').rect(4, 32, 54, 1, '#7a4426'); for (const x of [10, 47]) p.rect(x, 17, 4, 12, '#8a4f2a').rect(x, 17, 1, 12, '#c98a4c').rect(x - 2, 14, 2, 6, '#8a4f2a').rect(x + 4, 14, 2, 6, '#8a4f2a').rect(x - 2, 14, 2, 1, '#dc9a4e').rect(x + 4, 14, 2, 1, '#dc9a4e'); };
+// Where his mouth is, per pose. In other poses he has put the weapon down.
+const MOUTH = { sit: f => [32, 29 + (f % 4 === 2 ? 1 : 0)], bat: () => [32, 29], walk: f => [43, 30 - f % 2], jump: () => [43, 30], crouch: () => [43, 34] };
+// Balou with his weapon in his mouth, tilted up a little. The canvas is wider on both sides, so he stands in the same place.
+function balouSprite(pose, eyes = 'open', f = 0) {
+  const cat = catSprite('balou', pose, eyes, f), at = MOUTH[pose]?.(f), id = WORN.weapon; if (!at || !ARMS[id]) return cat;
+  return catCache[['arm', pose, eyes, f, Object.values(WORN)]] ??= (() => {
+    const c = document.createElement('canvas'); c.width = 116; c.height = 64; const g = c.getContext('2d'); g.drawImage(cat, 26, 4);
+    g.drawImage(catCache['held' + id] ??= make(66, 40, p => { const q = new Px(66, 40); ARMS[id](q, 16, 24); for (let y = 0; y < 40; y++) for (let x = 0; x < 66; x++) { const v = q.get(x, y); if (v) p.set(x, y - Math.round((x - 16) / 8), v); } }), 26 + at[0] - 16, 4 + at[1] - 24);
+    g.fillStyle = '#fff'; g.fillRect(26 + at[0] - 3, 3 + at[1], 1, 3); g.fillRect(26 + at[0] + 3, 2 + at[1], 1, 3); return c;   // his teeth, holding on
+  })();
 }
 // The lit edge. It keeps black Balou visible in the dark.
 const RIMS = { balou: '#8f83ad', mickey: '#7d776c', felix: '#66738a' };
@@ -273,6 +294,12 @@ const WALLPAPER = {
 const ringArt = (p, a, d) => { p.ell(15, 9, 13, 7.5, a, d).ell(15, 8, 9, 4, '#000'); p.d.forEach((c, i) => { if (c === '#000') p.d[i] = null; }); return p; };
 const shoesArt = (p, a, l, d) => { for (const x of [3, 16]) p.rect(x, 3, 8, 14, a).rect(x, 3, 8, 3, l).ell(x + 5, 19, 7, 4.5, a, d).rect(x - 1, 22, 13, 2, d); return p; };
 const ART = {
+  woodsword: [62, 34, p => { armStand(p); ARMS.woodsword(p, 17, 17); }],
+  rod: [62, 34, p => { armStand(p); ARMS.rod(p, 17, 16); }],
+  pan: [62, 34, p => { armStand(p); ARMS.pan(p, 17, 16); }],
+  rapier: [62, 34, p => { armStand(p); ARMS.rapier(p, 17, 17); }],
+  trident: [62, 34, p => { armStand(p); ARMS.trident(p, 17, 16); }],
+  fang: [62, 34, p => { armStand(p); ARMS.fang(p, 17, 17); }],
   mat: [84, 26, p => { p.rect(4, 4, 76, 18, '#b98a56').rect(4, 20, 76, 2, '#936a3d').rect(8, 7, 68, 1, '#936a3d').rect(8, 18, 68, 1, '#936a3d'); for (let y = 5; y < 22; y += 3) p.rect(1, y, 3, 1, '#d9b283').rect(80, y, 3, 1, '#d9b283'); p.ell(42, 14, 5, 2.6, '#6b4425').dots([[36, 11], [37, 11], [40, 9], [41, 9], [44, 9], [45, 9], [48, 11], [49, 11]], '#6b4425'); }],
   shelf: [44, 62, p => { p.rect(6, 34, 34, 24, '#cf9d62').rect(34, 34, 6, 24, '#ad7d47').rect(6, 34, 34, 2, '#e8c08a').ell(20, 47, 7, 7, '#5a3a20').rect(10, 8, 26, 24, '#dcb27c').rect(31, 8, 5, 24, '#ba8a52').rect(10, 8, 26, 2, '#f0d3a4').rect(21, 8, 3, 12, '#efe2c6').rect(3, 30, 40, 4, '#c08c50').rect(14, 19, 11, 10, '#5a3a20').dots([[17, 23], [18, 23], [21, 23], [22, 23]], '#d2c838'); }],
   bridge: [66, 70, p => { for (const x of [4, 52]) { p.rect(x, 14, 9, 52, '#8a5a34').rect(x + 6, 14, 3, 52, '#6b4425').rect(x, 14, 3, 52, '#a5703a'); p.ell(x + 4.5, 12, 7, 3.5, '#5fb35a', '#3f8a42', '#9be08a'); } p.line([[12, 22], [33, 30], [53, 22]], '#e6cf9c', 1).line([[12, 38], [33, 46], [53, 38]], '#e6cf9c', 1); for (let i = 0; i < 9; i++) { const y = Math.round(Math.sin((i + .5) / 9 * Math.PI) * 8); p.rect(13 + i * 4.5, 37 + y, 4, 4, i % 2 ? '#c9965c' : '#dcb27c').rect(14 + i * 4.5, 22 + y, 1, 16, '#c9ae78'); } p.ell(32, 65, 32, 4, '#5fb35a', '#3f8a42'); }],

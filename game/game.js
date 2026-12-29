@@ -9,14 +9,14 @@ const FREE = ITEMS.filter(i => i.r < 0).map(i => i.id);
 /* ================= the save ================= */
 // fish: gold, the only money. It comes from Nine Lives Below and keeps its old name so that older saves still work. lv: the level of every kind of item.
 const fresh = () => ({ at: Date.now(), fish: 20, xp: 0, needs: { food: 45, fun: 50, love: 45, rest: 90 }, slept: Date.now(), rested: 0, sound: true, volume: .8, still: matchMedia('(prefers-reduced-motion:reduce)').matches, advisor: 'both', turn: 'felix',
-  have: Object.fromEntries(FREE.map(i => [i, 1])), pieces: {}, seen: {}, sets: [], fresh: [], decor: { wall: 'teal', rug: 'oval', bed: 'cushion', corner: '', plant: '', art: '', toy: 'ferret', collar: '', cape: '', wear: '', boots: '' },
+  have: Object.fromEntries(FREE.map(i => [i, 1])), pieces: {}, seen: {}, sets: [], fresh: [], decor: { wall: 'teal', rug: 'oval', bed: 'cushion', corner: '', plant: '', art: '', toy: 'ferret', collar: '', cape: '', wear: '', boots: '', weapon: '' }, armed: false,
   lv: Object.fromEntries(Object.keys(PATH).map(k => [k, 0])), depth: null, friends: {}, feast: 0, boost: {}, orders: {}, due: 0, redo: 0, lunch: [], open: 1, ing: {}, full: 0, calm: 0, gift: '', hot: 'garden', best: {}, flights: 0, bosses: 0, view: 'home', trip: null });
 function load(raw) {
   const s = fresh(); if (!raw || typeof raw !== 'object') return s;
   const num = v => Number.isFinite(v) && v >= 0;
   for (const k of ['at', 'fish', 'xp', 'bosses', 'flights', 'feast', 'full', 'calm', 'rested']) if (num(raw[k])) s[k] = raw[k];
   if (num(raw.volume)) s.volume = Math.min(1, raw.volume);
-  for (const k of ['sound', 'still']) if (typeof raw[k] === 'boolean') s[k] = raw[k];
+  for (const k of ['sound', 'still', 'armed']) if (typeof raw[k] === 'boolean') s[k] = raw[k];
   if (typeof raw.gift === 'string') s.gift = raw.gift;
   s.slept = Math.min(Date.now(), num(raw.slept) && raw.slept || s.at); s.rested = Math.min(3, num(raw.restFrom) && s.rested ? 2 : s.rested);
   if (raw.advisor in ADVISORS) s.advisor = raw.advisor;
@@ -144,7 +144,7 @@ const takeOne = id => { if (S.pieces[id]) { if (!--S.pieces[id]) delete S.pieces
 let offer = [];
 // Looks and bonuses are separate: whatever is on show, everything he has unlocked of that kind counts.
 const owned = (slot, s = S) => ITEMS.filter(i => i.slot === slot && s.have[i.id] && (i.r > 3 || i.friend)).map(i => i.id);
-const gearOf = s => GEAR.map(k => gearPower(k, s.lv[k], owned(k, s))).filter(Boolean);
+const gearOf = s => GEAR.map(k => gearPower(k, s.lv[k], owned(k, s), s.decor[k])).filter(Boolean);
 const specialBonus = slot => { const b = {}; for (const id of owned(slot)) addBonus(b, SPECIAL[id]?.[1]?.(grown(id, S.lv[slot])) || BONUS[id] || {}); return b; };
 function dungeonBonus() {
   const b = {}; for (const k in PATH) { addBonus(b, levelBonus(k, S.lv[k])); addBonus(b, specialBonus(k)); }
@@ -178,7 +178,7 @@ const canEat = i => S.needs.food <= 93 || i.r >= 0 && Date.now() + fullHours(i) 
 const priceTag = n => `<span class="price">${ic('coin')}${n}</span>`;
 const slotName = slot => SLOTS.find(s => s[0] === slot)[1];
 const wornIn = slot => ITEM[S.decor[slot]]?.friend || !S.decor[slot] ? PATH[slot][Math.max(0, Math.ceil(S.lv[slot] / LEVELS) - 1)][0] : S.decor[slot];
-const mainPower = (slot, n) => { const k = gearPower(slot, n), x = Object.keys(GEAR_POWER[slot].base)[0], more = Object.keys(ADD_TEXT).filter(y => k[y]).length - 1; return ADD_TEXT[x](k[x]) + (more ? `, and ${more} more ${more === 1 ? 'effect' : 'effects'}` : ''); };
+const mainPower = (slot, n) => { const k = gearPower(slot, n, [], S.decor[slot]); if (slot === 'weapon') return weaponText(k); const x = Object.keys(GEAR_POWER[slot].base)[0], more = Object.keys(ADD_TEXT).filter(y => k[y]).length - 1; return ADD_TEXT[x](k[x]) + (more ? `, and ${more} more ${more === 1 ? 'effect' : 'effects'}` : ''); };
 // One kind of item in the shop: its level, what the levels give, and the button for more.
 function upgradeRow(slot) {
   const { n, full, id, miss, r, show, cost, gain, done } = offerOf(slot), now = n ? GEAR.includes(slot) ? mainPower(slot, n) : bonusText(levelBonus(slot, n)) : '';
@@ -201,11 +201,11 @@ function counter() {
     <div class="till">${[[1, 'x1'], [10, 'x10'], [0, 'Max']].map(([n, t]) => `<button class="btn" data-times="${n}" aria-pressed="${times === n}">${t}</button>`).join('')}<button class="btn go" data-up="${slot}" ${o.cost ? '' : 'disabled'}>${o.cost ? `<span>${o.miss ? 'Buy' : 'Get'} ${o.gain}</span>${priceTag(o.cost)}` : o.full ? 'Best there is!' : 'Only found below'}</button></div></div>`;
 }
 const keeper = who => `<span class="keeper" aria-hidden="true">${pic(catSprite(who, 'sit'))}</span>`;
-const shelf = (name, note, html) => `<div class="sign"><b>${name}</b><small>${note}</small></div><div class="shelf">${html}</div>`;
+const shelf = (name, note, html, more = '') => `<div class="sign"><b>${name}</b><small>${note}</small></div><div class="shelf ${more}">${html}</div>`;
 function shopPage() {
   const list = Object.keys(PATH).filter(k => !GEAR.includes(k)), st = $('sheet').style;
   st.setProperty('--wall', `url(${url(itemSprite(S.decor.wall))})`); st.setProperty('--plank', `url(${url(plankSprite())})`); st.setProperty('--drape', `url(${url(drapeSprite())})`); st.setProperty('--p', V.css);
-  return `<div class="shelves">${shelf('Gear', 'Powers to use in a fight', GEAR.map(shopItem).join(''))}${shelf('Furniture', 'Always helps', list.slice(0, 4).map(shopItem).join(''))}<div class="shelf">${list.slice(4).map(shopItem).join('') + keeper('balou')}</div></div>${counter()}`;
+  return `<div class="shelves">${shelf('Gear', 'Powers to use in a fight', GEAR.map(shopItem).join(''), 'five')}${shelf('Furniture', 'Always helps', list.slice(0, 4).map(shopItem).join(''))}<div class="shelf">${list.slice(4).map(shopItem).join('') + keeper('balou')}</div></div>${counter()}`;
 }
 // For testing only: remove testRow and the DO.test buttons before the game is released. The real save is put aside first.
 const ASIDE = 'balou.before', aside = () => { try { return localStorage.getItem(ASIDE); } catch { return null; } };
@@ -214,9 +214,9 @@ const testStart = () => { try { if (!aside()) localStorage.setItem(ASIDE, JSON.s
 const testDone = text => { Sound.good(); toast(text, 3500); hud(); drawSheet(); save(); };
 // Everything a kind of item gives now, and what the next rarity adds.
 function bonusBox(slot) {
-  const n = S.lv[slot], gear = GEAR.includes(slot), k = gear && gearPower(slot, n, owned(slot)), next = PATH[slot][tierOf(n) + 1]?.[0]; if (!n) return '';
-  const list = gear ? Object.keys(ADD_TEXT).filter(x => k[x]).map(x => ADD_TEXT[x](k[x])) : [...bonusList(levelBonus(slot, n)), ...bonusList(specialBonus(slot))];
-  return `<div class="active" ${rar(tierOf(n))}><b>${gear ? 'Power: tap it in a fight' : 'Always helps in Nine Lives Below'}</b><ul>${list.map(t => `<li>${t[0].toUpperCase() + t.slice(1)}</li>`).join('')}</ul><small>${gear ? `Ready again after ${k.wait} turns. ` : ''}Every level makes it stronger, whichever look you pick.</small>${next ? `<small>At <em ${rar(ITEM[next].r)}>${RARITY[ITEM[next].r].name} 1</em>: ${effectText(next) ? effectText(next)[0].toLowerCase() + effectText(next).slice(1) + ', and ' : ''}a 10% leap for the rest.</small>` : ''}</div>`;
+  const n = S.lv[slot], gear = GEAR.includes(slot), k = gear && gearPower(slot, n, owned(slot), S.decor[slot]), next = PATH[slot][tierOf(n) + 1]?.[0]; if (!n) return '';
+  const list = slot === 'weapon' ? [weaponText(k)] : gear ? Object.keys(ADD_TEXT).filter(x => k[x]).map(x => ADD_TEXT[x](k[x])) : [...bonusList(levelBonus(slot, n)), ...bonusList(specialBonus(slot))];
+  return `<div class="active" ${rar(tierOf(n))}><b>${gear ? 'Power: tap it in a fight' : 'Always helps in Nine Lives Below'}</b><ul>${list.map(t => `<li>${t[0].toUpperCase() + t.slice(1)}</li>`).join('')}</ul><small>${gear ? `Ready again after ${k.wait} turns. ` : ''}Every level makes it stronger, whichever ${slot === 'weapon' ? 'weapon' : 'look'} you pick.</small>${next ? `<small>At <em ${rar(ITEM[next].r)}>${RARITY[ITEM[next].r].name} 1</em>: ${slot === 'weapon' ? `the ${ITEM[next].name.replace(/^The /, '')}, and a 10% leap.` : `${effectText(next) ? effectText(next)[0].toLowerCase() + effectText(next).slice(1) + ', and ' : ''}a 10% leap for the rest.`}</small>` : ''}</div>`;
 }
 
 /* ================= Mickey and Felix ================= */
@@ -434,7 +434,7 @@ function dock() {
   if (S.view === 'home') d.innerHTML = play ? '<button class="btn go wide" id="stop" data-do="stop">Stop playing</button>'
     : `<button class="btn go wide" data-do="town">Go outside</button><div class="needs"><div id="care" class="care" inert>${NEEDS.map(([k, n, c]) => `<button id="n-${k}" data-do="${k}">${ic(k)}${bar(S.needs[k], 100, '', c)}<span>${n}</span></button>`).join('')}<button data-do="kitchen">${ic('kitchen')}<i></i><span>Kitchen</span></button></div><button id="n-care" data-do="care" aria-expanded="false">${ic('care')}${bar(0, 100, '')}<span>Care</span></button><button data-do="cave">${ic('cave')}<i></i><span>9 Lives</span></button><button data-do="room">${ic('room')}<i></i><span>Room</span></button><button data-do="book">${ic('book')}<i></i><span>Finds</span></button><button data-do="shop">${ic('shop')}<i></i><span>Shop</span></button></div>`;
   else if (S.view === 'town') d.innerHTML = `<div class="turn"><button class="btn go" data-do="shop" style="flex:1">Shop</button><button class="btn" data-do="kitchen" style="flex:1">Kitchen</button><button class="btn" data-do="home" style="flex:1">Home</button></div>`;
-  else if (S.view === 'camp') d.innerHTML = '<button class="btn go wide" data-do="dive">Enter Nine Lives Below</button><div class="turn"><button class="btn" data-do="stall" style="flex:1">Boosts</button><button class="btn" data-do="home" style="flex:1">Home</button></div>';
+  else if (S.view === 'camp') d.innerHTML = '<button class="btn go wide" data-do="dive">Enter Nine Lives Below</button><div class="turn"><button class="btn" data-do="stall" style="flex:1">Boosts</button><button class="btn" data-do="arms" style="flex:1">Weapon</button><button class="btn" data-do="home" style="flex:1">Home</button></div>';
   else d.innerHTML = '';
 }
 // Works out how many big pixels fit, and where the free space between the menus is.
@@ -445,7 +445,9 @@ function measure() {
   const top = $('top').offsetTop + $('top').offsetHeight; V.top = Math.round((top + 14) / V.css); $('stage').style.setProperty('--top', top + 30 + 'px');
   if (S.view !== 'dungeon') V.bot = Math.round(($('dock').innerHTML ? $('dock').offsetTop : st.height) / V.css);
 }
-function ui() { hud(); dock(); autoTip(); hud(); measure(); marks(); }
+// He carries his weapon in front of the cave and below, and at home only if the player likes that.
+const arm = () => { WORN.weapon = S.view === 'dungeon' ? S.trip?.gear?.find(g => g.slot === 'weapon')?.id || '' : S.view === 'camp' || S.armed ? S.decor.weapon : ''; };
+function ui() { arm(); hud(); dock(); autoTip(); hud(); measure(); marks(); }
 
 function marks() {
   const m = $('marks');
@@ -462,6 +464,10 @@ function closeSheet() { if (!sheet) return; sheet = null; $('stage').classList.r
 // Balou's own menu: how he looks, and how his room looks.
 const profileTabs = on => `<div class="row two">${[['look', 'His look'], ['room', 'His room']].map(([id, n]) => `<button class="btn" data-do="${id === 'room' ? 'roomtab' : id}" aria-pressed="${id === on}">${n}</button>`).join('')}</div>`;
 const looks = slot => `<div class="grid">${(CAN_BE_EMPTY.includes(slot) ? [`<button class="box" data-put="" data-slot="${slot}" aria-pressed="${!S.decor[slot]}"><span class="im"></span>Nothing</button>`] : []).concat(ITEMS.filter(i => i.slot === slot && S.have[i.id]).map(i => `<button class="box" ${rar(i.r)} data-put="${i.id}" data-slot="${slot}" aria-pressed="${S.decor[slot] === i.id}"><span class="im">${itemPic(i.id)}</span>${i.name}${i.friend ? '<small>A gift</small>' : i.r >= 0 ? `<small>${RARITY[i.r].name}</small>` : ''}</button>`)).join('')}</div>`;
+// The weapons he has, with what each does now. Picking one is free.
+const carries = () => ITEM[S.decor.weapon]?.slot === 'weapon' ? S.decor.weapon : '';
+const weaponRows = () => ITEMS.filter(i => i.slot === 'weapon').map(i => { const has = S.have[i.id], on = has && carries() === i.id; return `<button class="btn opt up arm ${on ? 'on' : ''} ${has ? '' : 'no'}" ${rar(i.r)} data-arm="${i.id}" ${has ? '' : 'disabled'} aria-pressed="${on}"><i class="im">${has ? itemPic(i.id) : progress(i)}</i><span><b>${has || S.pieces[i.id] ? i.name : '?'}</b> <em>${RARITY[i.r].name}</em><small>${has ? `${cap(weaponText(gearPower('weapon', S.lv.weapon, [], i.id)))}. Every ${gearPower('weapon', S.lv.weapon, [], i.id).wait} turns` : TRICK_TEXT[i.id]}</small></span>${on ? '<span class="pay"><b class="inbag">With him</b></span>' : ''}</button>`; }).join('');
+const armSwitch = () => toggle('armed', 'Carry it in his room too', S.armed, 'He always has it in Nine Lives Below');
 const kitchenTabs = on => `<div class="row two">${[['kitchen', 'Cook'], ['tradeup', 'Trade up']].map(([id, n]) => `<button class="btn" data-do="${id}" aria-pressed="${id === on}">${n}</button>`).join('')}</div>`;
 // The menu with the settings.
 const VERSION = '0.9', back = '<button class="btn wide" data-do="menu">Back to the menu</button>';
@@ -481,9 +487,11 @@ const SHEETS = {
       <div class="shead"><b>Boost for the next run below</b></div><ul class="rest">${SLEEP.stages.map((x, k) => `<li class="${stage > k ? 'on' : ''}"><b>${x} hours</b><span>${bonusText(restedBonus(S.lv.bed, k + 1))}</span></li>`).join('')}</ul><button class="btn ${list.length ? 'go' : ''} wide" data-do="collect" ${list.length ? '' : 'disabled'}>${full || !list.length ? 'Claim' : 'Claim now'}</button><p class="small">${full ? 'They stay here until you claim them. Then the 24 hours start again.' : 'Claiming starts the 24 hours again.'}</p>`];
   },
   stall: () => ["Mickey and Felix's stall", `<p>Help for the next run. ${MOST_BOOSTS} boosts fit in his bag, and after every run there are others.</p>${pantry()}${Object.keys(S.orders).map(boostRow).join('')}${Object.keys(S.boost).some(id => !S.orders[id]) ? `<p><b>In his bag:</b> ${Object.keys(S.boost).map(id => BOOSTS[id].name).join(', ')}.</p>` : ''}<button class="btn wide" id="redo" data-do="redo" ${S.redo > Date.now() ? 'disabled' : ''}>${redoText()}</button><button class="btn go wide" data-do="dive">Ready to go in</button>`],
+  arms: () => ['Weapons', `<p>${S.lv.weapon ? 'One weapon comes along. Tap it in a fight, then it hits for free.' : `Balou has no weapon yet. The first one costs ${levelCost(0)} gold.`}</p>${upgradeRow('weapon')}<div class="shead"><b>Which one comes along?</b></div>${weaponRows()}${S.lv.weapon ? armSwitch() : ''}${S.view === 'camp' ? '<button class="btn go wide" data-do="dive" style="margin-top:10px">Ready to go in</button>' : ''}`],
   dive: () => {
     const d = pickedDepth(), rules = rulesAt(d), food = DINNERS.filter(i => lunchLeft(i.id) > 0), b = Object.keys(S.boost), gear = gearOf(S);
-    return ['Nine Lives Below', `${S.bosses ? `<div class="lvrow"><button class="btn" data-do="shallower" aria-label="Easier" ${d ? '' : 'disabled'}>-</button><b>Level ${d + 1}</b><button class="btn" data-do="deeper" aria-label="Harder" ${d >= Math.min(DEPTH.max, S.bosses) ? 'disabled' : ''}>+</button></div>` : ''}<p>Three floors, a boss on every one. After each boss: go home with your loot, or go deeper for better loot. If Balou loses, the loot of this run is gone.</p>${rules.length ? `<div class="rules">${rules.map(r => `<p><b>${r.name}.</b> ${r.text}.</p>`).join('')}</div>` : ''}
+    return ['Nine Lives Below', `${S.bosses ? `<div class="lvrow"><button class="btn" data-do="shallower" aria-label="Easier" ${d ? '' : 'disabled'}>-</button><b>Level ${d + 1}</b><button class="btn" data-do="deeper" aria-label="Harder" ${d >= Math.min(DEPTH.max, S.bosses) ? 'disabled' : ''}>+</button></div>` : ''}<p>Three long floors and a short, dangerous last one, each with a boss. After each boss: go home with your loot, or go deeper for better loot. If Balou loses, the loot of this run is gone.${S.bosses >= DEPTH.max ? '' : ' The third boss opens the next level.'}</p>${rules.length ? `<div class="rules">${rules.map(r => `<p><b>${r.name}.</b> ${r.text}.</p>`).join('')}</div>` : ''}
+      <div class="shead"><b>Weapon</b></div>${carries() ? `<button class="btn opt up arm" ${rar(ITEM[carries()].r)} data-do="arms"><i class="im">${itemPic(carries())}</i><span><b>${ITEM[carries()].name}</b><small>${cap(weaponText(gearPower('weapon', S.lv.weapon, [], carries())))}</small></span><span class="pay">Change</span></button>` : '<button class="btn wide" data-do="arms">Get his first weapon</button>'}
       <div class="shead"><b>Lunch bag</b><small>${S.lunch.length} of ${LUNCH}</small></div>${S.lunch.length || food.length ? `<div class="lunch">${S.lunch.map(id => `<button class="btn on" data-lunch="${id}" data-out="1" aria-label="Take out ${ITEM[id].name}" ${rar(ITEM[id].r)}>${itemPic(id)}<span>Packed<small>${bonusText(DINNER[ITEM[id].r])}</small></span></button>`).join('')}${S.lunch.length < LUNCH ? food.map(i => `<button class="btn" data-lunch="${i.id}" ${rar(i.r)}>${itemPic(i.id)}<span>${i.name} (${lunchLeft(i.id)})<small>${bonusText(DINNER[i.r])}</small></span></button>`).join('') : ''}</div>` : '<p>Cooked dinners can come along. Every one makes him stronger. Cook some at home first.</p>'}
       ${S.feast ? `<p><b>Eaten at home:</b> ${bonusText(DINNER[S.feast - 1])}.</p>` : ''}${S.rested ? `<p><b>${RESTED[S.rested]}:</b> ${bonusText(restedBonus(S.lv.bed, S.rested))}.</p>` : ''}${b.length ? `<p><b>Boosts:</b> ${b.map(id => BOOSTS[id].name).join(', ')}.</p>` : ''}
       <details><summary>Everything that helps him</summary><p>${cap(bonusText(runBonus())) || 'Nothing yet. Feed and cuddle Balou, or upgrade furniture.'}</p>${gear.map(g => `<p><b>${g.name}:</b> ${addsText(g)}</p>`).join('')}</details>
@@ -492,7 +500,7 @@ const SHEETS = {
   feed: () => ['Dinner time', `<p>${S.full > Date.now() ? `<b>Balou is full for ${hours((S.full - Date.now()) / HOUR)} more.</b> Only better food can tempt him.` : 'What will Balou have?'}</p><div class="grid">${[ITEM.kibble, ...DINNERS.filter(i => S.have[i.id] > 0)].map(i => `<button class="box" ${rar(i.r)} data-feed="${i.id}"><span class="im">${itemPic(i.id)}</span>${i.name}${i.r < 0 ? '' : ` x${S.have[i.id]}`}<small>Full for ${hours(fullHours(i))}</small></button>`).join('')}</div>${DINNERS.some(i => S.have[i.id] > 0) ? '' : '<p>Nothing cooked yet. Cook him something better than kibble in the kitchen.</p>'}<button class="btn wide" data-do="kitchen">Go to the kitchen</button>`],
   kitchen: () => ["Balou's kitchen", `${kitchenTabs('kitchen')}<div class="stove">${ic('pot')}<p>${S.full > Date.now() ? `<b>Balou is full for ${hours((S.full - Date.now()) / HOUR)} more.</b> ` : ''}Cook with what he finds while flying. Better dinners last longer and make him stronger in Nine Lives Below.</p></div>${pantry()}${[ITEM.kibble, ...DINNERS.filter(i => i.r < S.open || S.have[i.id])].map(dinnerRow).join('')}${S.open < ORDER.length ? `<p>Better ingredients: open the <b>${PLACES[ORDER[S.open]].name.toLowerCase()}</b>. ${goalText()}</p>` : ''}`],
   tradeup: () => ["Balou's kitchen", `${kitchenTabs('tradeup')}<p>Swap ${TRADE_UP} ingredients for 1 of the next rarity.</p>${pantry()}${tradeRows()}`],
-  look: () => ['Balou', `${profileTabs('look')}<div class="mirror">${pic(catSprite('balou', 'sit', 'happy'))}${pic(catSprite('balou', 'walk'))}</div>${GEAR.map(k => `<div class="shead"><b>${slotName(k)}</b><small>${levelName(S.lv[k])}</small></div>${ITEMS.some(i => i.slot === k && S.have[i.id]) ? looks(k) : `<p>Nothing unlocked yet. The first one costs ${levelCost(0)} gold in the shop.</p>`}`).join('')}<button class="btn wide" data-do="shop" style="margin-bottom:12px">To the shop</button>${GEAR.some(k => S.lv[k]) ? `<details><summary>What his gear does in a fight</summary>${GEAR.map(k => S.lv[k] ? `<p>${slotName(k)}</p>${bonusBox(k)}` : '').join('')}</details>` : ''}`],
+  look: () => ['Balou', `${profileTabs('look')}<div class="mirror">${pic(balouSprite('sit', 'happy'))}${pic(balouSprite('walk'))}</div>${GEAR.map(k => `<div class="shead"><b>${slotName(k)}</b><small>${levelName(S.lv[k])}</small></div>${ITEMS.some(i => i.slot === k && S.have[i.id]) ? looks(k) + (k === 'weapon' ? armSwitch() : '') : `<p>Nothing unlocked yet. The first one costs ${levelCost(0)} gold in the shop.</p>`}`).join('')}<button class="btn wide" data-do="shop" style="margin-bottom:12px">To the shop</button>${GEAR.some(k => S.lv[k]) ? `<details><summary>What his gear does in a fight</summary>${GEAR.map(k => S.lv[k] ? `<p>${slotName(k)}</p>${bonusBox(k)}` : '').join('')}</details>` : ''}`],
   room: () => { if (GEAR.includes(tab)) tab = 'wall'; return ['Balou', `${profileTabs('room')}<canvas id="peek" role="img" aria-label="His room as it looks now"></canvas><div class="tabs">${SLOTS.filter(s => s[0] !== 'food' && !GEAR.includes(s[0])).map(([id, n]) => `<button class="btn" data-tab="${id}" aria-pressed="${id === tab}">${n}</button>`).join('')}</div>${looks(tab)}${upgradeRow(tab)}${bonusBox(tab)}`]; },
   menu: () => ['Menu', `<div class="shead"><b>Sound</b></div>${toggle('sound', 'Sound', S.sound)}<label class="set"><span>Volume</span><input id="volume" type="range" min="0" max="100" value="${Math.round(S.volume * 100)}" ${S.sound ? '' : 'disabled'}></label>
     <div class="shead"><b>Game</b></div>${toggle('still', 'Reduce motion', S.still, 'Fewer screen effects')}${setting('advisor', 'Advice', { mickey: 'Mickey', felix: 'Felix', both: 'Both' }[S.advisor])}${setting('help', 'How to play')}
@@ -538,8 +546,8 @@ function goBelow() { closeSheet(); talk = []; S.view = 'dungeon'; ui(); Below.sh
 // Between home and the cave the screen closes like an eye, shows where he is going, and opens again.
 let travelling = false;
 function travel(title, text, then) {
-  if (travelling) return; travelling = true; closeSheet(); talk = []; const v = document.createElement('div'), quick = reduced(); v.className = 'veil'; v.innerHTML = `<i></i><div><span class="walker">${pic(catSprite('balou', 'walk', 'open', 0))}</span><b>${title}</b><small>${text}</small></div>`; $('stage').append(v); Sound.tone('triangle', [[0, 330], [.18, 262], [.36, 196]], .07);
-  let f = 0; const w = v.querySelector('.walker'), walk = setInterval(() => { w.innerHTML = pic(catSprite('balou', 'walk', 'open', ++f % 4)); }, 130);
+  if (travelling) return; travelling = true; closeSheet(); talk = []; const v = document.createElement('div'), quick = reduced(); v.className = 'veil'; v.innerHTML = `<i></i><div><span class="walker">${pic(balouSprite('walk', 'open', 0))}</span><b>${title}</b><small>${text}</small></div>`; $('stage').append(v); Sound.tone('triangle', [[0, 330], [.18, 262], [.36, 196]], .07);
+  let f = 0; const w = v.querySelector('.walker'), walk = setInterval(() => { w.innerHTML = pic(balouSprite('walk', 'open', ++f % 4)); }, 130);
   setTimeout(() => { v.classList.add('shut'); then(); }, quick ? 0 : 480); setTimeout(() => v.classList.add('open'), quick ? 700 : 1500); setTimeout(() => { clearInterval(walk); v.remove(); travelling = false; }, quick ? 750 : 1980);
 }
 const toCamp = () => { closeSheet(); S.view = 'camp'; tipKey = ''; ui(); save(); };
@@ -578,7 +586,7 @@ const DO = {
   testpieces() { testStart(); for (const l of Object.values(PATH).flat()) if (ITEM[l[0]].r > 0 && !S.have[l[0]]) S.pieces[l[0]] = need(l[0]); S.open = ORDER.length; for (const p of ORDER) S.ing[p] = (S.ing[p] || 0) + 99; ui(); testDone('All the pieces, every place, and 99 of every ingredient.'); },
   testback() { const old = aside(); if (!old) return; try { S = load(JSON.parse(old)); localStorage.removeItem(ASIDE); } catch { return; } S.at = Date.now(); S.view = 'town'; wear(); ui(); testDone('Your real save is back.'); },
   look() { Sound.tap(); openSheet('look'); }, roomtab() { Sound.tap(); openSheet('room'); }, menu() { Sound.tap(); openSheet('menu'); },
-  sound() { S.sound = !S.sound; applySettings(); Sound.tap(); drawSheet(); save(); }, still() { S.still = !S.still; applySettings(); Sound.tap(); drawSheet(); save(); },
+  arms() { Sound.tap(); openSheet('arms'); }, armed() { S.armed = !S.armed; arm(); Sound.tap(); hud(); drawSheet(); save(); }, sound() { S.sound = !S.sound; applySettings(); Sound.tap(); drawSheet(); save(); }, still() { S.still = !S.still; applySettings(); Sound.tap(); drawSheet(); save(); },
   resetnow() { keepEarlier(); adopt(null); toast('A new beginning! Stroke Balou to say hello.', 4000); }, undoreset() { const old = earlier(); keepEarlier(); adopt(old); toast('Your earlier game is back.'); },
   copycode() { const c = $('code'); c.select(); const done = () => toast('Copied! Keep it somewhere safe.'), old = () => { let ok = false; try { ok = document.execCommand('copy'); } catch {} ok ? done() : toast('Copying is not allowed here. Hold your finger on the code to copy it.', 4000); }; navigator.clipboard?.writeText ? navigator.clipboard.writeText(c.value).then(done, old) : old(); },
   usecode() { const s = fromCode($('paste').value); if (!s) return toast('That is not a complete backup code.'); keepEarlier(); adopt(s); toast('Your game is restored!'); }, stop: () => endPlay(), home: goHome,
@@ -607,6 +615,7 @@ $('stage').addEventListener('click', e => {
   if (d.tab) { const x = b.parentElement.scrollLeft; tab = d.tab; drawSheet(); const n = $('body').querySelector('.tabs'); n.scrollLeft = x; const q = n.querySelector('[aria-pressed=true]'); q.scrollIntoView({ block: 'nearest', inline: 'nearest' }); q.focus({ preventScroll: true }); return Sound.tap(); }
   if (d.offer) { if (offer.length < 3) offer.push(d.offer); Sound.tap(); return drawSheet(); }
   if (d.unoffer) { offer.splice(d.unoffer, 1); Sound.tap(); return drawSheet(); }
+  if (d.arm) { S.decor.weapon = d.arm; wear(); Sound.tap(); hud(); drawSheet(); return save(); }
   if ('put' in d) { S.decor[d.slot] = d.put; wear(); if (!toldLook) { toldLook = true; toast('Looks good! All his bonuses stay on.'); } Sound.tap(); hud(); drawSheet(); return save(); }
   if (d.cook) return cook(d.cook);
   if (d.trade) return tradeUp(+d.trade);
@@ -649,7 +658,7 @@ Fly.onEvent = (k, v) => {
   save(); openSheet('flown', true); $('stage').classList.remove('fly'); tipKey = ''; autoTip(true); measure();
 };
 
-const wear = () => GEAR.forEach(k => { WORN[k] = S.decor[k]; });
+const wear = () => { GEAR.forEach(k => { WORN[k] = S.decor[k]; }); arm(); };
 
 /* ================= the main loop ================= */
 // The framed picture of his room in his own menu. It follows the kind of thing that is being changed.
@@ -672,7 +681,7 @@ function homeFrame(dt) {
   roomFrame(dt); drawHome(S.decor, clock); if (guest) { const [x, y] = guestAt(), g = friendSprite(guest.id, Math.floor(clock * 2) % 2); shadow(x, y - 1, g.width / 3); stand(g, x, y + 2); }
   const flip = cat.dir < 0 && !['sit', 'sleep', 'lick', 'back', 'roll'].includes(cat.pose), blink = clock % 4.3 < .13, eyes = cat.eyes ? cat.eyes : clock < happyUntil ? 'happy' : blink ? 'shut' : 'open';
   const f = cat.pose === 'walk' ? Math.floor(clock * 8) % 4 : cat.pose === 'eat' ? Math.floor(clock * 6) % 2 : cat.pose === 'sleep' ? Math.floor(clock) % 2 : cat.pose === 'sit' ? Math.floor(clock * 2.5) % 4 : cat.pose === 'back' ? Math.floor(clock * 1.5) % 2 : ['lick', 'bat', 'roll'].includes(cat.pose) ? Math.floor(clock * 4) % 2 : Math.floor(clock * 8) % 2;
-  if (cat.pose !== 'none') { if (cat.pose !== 'sleep' && !cat.on) shadow(cat.x, cat.y - 1, 15); stand(catSprite('balou', cat.pose, eyes, f), cat.x, cat.y + 1 - cat.hop + (cat.on === 'bed' ? room.dip : 0), flip); }
+  if (cat.pose !== 'none') { if (cat.pose !== 'sleep' && !cat.on) shadow(cat.x, cat.y - 1, 15); stand(balouSprite(cat.pose, eyes, f), cat.x, cat.y + 1 - cat.hop + (cat.on === 'bed' ? room.dip : 0), flip); }
   if (napping && !cat.job || cat.on === 'bed' || cat.on === 'air' && cat.trick === 'bed' && cat.y < spot().bed[1] + 4) drawBedFront(S.decor.bed); if (room.pot === 'falling') stand(shelfPot(), ...room.mess); drawBowl(bowl); drawBits(dt); drawPet();
   if (play) { const s = stickToy(S.decor.toy), y = play.y + Math.sin(clock * 6) * 2; const tx = play.hx + 26, ty = play.hy - 62, y0 = y - s.height / 2;
     for (let i = 0; i <= 40; i++) { const u = i / 40; box(play.x + (tx - play.x) * u, y0 + (ty - y0) * u + Math.sin(u * Math.PI) * 9, 1, 2, '#dfe3ea'); }

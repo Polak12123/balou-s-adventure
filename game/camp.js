@@ -39,7 +39,7 @@ function drawCamp(t, boosts) {
   const [sx, sy] = stall; shadow(sx, sy, 42); stand(stallBack(), sx, sy + 1); const hop = Math.abs(Math.sin(t * 2.6)) * (Math.sin(t * .7) > .55 ? 4 : 0);
   stand(catSprite('mickey', 'sit', t % 5.1 < .14 ? 'shut' : boosts ? 'happy' : 'open', Math.floor(t * 2) % 4), sx - 17, sy - 9); stand(catSprite('felix', 'sit', t % 3.7 < .13 ? 'shut' : 'open', Math.floor(t * 3) % 4), sx + 18, sy - 9 - hop, true);
   stand(stallFront(), sx, sy + 1); glow(sx, sy - 66, 30, '#ffd08a', .22);
-  shadow(me[0], me[1], 15); stand(catSprite('balou', 'sit', t % 4.3 < .13 ? 'shut' : 'open', Math.floor(t * 2.5) % 4), me[0], me[1] + 2);
+  shadow(me[0], me[1], 15); stand(balouSprite('sit', t % 4.3 < .13 ? 'shut' : 'open', Math.floor(t * 2.5) % 4), me[0], me[1] + 2);
   for (let i = 0; i < 9; i++) { const a = Math.sin(t * 1.6 + i * 2.1); if (a < 0) continue; const x = rnd(i, 71) * w + Math.sin(t * .5 + i) * 9, q = g - 30 + rnd(i, 72) * 70 + Math.cos(t * .7 + i * 2) * 6; glow(x, q, 5, '#e8ff9a', .5 * a > .25 ? .5 : .25); box(x, q, 1, 1, '#faffd0'); }
   V.g.drawImage(vignette(w, h, .9), 0, 0);
 }

@@ -86,10 +86,16 @@ const Below = (() => {
     showPeek({ i, held, el: held ? null : e, c: T().fight.hand[i], x: r.left - s.left + parseFloat(e.style.left) + e.offsetWidth / 2, low: held ? r.top - s.top - 4 : s.height - 8 });
   }
   function peekCard(e, held) { const [id, up] = e.dataset.c.split(':'), s = root.getBoundingClientRect(), r = e.getBoundingClientRect(); showPeek({ held, el: null, c: { id, up: +up }, x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2 }); }
+  // What a piece of gear does, above its button.
+  function tellGear(e) {
+    showPeek(null); const t = T(), g = t.gear?.find(x => x.slot === e.dataset.power); if (!g) return; const s = root.getBoundingClientRect(), r = e.getBoundingClientRect(), box = document.createElement('div'), w = t.fight?.wait?.[g.slot] || 0;
+    box.className = 'peek'; box.innerHTML = `<div class="words" style="width:${Math.min(250, s.width - 24)}px"><p><b>${g.name}</b>${cap(addsText(g))}. ${w ? `Ready in ${plural(w, 'turn')}` : `Free, and ready again after ${plural(g.wait, 'turn')}`}.</p></div>`; root.append(box);
+    const q = box.firstChild; q.style.left = Math.max(12, Math.min(s.width - q.offsetWidth - 12, r.left - s.left + r.width / 2 - q.offsetWidth / 2)) + 'px'; q.style.top = r.top - s.top - q.offsetHeight - 12 + 'px'; root.classList.add('peeking'); peek = { gear: e.dataset.power };
+  }
   // Looks again at what is under the mouse, also after the screen was drawn anew.
   function hover() {
     if (root.hidden || drag) return; if (!mouse || locked) return peek && !peek.held ? showPeek(null) : 0; const i = slotAt(mouse.x, mouse.y); if (i >= 0) { if (peek?.i !== i || !$('.peek')) peekHand(i); return; }
-    const e = document.elementFromPoint(mouse.x, mouse.y)?.closest('#below .bcards .bc'); if (!e) return peek ? showPeek(null) : 0; if (peek?.from !== e) { peekCard(e); peek.from = e; }
+    const e = document.elementFromPoint(mouse.x, mouse.y)?.closest('#below .bcards .bc'); if (!e) { const p = document.elementFromPoint(mouse.x, mouse.y)?.closest('#below [data-power]'); if (p) return peek?.gear === p.dataset.power && $('.peek') ? 0 : tellGear(p); return peek ? showPeek(null) : 0; } if (peek?.from !== e) { peekCard(e); peek.from = e; }
   }
 
   /* ---------- the top bar ---------- */
@@ -134,12 +140,12 @@ const Below = (() => {
     pack: t => panel('Before you go down', `<p>Everybody packed something. Balou can take one thing.</p>${t.data.packs.map((p, i) => { const o = PACKS[p.who][p.i]; return opt(`data-pack="${i}"`, pic(portrait(p.who)), `${{ mickey: 'Mickey', felix: 'Felix', balou: 'Balou' }[p.who]}: ${o.label}`, o.note); }).join('')}`),
     map: mapView,
     reward: t => {
-      const d = t.data, loot = d.finds.length ? `<div class="grid">${G.findBoxes(d.finds)}</div>` : '', got = [`${sg('coins')} ${d.fish} coins`, d.treat && `${pic(treatPic(d.treat))} ${TREATS[d.treat].name}`, ...d.charms.map(c => `${pic(charmPic(c))} ${CHARMS[c].name}: ${charmText(c)}`)].filter(Boolean).map(x => `<p class="got">${x}</p>`).join('');
+      const d = t.data, loot = d.finds.length ? `<div class="grid">${G.findBoxes(d.finds)}</div>` : '', got = [`${sg('coins')} ${d.fish} coins`, d.treat && `${pic(treatPic(d.treat))} ${TREATS[d.treat].name}`, ...d.charms.map(c => `${pic(charmPic(c))} ${CHARMS[c].name}: ${charmText(c)}`), d.opened && `${sg('strength')} <b>Level ${d.opened} is open!</b>`].filter(Boolean).map(x => `<p class="got">${x}</p>`).join('');
       if (d.pick && !d.picked) return panel('The boss is beaten!', `${got}${loot}<p><b>Take one big charm:</b></p>${d.pick.map(c => opt(`data-big="${c}"`, pic(charmPic(c)), CHARMS[c].name, charmText(c))).join('')}`);
       if (d.last) return panel('Nine Lives Below is beaten!', `${got}${loot}${btn('won', 'Go home as a hero', 'go wide')}`);
       const best = bestCard(d.cards); return panel(d.pick ? 'And a new card' : 'You won!', `${d.pick ? '' : got + loot}<p><b>Pick a card for this run:</b></p><div class="bcards">${d.cards.map((c, i) => card(c, `data-learn="${i}"`, i === best ? mark() : '', false, look === `learn:${i}` ? 'on' : '')).join('')}</div>${aboutAny('learn', d.cards, 'Take this card')}${btn('skip', 'Take no card', 'wide')}`);
     },
-    stairs: t => panel(`Down to ${FLOORS[t.floor + 1].name.toLowerCase()}?`, `<p>In the bag: <b>${plural(t.bag.length, 'find')}</b> and <b>${plural(t.fish, 'coin')}</b>. Balou has ${t.hp} of ${t.max} Health.</p>${opt('data-b="deeper"', pic(thing('stairs')), 'Go deeper', `Better loot and tougher opponents.${t.hp < t.max ? ` Heals ${Math.min(t.max - t.hp, Math.ceil(t.max * STAIRS_HEAL))} on the way` : ''}`)}${opt('data-b="gohome"', pic(thing('flap')), 'Go home', 'Everything in the bag is safe')}`),
+    stairs: t => panel(`Down to ${FLOORS[t.floor + 1].name.toLowerCase()}?`, `<p>In the bag: <b>${plural(t.bag.length, 'find')}</b> and <b>${plural(t.fish, 'coin')}</b>. Balou has ${t.hp} of ${t.max} Health.</p>${opt('data-b="deeper"', pic(thing('stairs')), 'Go deeper', `${t.floor + 2 === FLOORS.length ? 'Short and very dangerous: the First Cat waits here, with the best loot of all.' : 'Better loot and tougher opponents.'}${t.hp < t.max ? ` Heals ${Math.min(t.max - t.hp, Math.ceil(t.max * STAIRS_HEAL))} on the way` : ''}`)}${opt('data-b="gohome"', pic(thing('flap')), 'Go home', 'Everything in the bag is safe')}`),
     rest: t => { const n = Math.min(t.max - t.hp, napOf(t)), low = t.hp < t.max * (bold() ? .5 : .7); return panel('A sunny spot', `${opt('data-b="nap"', sg('heal'), 'Nap', n ? `Heal ${n} (now ${t.hp} of ${t.max})` : 'He is not tired at all', low ? mark() : '')}${opt('data-b="train"', sg('strength'), 'Practise', 'Make one card better for this run', low ? '' : mark())}${opt('data-b="gohome"', pic(thing('flap')), 'Go home through the cat flap', `Keep ${plural(t.bag.length, 'find')} and ${plural(t.fish, 'coin')}`)}`); },
     stash: t => { const d = t.data; return panel('Treasure!', `<div class="grid">${G.findBox(d.find)}</div><p><b>Take one lucky charm:</b></p>${d.charms.map(c => opt(`data-charm="${c}"`, pic(charmPic(c)), CHARMS[c].name, charmText(c))).join('')}`); },
     shop: t => { const d = t.data, no = p => p > t.fish, it = ITEM[d.find.id]; return panel('The mole trader', `<p>"Everything half price. The price is just twice as high." You have ${t.fish} coins.</p><div class="bcards four">${d.cards.map((c, i) => c.sold ? '' : `<div class="priced">${card(c, `data-buy="${i}"`, '', no(c.price), look === `buy:${i}` ? 'on' : '')}${price(c.price)}</div>`).join('')}</div>${aboutAny('buy', d.cards, 'Buy this card')}
@@ -198,7 +204,7 @@ const Below = (() => {
   const states = e => ST.map(([k, i]) => e[k] > 0 ? `<span>${sg(i)}${e[k]}</span>` : '').join('');
   const lifeBar = (hp, max, block) => `<div class="life ${block ? 'guarded' : ''}"><i style="width:${Math.max(0, hp / max * 100)}%"></i><b>${hp}<small>/${max}</small></b>${block ? `<span class="shield">${pic(sign('defense'))}<em>${block}</em></span>` : ''}</div>`;
   function marks() {
-    const t = T(), f = F(), xs = layout(f), y = gy(), c = f.hand[chosen], aim = c && needsTarget(cardOf(c));
+    const t = T(), f = F(), xs = layout(f), y = gy(), c = f.hand[chosen], aim = swing || c && needsTarget(cardOf(c));
     return f.foes.map((e, i) => {
       if (e.hp <= 0) return ''; const m = moveOf(e), sp = foeSprite(e.id), parts = [], near = Math.min(...f.foes.map((q, j) => j !== i && q.hp > 0 ? Math.abs(xs[j] - xs[i]) : 999), 2 * (xs[i] - meX()) - 2 * meHalf() - 4), w = Math.max(44, Math.min(120, sp.width * V.css, near * V.css - 8)), topY = Math.max(t.treats.length ? 104 : 54, (y - sp.height - (FOES[e.id].flutter ? 18 : 0)) * V.css - 34);
       if (m.hit) parts.push(`<em class="hit">${sg('attack')}${foeHit(t, e, m)}${m.times ? `<u>x${m.times}</u>` : ''}</em>`); if (m.wind) parts.push(`<em class="hit">${sg('wind')}${Math.max(0, windAt(t, e) - e.took)}</em>`); for (const [k, s] of [['guard', 'defense'], ['bold', 'strength'], ['wet', 'wet'], ['dizzy', 'dizzy'], ['steal', 'steal'], ['give', 'give'], ['eat', 'eat'], ['call', 'call'], ['drain', 'heal'], ['sleep', 'sleep'], ['flee', 'flee'], ['stun', 'stun']]) if (m[k]) parts.push(sg(s));
@@ -206,15 +212,18 @@ const Below = (() => {
     }).join('') + `<div class="me2" style="width:${meHalf() * 2 * V.css}px;left:${meX() * V.css}px;top:${y * V.css + 10}px">${lifeBar(HP(), t.max, f.block)}<span class="states">${states(f)}${Object.entries(f.habits || {}).map(([id, n]) => `<span class="hab" title="${CARDS[id].name}">${CARDS[id].name.slice(0, 2)}${n > 1 ? n : ''}</span>`).join('')}</span></div>`;
   }
   const POWER_SIGN = { disarm: 'defense', again: 'energy', tangle: 'tangle', block: 'defense', heal: 'heal', hit: 'attack', dizzy: 'dizzy', charm: 'exposed', draw: 'draw', energy: 'energy', bold: 'strength', dodge: 'dodge', befriend: 'health', royal: 'energy', storm: 'attack', copy: 'cards', air: 'dodge', purr: 'purr' };
+  // The weapon goes for one opponent. With more than one around, the player picks who.
+  let swing = false, blade = ''; const BLADE = { woodsword: '#f0c080', rod: '#9ae0f0', pan: '#d5dbea', rapier: '#f4f8ff', trident: '#6fe6ff', fang: '#ff9adf' }, arms = () => T().gear?.find(g => g.slot === 'weapon');
+  function use(slot, target) { swing = false; const t = T(), l = usePower(t, slot, target); if (!l) return draw(); blade = slot === 'weapon' ? BLADE[arms().id] || '#fff' : ''; banner(t.gear.find(g => g.slot === slot).name); Sound.good(); playback(l, afterMove); }
   function fightView() {
     const t = T(), f = F(), n = f.hand.length, wide = root.clientWidth - 22, cw = root.clientHeight < 720 ? 82 : 90, stepX = n > 1 ? Math.min(cw + 5, (wide - cw) / (n - 1)) : 0, x0 = 9 + (wide - cw - stepX * (n - 1)) / 2, k = f.hand[chosen] && cardOf(f.hand[chosen]);
     const sides = ['devious', 'playful', 'sweet'].map(s => `<i class="${s} ${f.sides?.[s] ? 'on' : ''}"></i>`).join(''), fresh = f.hand.length + ':' + f.turn !== handKey; handKey = f.hand.length + ':' + f.turn;
     return `<div class="marks2">${marks()}</div>${t.treats.length ? `<div class="treats">${treatButtons(t)}</div>` : ''}${says}
       <div class="fdock">
-        ${k ? `<div class="tell"><b>${k.name}</b> ${describe(f.hand[chosen]).join(' ')} <em>${!canPlay({ ...t, fight: f }, f.hand[chosen]) ? k.stuck ? '' : 'Not enough energy.' : needsTarget(k) && alive(f).length > 1 ? `Now ${mouse ? 'click' : 'tap'} an opponent.` : `${mouse ? 'Click' : 'Tap'} again to play.`}</em></div>` : ''}
+        ${swing ? `<div class="tell"><b>${arms().name}</b> ${cap(addsText(arms()))}. <em>Now ${mouse ? 'click' : 'tap'} an opponent.</em></div>` : k ? `<div class="tell"><b>${k.name}</b> ${describe(f.hand[chosen]).join(' ')} <em>${!canPlay({ ...t, fight: f }, f.hand[chosen]) ? k.stuck ? '' : 'Not enough energy.' : needsTarget(k) && alive(f).length > 1 ? `Now ${mouse ? 'click' : 'tap'} an opponent.` : `${mouse ? 'Click' : 'Tap'} again to play.`}</em></div>` : ''}
         <div class="frow"><div class="orb" aria-label="${f.energy} energy"><b>${f.energy}</b><span class="sides ${f.full ? 'full' : ''}" title="Devious, playful and sweet in one turn: Full Balou">${sides}</span></div>
-          <div class="gear">${(t.gear || []).map(g => { const w = f.wait?.[g.slot] || 0, look = ITEM[S().decor[g.slot]] ? S().decor[g.slot] : g.id; return `<button data-power="${g.slot}" ${w || locked ? 'disabled' : ''} aria-label="${g.name}: ${addsText(g)}${w ? `. Ready in ${w}` : ''}"><i>${pic(itemSprite(look))}</i>${w ? `<b>${w}</b>` : `<span>${Object.keys(POWER_SIGN).filter(x => g[x]).slice(0, 3).map(x => sg(POWER_SIGN[x])).join('')}</span>`}</button>`; }).join('')}</div>
-          <button class="btn go endbtn" data-b="endturn" ${locked ? 'disabled' : ''}>End turn</button></div>
+          <div class="gear">${(t.gear || []).map(g => { const w = f.wait?.[g.slot] || 0, look = g.slot !== 'weapon' && ITEM[S().decor[g.slot]] ? S().decor[g.slot] : g.id; return `<button data-power="${g.slot}" class="${w || locked ? 'off' : ''} ${swing && g.slot === 'weapon' ? 'on' : ''}" aria-disabled="${!!w}" aria-label="${g.name}: ${addsText(g)}${w ? `. Ready in ${w}` : ''}"><i>${pic(itemSprite(look))}</i>${w ? `<b>${w}</b>` : `<span>${Object.keys(POWER_SIGN).filter(x => g[x]).slice(0, 2).map(x => sg(POWER_SIGN[x])).join('')}</span>`}</button>`; }).join('')}</div>
+          <button class="btn go endbtn" data-b="endturn" ${locked ? 'disabled' : ''}>End<br>turn</button></div>
         <div class="hand" style="height:${cw * 1.52 + 20}px">${f.hand.map((c, i) => { const mid = (n - 1) / 2, arc = Math.round(Math.pow(Math.abs(i - mid), 1.6) * 1.6); return card(c, `data-hand="${i}"`, '', !canPlay({ ...t, fight: f }, c), `${i === chosen ? 'sel' : ''} ${fresh && !locked ? 'deal' : ''}`).replace('style="', 'style="').replace(/<button class="bc/, `<button data-x class="bc`).replace('data-x', `style="--cw:${cw}px;left:${x0 + stepX * i}px;top:${14 + arc}px;z-index:${i === chosen ? 30 : i + 1};--n:${i};--ov:${i === chosen || i === n - 1 ? 0 : Math.max(0, cw - stepX - 6)}px;${cardOf(c).r >= 0 ? `--rc:${RARITY[cardOf(c).r].color}` : ''}"`).replace(/(aria-label="[^"]*")|style="--rc:[^"]*"/g, (m, a) => a || ''); }).join('')}</div>
         <div class="piles"><button data-pile="draw">${sg('cards')}${f.draw.length} to draw</button><button data-pile="disc">${f.disc.length} played${sg('give')}</button></div>
       </div>`;
@@ -229,7 +238,7 @@ const Below = (() => {
     const d = $('.fdock') || $('.bpanel') || $('.mapbar'); V.bot = Math.round(d.offsetTop / V.css); if (fight) { const m = $('.marks2'); m.innerHTML = marks(); } v.after?.(); peek = null; hover(); G.save();
   }
   function show() {
-    const t = T(); G.measure(); G.nextSpeaker(); shown = null; locked = false; chosen = -1; sub = null; says = ''; look = ''; drag = null; handKey = ''; fx = []; ghosts = []; me.dx = 0;
+    const t = T(); G.measure(); G.nextSpeaker(); shown = null; locked = false; chosen = -1; swing = false; sub = null; says = ''; look = ''; drag = null; handKey = ''; fx = []; ghosts = []; me.dx = 0;
     if (!t) return draw();
     if (t.phase === 'map') { if (t.hp < t.max * .35) tell('mapHurt'); else if (t.bag.length > 1 && Math.random() < .5) tell('risk', t.bag.length); else if (t.row < 0 || Math.random() < .4) tell('map'); }
     if (['rest', 'stash', 'shop', 'event'].includes(t.phase) && !t.data?.meet && Math.random() < .4) tell(t.phase); if (t.phase === 'end') tell(t.data.how === 'sleepy' ? 'lost' : 'won');
@@ -254,11 +263,11 @@ const Below = (() => {
   function white(c) { return c.white ??= (() => { const q = document.createElement('canvas'); q.width = c.width; q.height = c.height; const g = q.getContext('2d'); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fffbe8'; g.fillRect(0, 0, q.width, q.height); return q; })(); }
   // Shows the list of events from trip.js one after another, then carries on.
   function playback(list, done) {
-    if (!list) return; locked = true; chosen = -1; const trip = T(); let i = 0;
+    if (!list) return; locked = true; chosen = -1; swing = false; const trip = T(); let i = 0;
     const step = () => {
-      if (T() !== trip) return; const e = list[i++]; if (!e) { shown = null; locked = false; return done(); }
+      if (T() !== trip) return; const e = list[i++]; if (!e) { shown = null; locked = false; blade = ''; return done(); }
       const old = shown?.fight || (i > 1 ? shown?.fight : null); shown = { fight: e.fight, hp: e.hp }; const xs = layout(e.fight), y = gy(), sp = e.foe >= 0 && e.fight.foes[e.foe] ? foeSprite(e.fight.foes[e.foe].id) : null, fxx = xs[e.foe], mid = sp ? y - sp.height / 2 : y - 25, ME = meX(); let wait = 0;
-      if (e.k === 'hit') { me.to = Math.max(20, fxx - ME - sp.width / 2 - 14); me.hold = .2; me.pose = 'jump'; if (e.miss) float('Miss', fxx, mid - 20, 'dim'); else { float(e.n || `${sg('defense')}`, fxx, mid - 22, e.n ? 'dmg' : ''); if (e.n) { foe[e.foe] = { ...foe[e.foe], flash: .14, dx: 5 }; burst(fxx, mid, 6, ['#fff', '#ffe06a', '#ff9a4a']); } add('slash', fxx, mid, .22); Sound.hit(); if (e.n >= 18) shake = .25; } wait = 230; }
+      if (e.k === 'hit') { me.to = Math.max(20, fxx - ME - sp.width / 2 - 14); me.hold = .2; me.pose = 'jump'; if (e.miss) float('Miss', fxx, mid - 20, 'dim'); else { float(e.n || `${sg('defense')}`, fxx, mid - 22, e.n ? 'dmg' : ''); if (e.n) { foe[e.foe] = { ...foe[e.foe], flash: .14, dx: 5 }; burst(fxx, mid, 6, ['#fff', '#ffe06a', '#ff9a4a']); } blade ? add('arc', fxx, mid, .3, { c: blade, r: Math.max(24, sp.height * .55), up: i % 2 ? 1 : -1 }) : add('slash', fxx, mid, .22); Sound.hit(); if (e.n >= 18) shake = .25; } wait = 230; }
       if (e.k === 'yarn') { float(e.n, fxx, mid - 22, 'yarn'); foe[e.foe] = { ...foe[e.foe], flash: .14 }; burst(fxx, mid, 8, ['#e05a8a', '#ff9ab8']); Sound.hit(); wait = 260; }
       if (e.k === 'attack') { foe[e.foe] = { ...foe[e.foe], dx: -14 }; if (e.miss) { float('Miss', ME, y - 60, 'dim'); } else if (e.n) { float('-' + e.n, ME, y - 62, 'ouch'); me.flash = .16; shake = Math.min(.35, .1 + e.n / 60); burst(ME, y - 28, 8, ['#ff6a6a', '#fff']); Sound.hurt(); } else { float(sg('defense'), ME, y - 62); add('ring', ME, y - 28, .35, { c: '#9ad0ff' }); Sound.tap(); } wait = 330; }
       if (e.k === 'ouch') { float('-' + e.n, ME, y - 62, 'ouch'); me.flash = .16; wait = 220; }
@@ -275,7 +284,7 @@ const Below = (() => {
   }
   function afterMove() {
     const t = T(); if (t.hp <= 0) { endTrip(t, 'sleepy'); Sound.meow(); G.save(); return show(); }
-    if (!alive(t.fight).length) { const boss = t.fight.kind === 'boss'; locked = true; G.save(); return setTimeout(() => { if (T() !== t) return; winFight(t, S()); G.addXp(boss ? 12 : 4); Sound.good(); show(); }, 450); }
+    if (!alive(t.fight).length) { const boss = t.fight.kind === 'boss'; locked = true; G.save(); return setTimeout(() => { if (T() !== t) return; winFight(t, S()); if (t.data.opens) openNext(t); G.addXp(boss ? 12 : 4); Sound.good(); show(); }, 450); }
     draw();
   }
   function play(i, target) {
@@ -284,7 +293,7 @@ const Below = (() => {
     if (!cardOf(c).hit && !cardOf(c).flop) { me.pose = cardOf(c).block ? 'crouch' : 'sit'; me.hold = .3; } playback(playCard(t, i, target), afterMove);
   }
   function pick(i) {
-    if (locked) return; const t = T(), f = t.fight, k = cardOf(f.hand[i]); if (chosen === i && canPlay(t, f.hand[i]) && !(needsTarget(k) && alive(f).length > 1)) return play(i, f.foes.indexOf(alive(f)[0])); chosen = chosen === i ? -1 : i; Sound.tap(); draw();
+    if (locked) return; swing = false; const t = T(), f = t.fight, k = cardOf(f.hand[i]); if (chosen === i && canPlay(t, f.hand[i]) && !(needsTarget(k) && alive(f).length > 1)) return play(i, f.foes.indexOf(alive(f)[0])); chosen = chosen === i ? -1 : i; Sound.tap(); draw();
   }
 
   /* ---------- everything you can press ---------- */
@@ -297,11 +306,13 @@ const Below = (() => {
     skip: () => afterReward(), next: toMap, nap() { const n = healTrip(T(), napOf(T())); Sound.purr(); G.toast(`Healed ${n}.`); toMap(); }, train: () => open('train'), forget: () => open('forget'),
     buyfind() { const t = T(), f = t.data.find; if (t.fish < f.price) return; t.fish -= f.price; f.sold = 1; t.bag.push(f.id); Sound.coin(); draw(); },
     gohome() { const t = T(); if (t.phase === 'map' && !atFlap(t)) return open('slip'); leave('home'); }, slip: () => leave('slip'), deeper() { nextFloor(T()); Sound.good(); banner(FLOORS[T().floor].name); show(); },
-    won() { const s = S(), t = T(); if (t.depth >= s.bosses) { s.bosses = t.depth + 1; s.depth = null; } G.addXp(25); leave('boss'); },
+    won() { openNext(T()); G.addXp(25); leave('boss'); },
     done() { const s = S(), t = T(); s.fish += t.fish; G.putAway(t.bag); G.fill('fun', 20); s.trip = null; G.leave(); },
     endturn() { if (locked) return; says = ''; playback(endTurn(T()), () => { const t = T(); if (t.hp > 0 && alive(t.fight).length) advise(); afterMove(); }); },
     eat() { const i = sub.i; sub = null; if (!T().fight) { useTreat(T(), i); Sound.good(); return draw(); } Sound.good(); playback(useTreat(T(), i), afterMove); }, toss() { T().treats.splice(sub.i, 1); close(); },
   };
+  // A boss far enough down opens the next level.
+  function openNext(t) { const s = S(); if (t.depth < s.bosses) return; s.bosses = t.depth + 1; s.depth = null; if (t.data) t.data.opened = Math.min(s.bosses, DEPTH.max) + 1; }
   function afterReward() { const t = T(); if (t.data.kind === 'boss') { t.phase = 'stairs'; t.data = null; return show(); } toMap(); }
   function press(b) {
     let d = b.dataset; const t = T(); if (b.disabled) return; if (d.b?.includes(':')) { const [k, i] = d.b.split(':'); d = { [k]: i }; } else if (d.b) return DO[d.b]?.(); if (!t) return;
@@ -313,14 +324,15 @@ const Below = (() => {
     if (d.buy || d.buycharm || d.buytreat) { const [l, i] = d.buy ? ['cards', d.buy] : d.buycharm ? ['charms', d.buycharm] : ['treats', d.buytreat], c = t.data[l][i]; if (c.sold) return; if (t.fish < c.price) return G.toast(`You need ${c.price - t.fish} more coins.`); if (d.buytreat && treatRoom(t) < 1) return; t.fish -= c.price; c.sold = 1; if (d.buy) t.deck.push({ id: c.id, up: 0 }); else if (d.buycharm) addCharm(t, c.id); else addTreats(t, [c.id]); Sound.coin(); return draw(); }
     if (d.event) { if (t.data.done) return; chooseEvent(t, +d.event, S()) ? Sound.hurt() : Sound.good(); return draw(); } if (d.say) return choose(+d.say);
     if (d.treat) return locked ? 0 : open('treat', { i: +d.treat }); if (d.pile) return locked ? 0 : open('pile', { which: d.pile });
-    if (d.power) { if (locked) return; const f = t.fight, l = usePower(t, d.power, f.foes.indexOf(alive(f).sort((a, b) => a.hp - b.hp)[0])); if (l) { banner(t.gear.find(g => g.slot === d.power).name); Sound.good(); playback(l, afterMove); } return; }
-    if (d.foe) { if (locked) return; if (chosen >= 0) return play(chosen, +d.foe); return open('foe', { i: +d.foe }); }
+    if (d.power) { if (locked) return; const f = t.fight; if (!powerReady(t, d.power)) return G.toast(`${t.gear.find(g => g.slot === d.power).name}: ready in ${plural(f.wait[d.power], 'turn')}.`); if (d.power === 'weapon' && alive(f).length > 1 && !arms().sweep) { swing = !swing; chosen = -1; Sound.tap(); return draw(); } return use(d.power, f.foes.indexOf(alive(f).sort((a, b) => a.hp - b.hp)[0])); }
+    if (d.foe) { if (locked) return; if (swing) return use('weapon', +d.foe); if (chosen >= 0) return play(chosen, +d.foe); return open('foe', { i: +d.foe }); }
   }
   // Cards: tap to pick and tap again to play, or drag up onto someone. Pointing at one, or holding a finger on it, shows it large.
   function listen() {
-    root.addEventListener('click', e => { if (still) { still = false; return; } const b = e.target.closest('button'); if (!b) { if (chosen >= 0 && !e.target.closest('.fdock')) { const k = cardOf(T().fight.hand[chosen]); if (!needsTarget(k)) return play(chosen, 0); chosen = -1; draw(); } return; } Sound.wake(); if (b.dataset.hand) { if (e.detail === 0) pick(+b.dataset.hand); return; } press(b); });
+    root.addEventListener('click', e => { if (still) { still = false; return; } const b = e.target.closest('button'); if (!b) { if (swing && !e.target.closest('.fdock')) { swing = false; return draw(); } if (chosen >= 0 && !e.target.closest('.fdock')) { const k = cardOf(T().fight.hand[chosen]); if (!needsTarget(k)) return play(chosen, 0); chosen = -1; draw(); } return; } Sound.wake(); if (b.dataset.hand) { if (e.detail === 0) pick(+b.dataset.hand); return; } press(b); });
     root.addEventListener('pointerdown', e => {
       still = false; const finger = e.pointerType === 'touch', i = slotAt(e.clientX, e.clientY); if (finger) mouse = null; if (i >= 0) { Sound.wake(); drag = { i, x: e.clientX, y: e.clientY, id: e.pointerId, finger }; if (finger) { const d = drag; d.wait = setTimeout(() => { if (drag === d && !d.far) { d.read = true; peekHand(d.i, true); } }, 160); } return; }
+      const p = finger && !locked && e.target.closest('[data-power]'); if (p) { const d = drag = { card: p, x: e.clientX, y: e.clientY, id: e.pointerId }; d.wait = setTimeout(() => { if (drag === d && p.isConnected) { still = true; tellGear(p); peek.held = true; } }, 320); return; }
       const c = finger && !locked && e.target.closest('.bcards .bc'); if (c) { const d = drag = { card: c, x: e.clientX, y: e.clientY, id: e.pointerId }; d.wait = setTimeout(() => { if (drag === d && c.isConnected) { still = true; peekCard(c, true); } }, 260); }
     });
     addEventListener('pointermove', e => {
@@ -338,7 +350,7 @@ const Below = (() => {
     addEventListener('pointercancel', () => { const d = drop(); if (d && !d.card && T()?.phase === 'fight') draw(); });
     root.addEventListener('dragstart', e => e.preventDefault());   // or the browser drags the picture instead of the card
     document.addEventListener('pointerleave', () => { mouse = null; hover(); }); root.addEventListener('scroll', () => { if (mouse) { if (peek) peek.from = null; hover(); } }, true); root.addEventListener('contextmenu', e => { if (e.target.closest('.bc')) e.preventDefault(); });
-    addEventListener('keydown', e => { if (e.key === 'Escape' && !root.hidden) { if (sub) close(); else if (chosen >= 0) { chosen = -1; draw(); } } });
+    addEventListener('keydown', e => { if (e.key === 'Escape' && !root.hidden) { if (sub) close(); else if (chosen >= 0 || swing) { chosen = -1; swing = false; draw(); } } });
   }
 
   /* ---------- the scene, every frame ---------- */
@@ -359,11 +371,11 @@ const Below = (() => {
     }
     for (const q of ghosts) { q.t += dt; const s = foeSprite(q.id, 0); if (q.t < .7) { g.globalAlpha = Math.max(0, 1 - q.t / .7); stand(q.t < .1 && !q.away ? white(s) : s, q.x + q.t * (q.away ? 120 : 26), y + 2 - (q.away ? q.t * 130 : Math.sin(q.t * 9) * 5), true); g.globalAlpha = 1; } } ghosts = ghosts.filter(q => q.t < .7);
     const lost = t?.phase === 'end' && t.data.how === 'sleepy', x = things && t.phase === 'rest' ? w * .5 : things ? w * .24 : !t || !f ? w * .3 : meX(), up = t?.phase === 'rest' ? 12 : 0, pose = lost ? 'sleep' : t?.phase === 'rest' ? 'sleep' : me.pose, blink = clock % 4.3 < .13, happy = t && ['reward', 'stash', 'stairs'].includes(t.phase) || t?.phase === 'end' && !lost;
-    const cat = catSprite('balou', pose, me.flash ? 'shut' : happy ? 'happy' : blink ? 'shut' : 'open', pose === 'sit' ? Math.floor(clock * 2.5) % 4 : pose === 'sleep' ? Math.floor(clock) % 2 : 0);
+    const cat = balouSprite(pose, me.flash ? 'shut' : happy ? 'happy' : blink ? 'shut' : 'open', pose === 'sit' ? Math.floor(clock * 2.5) % 4 : pose === 'sleep' ? Math.floor(clock) % 2 : 0);
     if (!up) shadow(x + me.dx, y, 15); stand(me.flash ? white(cat) : cat, x + Math.round(me.dx), y + 2 - up - (me.pose === 'jump' ? Math.round(Math.sin(Math.min(1, me.dx / (me.to || 1)) * 3.1) * 10) : 0));
     if (f?.block > 0) { const p = Math.floor(clock * 3) % 2; for (let a = -2.4; a < -.6; a += .12) box(x + Math.cos(a) * (25 + p), y - 24 + Math.sin(a) * (30 + p), 2, 2, '#9ad0ff90'); }
     if (t?.phase === 'pack') { stand(catSprite('mickey', 'sit', 'open', two), w * .62, y - 3); stand(catSprite('felix', 'sit', 'open', two * 2), w * .86, y); }
-    for (const p of fx) { p.t += dt; const u = p.t / p.life; if (u > 1) continue; if (p.kind === 'bit') { p.vy += 160 * dt; p.x += p.vx * dt; p.y += p.vy * dt; const s = u < .5 ? 3 : 2; box(p.x, p.y, s, s, p.c); } else if (p.kind === 'ring') { const r = 10 + u * 26; for (let a = 0; a < 6.28; a += .16) box(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, u < .5 ? 3 : 2, 2, p.c); } else if (p.kind === 'slash') for (let k = -1; k < 2; k++) { const n = Math.floor(u * 26) + 4; for (let j = Math.max(0, n - 16); j < n && j < 26; j++) box(p.x + 12 - j * .9 + k * 8, p.y - 13 + j, 3 - Math.abs(j - n + 8) / 6, 2, '#fffbe8'); } else if (p.kind === 'stars') stars(p.x, p.y); } fx = fx.filter(p => p.t < p.life);
+    for (const p of fx) { p.t += dt; const u = p.t / p.life; if (u > 1) continue; if (p.kind === 'bit') { p.vy += 160 * dt; p.x += p.vx * dt; p.y += p.vy * dt; const s = u < .5 ? 3 : 2; box(p.x, p.y, s, s, p.c); } else if (p.kind === 'ring') { const r = 10 + u * 26; for (let a = 0; a < 6.28; a += .16) box(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, u < .5 ? 3 : 2, 2, p.c); } else if (p.kind === 'slash') for (let k = -1; k < 2; k++) { const n = Math.floor(u * 26) + 4; for (let j = Math.max(0, n - 16); j < n && j < 26; j++) box(p.x + 12 - j * .9 + k * 8, p.y - 13 + j, 3 - Math.abs(j - n + 8) / 6, 2, '#fffbe8'); } else if (p.kind === 'arc') for (let k = 0; k < 26; k++) { const v = k / 25, on = u * 1.7 - v; if (on < 0 || on > .75) continue; const a = -1.9 + v * 3.1, w = Math.round(6 * Math.sin(v * 3.14) * (1 - on)) + 1; for (let j = 0; j < w; j++) box(p.x - 6 + Math.cos(a) * (p.r - j * 2), p.y + p.up * Math.sin(a) * (p.r - j * 2), 3, 3, j < 1 ? '#fffbe8' : p.c); } else if (p.kind === 'stars') stars(p.x, p.y); } fx = fx.filter(p => p.t < p.life);
     g.restore();
   }
   const stars = (x, y) => { for (let i = 0; i < 3; i++) { const a = clock * 4 + i * 2.1; box(x + Math.cos(a) * 14 - 1, y + Math.sin(a) * 4, 3, 1, '#ffe06a'); box(x + Math.cos(a) * 14, y + Math.sin(a) * 4 - 1, 1, 3, '#ffe06a'); } };
