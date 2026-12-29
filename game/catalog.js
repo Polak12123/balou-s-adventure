@@ -99,7 +99,9 @@ const FULL_HOURS = [.5, 1, 2, 3, 6, 12, 24];
 const fullHours = i => FULL_HOURS[i.r + 1];
 // A cooked dinner makes Balou stronger on his next run in Nine Lives Below, by rarity. The best dinner he ate since the last run counts, and so does every dinner in his lunch bag.
 const DINNER = [{ hp: 4 }, { hp: 7, swat: 1 }, { hp: 11, swat: 1, fluff: 4 }, { hp: 16, swat: 2, fluff: 6 }, { hp: 22, swat: 3, fluff: 9 }, { hp: 30, swat: 4, fluff: 14 }];
-const MEAL = 3;   // a dinner takes this many ingredients of its own rarity
+// What a dinner of rarity r takes: [rarity of the ingredient, how many]. Some of its own, and more of every place before it, so that the old places stay worth a visit.
+const MEAL = { own: 10, more: 5 };
+const meal = r => Array.from({ length: r + 1 }, (_, k) => [r - k, MEAL.own + MEAL.more * k]);
 const LUNCH = 2;   // how many dinners fit in the lunch bag
 const foodPower = i => ({ food: 25 + (i.r + 1) * 15, love: (i.r + 1) * 6 });
 
@@ -162,7 +164,7 @@ const TIPS = {
   fresh: { felix: ["New stuff! Put it up, I want to climb on it!"], mickey: ["There is something new. Tap Room to put it to use."] },
   ready: { felix: ["Balou looks ready. Race you to Nine Lives Below!", "Let's go outside! We need ingredients!", "Legendary things exist. I chased one once!"],
     mickey: ["Everything looks good. Fly for dinner, or try the cave.", "Below, he can go home from any sunny spot. No shame in that.", "Furniture always helps below. Gear only helps if you tap it.", "Every level counts. Even the small ones."] },
-  town: { felix: ["Pick a place and FLY! The sparkly one pays double!", "Further means more dinner. Go go go!", "New place, new ingredient! Unlock them ALL!"], mickey: ["The sparkle marks a lucky place. Ingredients count double there.", "Every 25 gates, an ingredient counts once more.", "Every place has its own ingredient. Rarer ones make better dinners.", "Save up ingredients to open the next place. Then stop eating them."] },
+  town: { felix: ["Pick a place and FLY! The sparkly one pays double!", "Further means more dinner. Go go go!", "New place, new ingredient! Unlock them ALL!"], mickey: ["The sparkle marks a lucky place. Ingredients count double there.", "Every 25 gates, an ingredient counts once more.", "Every place has its own ingredient. Rarer ones make better dinners.", "Even the finest dinner needs catnip. Nobody is too good for the garden.", "Save up ingredients to open the next place. Then stop eating them."] },
   camp: { felix: ["Welcome to our stall! Everything is great! I tasted some of it!", "Claw polish! So shiny! So slashy!", "Is it scary in there? It is. Go go go!"], mickey: ["We sell help. No refunds.", "More dinner, more floors. Pack a good lunch.", "After a boss he can go home with everything. Think about it.", "I will be right here. Felix too, unfortunately."] },
   fly: { felix: ["Flap!"], mickey: ["Small taps."] },
   flown: { felix: ["AGAIN! AGAIN!", "You were so close! Closer than last time! Probably!", "I would have flown into the first one. On purpose."], mickey: ["Calm taps. It is not a race.", "Look at the next gate, not at Balou.", "Gear first, wallpaper later. That is my advice.", "Missing a piece? Find it in Nine Lives Below, or buy it with gold."] },

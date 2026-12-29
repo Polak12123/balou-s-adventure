@@ -171,6 +171,7 @@ h2{font-size:29px;font-weight:400;line-height:1.1}
 .stove{display:flex;align-items:center;gap:12px;margin-bottom:6px;--k:1.4}.stove p{flex:1;margin:0}.stove>.px{flex:none}
 .rare{color:var(--rt)}
 .dish .pay{min-width:92px;gap:6px}.dish .pay .btn{min-height:44px;width:100%;display:flex;align-items:center;justify-content:center;gap:5px;padding:4px 8px;font-size:18px;white-space:nowrap}.dish .short{opacity:.6}
+.dish .takes{display:flex;flex-wrap:wrap;gap:3px 10px;margin-top:5px}.dish .takes .price{flex:none;font-size:18px}.dish .lack{color:#a8323a}
 .purse small{opacity:.75}
 
 /* the wide home on the map */
