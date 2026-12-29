@@ -1,8 +1,13 @@
 // A flight: Balou flaps his paper wings between the obstacles, one tap is one flap. One bump and it is over.
 // He collects the ingredient of the place. The further he gets, the more each one counts. Everything he finds is his to keep.
+// It is one long journey: every FLY.leg gates the next place begins, up to the harbour. Over a place that isn't open yet he finds what grows in the last open one on his way.
+// place: where he took off. at: where he is now. ahead: the place that is coming in from the right, with its edge at x. made: how many gates there are so far. bag: what he found.
+const EDGE = 96;   // how wide the border between two places is
 const Fly = {
   s: null, onEvent: () => {},
-  start(place, lucky) { this.s = { place, lucky, x: 0, y: this.floor() * .5, v: 0, t: 0, flap: 0, gates: [], finds: [], pops: [], n: 0, next: V.w * .9, mid: .5, food: 0, far: Math.max(0, ORDER.indexOf(place)) * FLY.far, on: false, over: false, end: 0 }; },
+  start(place, lucky, open = ORDER.length) { this.s = { place, at: place, ahead: null, made: 0, bag: {}, open, lucky, x: 0, y: this.floor() * .5, v: 0, t: 0, flap: 0, gates: [], finds: [], pops: [], n: 0, next: V.w * .9, mid: .5, far: Math.max(0, ORDER.indexOf(place)) * FLY.far, on: false, over: false, end: 0 }; },
+  route: n => ORDER[Math.min(ORDER.length - 1, Math.max(0, ORDER.indexOf(Fly.s.place)) + Math.floor(n / FLY.leg))],   // the place of the nth gate
+  yields: place => ORDER[Math.max(ORDER.indexOf(Fly.s.place), Math.min(ORDER.indexOf(place), Fly.s.open - 1))],   // what he finds there
   floor: () => V.h - 30, top: () => V.top + 4, catX: () => Math.round(V.w * .3),
   hard() { return Math.min(1, this.s.n / FLY.hardAt + this.s.far); },
   speed() { return FLY.speed[0] + (FLY.speed[1] - FLY.speed[0]) * this.hard(); },
@@ -11,37 +16,52 @@ const Fly = {
   addGate() {
     const s = this.s, lo = this.top(), hi = this.floor(), gap = FLY.gap[0] + (FLY.gap[1] - FLY.gap[0]) * this.hard(), room = hi - lo - gap - 24, old = s.mid * room;
     const at = Math.max(0, Math.min(room, old + (Math.random() * 2 - 1) * Math.min(room, FLY.shift[0] + (FLY.shift[1] - FLY.shift[0]) * this.hard()))); s.mid = at / room;
-    const o = { x: V.w + 24, y: lo + 12 + at + gap / 2, gap, sway: s.gates.length && s.n >= FLY.swayAt && Math.random() < .4 ? 9 : 0, t: Math.random() * 6 }; s.gates.push(o);
-    if (Math.random() < FLY.food || s.gates.length === 2 && !s.food) s.finds.push({ x: o.x, y: 0, o, food: 1, off: (Math.random() < .5 ? -1 : 1) * gap * .2 });
+    const place = this.route(s.made++); if (place !== s.at) s.ahead ||= { place, x: V.w + 24 - FLY.apart / 2 + EDGE / 2 };
+    const o = { place, x: V.w + 24, y: lo + 12 + at + gap / 2, gap, sway: s.gates.length && s.n >= FLY.swayAt && Math.random() < .4 ? 9 : 0, t: Math.random() * 6 }; s.gates.push(o);
+    if (Math.random() < FLY.food || s.made === 2 && !s.finds.length && !Object.keys(s.bag).length) s.finds.push({ x: o.x, y: 0, o, what: this.yields(place), off: (Math.random() < .5 ? -1 : 1) * gap * .2 });
   },
   mid: o => o.y + (o.sway ? Math.sin(o.t * 2) * o.sway : 0),
   update(dt) {
     const s = this.s; if (!s) return; s.t += dt; s.flap = Math.max(0, s.flap - dt); for (const p of s.pops) p.t += dt; s.pops = s.pops.filter(p => p.t < .8);
-    if (!s.on) { s.y = this.floor() * .5 + Math.sin(s.t * 3) * 5; s.x += FLY.speed[0] * dt; if (Math.floor(s.t * 2.5) !== Math.floor((s.t - dt) * 2.5)) s.flap = .22; return; }
+    if (!s.on) { if (s.t > .4 && !s.warm) { s.warm = true; this.warm(this.route(FLY.leg)); } s.y = this.floor() * .5 + Math.sin(s.t * 3) * 5; s.x += FLY.speed[0] * dt; if (Math.floor(s.t * 2.5) !== Math.floor((s.t - dt) * 2.5)) s.flap = .22; return; }
     s.v = Math.min(FLY.fall, s.v + FLY.gravity * dt); s.y += s.v * dt;
     if (s.over) { s.y = Math.min(s.y, this.floor() - 6); if (s.end > 0 && (s.end -= dt) <= 0) this.onEvent('over'); return; }
     const dx = this.speed() * dt, cx = this.catX(); s.x += dx; s.next -= dx; if (s.next <= 0) { this.addGate(); s.next += FLY.apart; }
+    const a = s.ahead; if (a) { const was = a.x; a.x -= dx; if (was >= cx && a.x < cx) this.onEvent('place', a.place); if (a.x < -EDGE / 2) { s.at = a.place; s.ahead = null; } }
     if (s.y < 14) { s.y = 14; s.v = Math.max(0, s.v); }
     for (const o of s.gates) {
       o.x -= dx; o.t += dt; const m = this.mid(o);
       if (!o.done && o.x < cx - 14) { o.done = true; s.n++; this.onEvent('gate'); }
       if (Math.abs(o.x - cx) < 14 + FLY.body[0] && (s.y - FLY.body[1] < m - o.gap / 2 || s.y + FLY.body[1] > m + o.gap / 2)) return this.bump();
     }
-    for (const c of s.finds) { c.x -= dx; if (Math.hypot(c.x - cx, this.mid(c.o) + c.off - s.y) < 22) { const n = this.worth(); c.gone = true; s.food += n; for (let i = 0; i < Math.min(n, 3); i++) s.pops.push({ x: c.x + i * 7, y: s.y - 18 - i * 5, t: 0 }); this.onEvent('food', n); } }
+    for (const c of s.finds) { c.x -= dx; if (Math.hypot(c.x - cx, this.mid(c.o) + c.off - s.y) < 22) { const n = this.worth(); c.gone = true; s.bag[c.what] = (s.bag[c.what] || 0) + n; for (let i = 0; i < Math.min(n, 3); i++) s.pops.push({ what: c.what, x: c.x + i * 7, y: s.y - 18 - i * 5, t: 0 }); this.onEvent('food', n); } }
     s.gates = s.gates.filter(o => o.x > -30); s.finds = s.finds.filter(c => !c.gone && c.x > -20);
     if (s.y > this.floor() - 8) this.bump();
   },
   bump() { const s = this.s; s.over = true; s.v = -150; s.end = .9; this.onEvent('bump'); },
   draw(t) {
-    const s = this.s, g = this.floor(), cx = this.catX(); drawPlace(s.place, s.x * .8, g, t);
-    for (const o of s.gates) { const m = this.mid(o); this.column(s.place, o.x, -4, m - o.gap / 2, false); this.column(s.place, o.x, m + o.gap / 2, g + 2, true); }
-    for (const c of s.finds) this.treat(c.x, this.mid(c.o) + c.off + Math.round(Math.sin(t * 4) * 1.5));
+    const s = this.s, g = this.floor(), cx = this.catX(); this.scene(t);
+    for (const o of s.gates) { const m = this.mid(o); this.column(o.place, o.x, -4, m - o.gap / 2, false); this.column(o.place, o.x, m + o.gap / 2, g + 2, true); }
+    for (const c of s.finds) this.treat(c.what, c.x, this.mid(c.o) + c.off + Math.round(Math.sin(t * 4) * 1.5));
     const f = s.over ? 1 : s.flap > .11 ? 2 : s.flap > 0 ? 1 : 0; const sp = flySprite(f, s.over ? 'shut' : s.flap > 0 ? 'happy' : 'open'); put(sp, cx - 28, s.y - 25);
     if (s.over) for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; box(cx + 8 + Math.cos(a) * 15, s.y - 22 + Math.sin(a) * 4, 3, 3, '#ffc93c'); }
-    for (const p of s.pops) this.treat(p.x, p.y - p.t * 26);
+    for (const p of s.pops) this.treat(p.what, p.x, p.y - p.t * 26);
     if (!s.on) { const y = s.y + 38 + Math.floor(t * 3) % 2 * 2; box(cx - 7, y, 14, 16, INK); box(cx - 6, y + 1, 12, 14, '#fff6e4'); box(cx - 1, y + 3, 2, 5, INK); for (let i = 0; i < 5; i++) box(cx - i, y - 9 + i, i * 2 + 1, 1, '#fff'); }
   },
-  treat(x, y) { const p = icon('ing-' + this.s.place); glow(x, y, 17, '#fff6c0', .6); stand(p, x, y + p.height / 2); },
+  over() { const s = this.s; return s.ahead && s.ahead.x < this.catX() ? s.ahead.place : s.at; },   // the place he is above
+  here() { return this.yields(this.over()); },
+  // Paints the next place out of sight, so that it is ready before he gets there.
+  warm(place) { const old = V.g, c = document.createElement('canvas'); c.width = c.height = 1; V.g = c.getContext('2d'); try { drawPlace(place, 0, this.floor(), 0); for (const up of [true, false]) this.column(place, 0, 0, 1, up); } finally { V.g = old; } },
+  // Where he is now. At a border the next place fades in from the right, along a wide edge of loose pixels.
+  scene(t) {
+    const s = this.s, g = this.floor(), px = s.x * .8, a = s.ahead; drawPlace(s.at, px, g, t); if (!a) return;
+    const left = Math.round(a.x - EDGE / 2), c = this.other ||= document.createElement('canvas'); if (left >= V.w) return; if (c.width !== V.w || c.height !== V.h) { c.width = V.w; c.height = V.h; }
+    const old = V.g, q = c.getContext('2d'); q.imageSmoothingEnabled = false; V.g = q; try { drawPlace(a.place, px, g, t); } finally { V.g = old; }
+    const mask = layer(['edge', V.h], EDGE, V.h, () => { for (let y = 0; y < V.h; y++) for (let x = 0; x < EDGE; x++) if (bayer(x, y) < x / EDGE) box(x, y, 1, 1, '#000'); });
+    q.globalCompositeOperation = 'destination-in'; q.save(); q.beginPath(); q.rect(left, 0, EDGE, V.h); q.clip(); q.drawImage(mask, left, 0); q.restore(); q.globalCompositeOperation = 'source-over';
+    if (left > 0) q.clearRect(0, 0, left, V.h); V.g.drawImage(c, 0, 0);
+  },
+  treat(what, x, y) { const p = icon('ing-' + what); glow(x, y, 17, '#fff6c0', .6); stand(p, x, y + p.height / 2); },
   // One half of a gate. up: it stands on the ground. Every place has its own.
   column(place, x, y0, y1, up) {
     const h = Math.round(y1 - y0), H = V.h; if (h <= 0) return;

@@ -174,6 +174,7 @@ const FLY = {
   gravity: 560, flap: 178, fall: 235,             // pixels per second
   speed: [64, 104], gap: [104, 74], hardAt: 40,   // from the first gate to gate 40
   apart: 108, shift: [55, 105], swayAt: 20,             // distance between gates, how far the opening may move, gates that sway
+  leg: 20,                                        // after so many gates he reaches the next place
   step: 25, food: .45, far: .05,                  // every 25 gates, an ingredient counts once more. food: the chance of an ingredient at a gate. far: how much harder every next place is
   body: [9, 8],                                   // half the size of what can bump
 };
@@ -191,7 +192,7 @@ const TIPS = {
   fresh: { felix: ["New stuff! Put it up, I want to climb on it!"], mickey: ["There is something new. Tap Room to put it to use."] },
   ready: { felix: ["Balou looks ready. Race you to Nine Lives Below!", "Let's go outside! We need ingredients!", "Legendary things exist. I chased one once!"],
     mickey: ["Everything looks good. Fly for dinner, or try the cave.", "Below, he can go home from any sunny spot. No shame in that.", "Furniture always helps below. Gear only helps if you tap it.", "Every level counts. Even the small ones."] },
-  town: { felix: ["Pick a place and FLY! The sparkly one pays double!", "Further means more dinner. Go go go!", "New place, new ingredient! Unlock them ALL!"], mickey: ["The sparkle marks a lucky place. Ingredients count double there.", "Every 25 gates, an ingredient counts once more.", "Every place has its own ingredient. Rarer ones make better dinners.", "Save up ingredients to open the next place. Then stop eating them."] },
+  town: { felix: ["Pick a place and FLY! The sparkly one pays double!", "Further means more dinner. Go go go!", "Fly far enough and the garden turns into ROOFTOPS!", "New place, new ingredient! Unlock them ALL!"], mickey: ["The sparkle marks a lucky place. Ingredients count double on that flight.", "Every 25 gates, an ingredient counts once more.", "Every place has its own ingredient. Rarer ones make better dinners.", "Save up ingredients to open the next place. Then stop eating them."] },
   camp: { felix: ["Welcome to our stall! Everything is great! I tasted some of it!", "Claw polish! So shiny! So slashy!", "I need the ingredients for work! What work? Eating work!", "Is it scary in there? It is. Go go go!"], mickey: ["We trade help for ingredients. Gold tastes of nothing.", "Our orders change after every run. Felix gets bored.", "More dinner, more floors. Pack a good lunch.", "After a boss he can go home with everything. Think about it.", "I will be right here. Felix too, unfortunately."] },
   fly: { felix: ["Flap!"], mickey: ["Small taps."] },
   flown: { felix: ["AGAIN! AGAIN!", "You were so close! Closer than last time! Probably!", "I would have flown into the first one. On purpose."], mickey: ["Calm taps. It is not a race.", "Look at the next gate, not at Balou.", "Gear first, wallpaper later. That is my advice.", "Missing a piece? Find it in Nine Lives Below, or buy it with gold."] },

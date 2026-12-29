@@ -17,18 +17,19 @@ const roomyWall = () => floorY() - 129 > V.top;                                 
 const potSpot = () => { const { f, c } = spot(); return roomyWall() ? [c - 32, f - 107] : [c - 20, f - 28]; };
 const toyHome = () => [spot().c - 60, V.bot - 11];
 function drawTilted(s, x, y, n) { for (let i = 0; i < s.width; i++) V.g.drawImage(s, i, 0, 1, s.height, Math.round(x - s.width / 2) + i, Math.round(y - s.height + (i / s.width - .5) * n), 1, s.height); }
-function drawHome(d, t, bowl, date = new Date()) {
-  const { f, c, bed, rug } = spot(), g = V.g, day = partOfDay(date.getHours()), m = date.getMonth(), winter = m === 11 || m < 2, wx = c - 82, wy = f - 83, roomy = wy - 46 > V.top, dark = day === 'night' || day === 'dusk';
-  g.drawImage(layer(['home', V.w, V.h, f, d.wall, day, winter], V.w, V.h, () => {
+function drawHome(d, t, bowl, date = Year.now()) {
+  const { f, c, bed, rug } = spot(), g = V.g, day = partOfDay(date.getHours()), season = Year.season(date), winter = season === 'winter', wx = c - 82, wy = f - 83, roomy = wy - 46 > V.top, dark = day === 'night' || day === 'dusk';
+  g.drawImage(layer(['home', V.w, V.h, f, d.wall, day, season], V.w, V.h, () => {
     const wall = itemSprite(d.wall); for (let y = f - 16; y > -16; y -= 16) for (let x = c % 16 - 16; x < V.w; x += 16) V.g.drawImage(wall, x, y);
     for (let y = 0; y < f; y++) for (let x = 0; x < V.w; x++) { const s = Math.max(0, .62 - y / f) * 1.1 + Math.max(0, Math.abs(x / V.w - .5) - .3) * 1.6; if (s > bayer(x, y)) box(x, y, 1, 1, '#24123f2e'); }
     // the window: sky, hills, trees, a wooden frame and curtains
     box(wx - 2, wy - 2, 64, 58, '#5a2f22'); sky(wx + 2, wy + 2, 56, 34, VIEW[day], 3);
     if (day === 'night') { disc(wx + 45, wy + 11, 5, '#fff3c4'); disc(wx + 43, wy + 10, 4, '#27346f'); for (let i = 0; i < 16; i++) box(wx + 3 + rnd(i) * 54, wy + 3 + rnd(i, 2) * 24, 1, 1, i % 3 ? '#fff' : '#ffe08a'); } else { glow(wx + 44, wy + 12, 16, '#fff0a8', .6); disc(wx + 44, wy + 12, 4, '#fff6cf'); for (const [x, y] of [[8, 10], [28, 17]]) { box(wx + x, wy + y, 13, 3, '#ffffffc0'); box(wx + x + 3, wy + y - 2, 7, 2, '#ffffffc0'); } }
-    const shade = k => dark ? mix(k, '#27346f', day === 'night' ? .55 : .3) : k, far = shade(winter ? '#c3d6e6' : '#8fbf7a'), near = shade(winter ? '#eef6fb' : '#5fa84a');
+    const shade = k => dark ? mix(k, '#27346f', day === 'night' ? .55 : .3) : k, far = shade({ winter: '#c3d6e6', autumn: '#c9b46a' }[season] || '#8fbf7a'), near = shade({ winter: '#eef6fb', autumn: '#a3a34a' }[season] || '#5fa84a'), leaf = { autumn: ['#c9602e', '#e8923a'], spring: ['#e07fa0', '#ffb3cc'] }[season] || ['#2f6a4a', '#458a55'];
     for (let x = 0; x < 56; x++) { const a = Math.round(29 + Math.sin(x / 7 + 1) * 3), b = Math.round(38 + Math.sin(x / 10) * 3); box(wx + 2 + x, wy + 2 + a, 1, 51 - a, far); box(wx + 2 + x, wy + 2 + b, 1, 51 - b, near); box(wx + 2 + x, wy + 2 + b, 1, 1, tone(near, 1)); }
-    for (const [x, y, n] of [[8, 25, 14], [17, 28, 11], [47, 27, 12]]) { box(wx + x, wy + y + n, 2, 3, shade('#7a4326')); for (let i = 0; i < n; i++) { const w = (i % 5) + Math.floor(i / 2); box(wx + x - w / 2, wy + y + i, w + 1, 1, shade(i % 5 === 0 && winter ? '#fff' : i % 5 > 2 ? '#2f6a4a' : '#458a55')); } }
+    for (const [x, y, n] of [[8, 25, 14], [17, 28, 11], [47, 27, 12]]) { box(wx + x, wy + y + n, 2, 3, shade('#7a4326')); for (let i = 0; i < n; i++) { const w = (i % 5) + Math.floor(i / 2); box(wx + x - w / 2, wy + y + i, w + 1, 1, shade(i % 5 === 0 && winter ? '#fff' : i % 5 > 2 ? leaf[0] : leaf[1])); } }
     if (!winter) for (let i = 0; i < 12; i++) box(wx + 3 + rnd(i, 5) * 54, wy + 45 + rnd(i, 6) * 7, 1, 1, ['#ff8fa3', '#ffd23c', '#fff'][i % 3]);
+    if (winter) drawFrost(wx, wy);
     const F = '#c98a4a', L = '#efc080', D = '#8a4f2a'; for (const [x, y, w, h] of [[wx - 1, wy - 1, 62, 3], [wx - 1, wy + 52, 62, 3], [wx - 1, wy - 1, 3, 56], [wx + 58, wy - 1, 3, 56], [wx + 28, wy + 2, 3, 50], [wx + 2, wy + 25, 56, 3]]) { box(x, y, w, h, F); box(x, y, w, 1, L); if (h > w) { box(x, y, 1, h, L); box(x + w - 1, y, 1, h, D); } else box(x, y + h - 1, w, 1, D); }
     box(wx - 7, wy + 54, 74, 5, '#5a2f22'); box(wx - 6, wy + 54, 72, 4, F); box(wx - 6, wy + 54, 72, 1, L);
     for (const [x, s] of [[wx - 9, 1], [wx + 57, -1]]) for (let j = 0; j < 58; j++) { const pull = Math.round(Math.sin(Math.min(1, j / 38) * Math.PI) * 2 + (j > 38 ? 1 : 0)), w = 13 - pull, X = s > 0 ? x : x + pull; box(X - 1, wy - 5 + j, w + 2, 1, '#7a3418'); for (let i = 0; i < w; i++) { const k = (i + (s > 0 ? 0 : pull)) % 5; box(X + i, wy - 5 + j, 1, 1, j === 38 || j === 39 ? '#fff1c4' : tone('#e8873a', k === 0 ? 1 : k === 1 ? .4 : k === 4 ? -1.2 : k === 3 ? -.5 : 0)); } }
@@ -42,7 +43,7 @@ function drawHome(d, t, bowl, date = new Date()) {
       for (let j = 0; j < 7; j++) box(x + 5 + rnd(j, i * 9 + n) * (w - 20), y + 2 + rnd(j + 20, i * 9 + n) * 9, 4 + rnd(j + 40, i) * 9, 1, tone(k, j % 3 ? -.5 : .5)); if (rnd(i, n + 50) > .7) { const q = x + w / 2; box(q, y + 5, 4, 1, tone(k, -1.3)); box(q - 1, y + 6, 6, 1, tone(k, -1.3)); box(q, y + 7, 4, 1, tone(k, -1.3)); box(q + 1, y + 6, 2, 1, tone(k, -2)); } x += w; }
     box(0, f, V.w, 2, '#24123f66'); box(0, f + 2, V.w, 3, '#24123f2a');
   }), 0, 0);
-  if (winter) for (let i = 0; i < 20; i++) { const x = 3 + (i * 23 + Math.sin(t + i) * 2) % 54, y = 2 + (i * 17 + t * (6 + i % 3 * 2)) % 50; if ((x < 27 || x > 31) && (y < 24 || y > 28) && x > 4 && x < 56) box(wx + x, wy + y, 1 + (i % 4 === 0), 1 + (i % 4 === 0), '#fff'); }
+  drawOutside(t, wx, wy, date); drawFeast(t, wx, wy, date);
   if (d.art === 'lights') for (let i = 0; i < Math.ceil(V.w / 46); i++) { put(itemSprite('lights'), i * 46, V.top + 2); if (Math.floor(t * 1.5 + i) % 2) glow(i * 46 + 18, V.top + 16, 12, '#ffe08a', .4); }
   else if (d.art) { const a = itemSprite(d.art), ax = c + 34, ay = f - 26; box(ax - a.width / 2 + 2, ay - a.height + 4, a.width - 2, a.height - 2, d.art === 'clock' || d.art === 'moonlamp' ? '#0000' : '#24123f30'); drawTilted(a, ax, ay, room.tilt); if (d.art === 'moonlamp') glow(ax, ay - 21, 34, '#fff0b0', .3); }
   if (roomy && d.art !== 'lights') { const lx = c + 52, ly = V.top + 4; box(lx, 0, 1, ly, '#5a2f22'); put(lampSprite(), lx - 16, ly); }
@@ -53,11 +54,13 @@ function drawHome(d, t, bowl, date = new Date()) {
   if (d.corner) { shadow(c + 58, f + 14, 28); stand(itemSprite(d.corner), c + 58, f + 16); }
   const r = itemSprite(d.rug); box(rug[0] - r.width / 2 + 8, rug[1] + r.height / 2 - 3, r.width - 16, 3, '#24123f30'); put(r, rug[0] - r.width / 2, rug[1] - r.height / 2);
   shadow(bed[0], bed[1] + 7, 34); stand(itemSprite(d.bed), bed[0], bed[1] + 9 + room.dip);
+  drawNook(t, date);
   if (room.toy) { const s = itemSprite(d.toy); shadow(room.toy[0], room.toy[1], s.width / 2 - 2); stand(s, room.toy[0], room.toy[1] + 1 - (room.toy[2] || 0)); }
   if (room.pot === 'broken') stand(brokenPot(), ...room.mess);
   // light: sun through the window, or the lamp in the evening
   if (dark) { box(0, 0, V.w, V.h, day === 'night' ? '#1b145238' : '#5a1f4a1c'); if (roomy) { glow(c + 52, V.top + 24, 92, '#ffc46a', .3); glow(c + 52, V.top + 23, 16, '#fff0b8', .6); } glow(rug[0], rug[1], 100, '#ffb35a', .2); }
   else { const col = day === 'dawn' ? '#ffd9a02e' : '#fff3c02c'; for (const [a, b] of [[4, 26], [32, 56]]) for (let y = f; y < Math.min(V.h, f + 72); y++) { const x = wx + a + (y - f) * .62 + 12; box(x, y, b - a, 1, col); } for (let i = 0; i < 12; i++) { const k = (t * 3 + i * 31) % 90; box(wx + 20 + i * 9 % 60 + k * .3, f - 30 + k, 1, 1, '#fff6cf90'); } }
+  drawFeastLight(t, wx, wy, date);
   if (['tower', 'castle', 'cloudbed', 'golden'].some(k => Object.values(d).includes(k))) for (let i = 0; i < 6; i++) if (Math.floor(t * 2 + i * 1.7) % 5 === 0) { const x = c + 34 + i * 17 % 50, y = f - 60 + i * 23 % 60; box(x, y - 1, 1, 3, '#fff6b8'); box(x - 1, y, 3, 1, '#fff6b8'); }
   g.drawImage(vignette(V.w, V.h, .8), 0, 0);
 }
@@ -90,28 +93,30 @@ const homeFront = () => catCache.homefront ??= make(168, 70, p => {
   for (let x = 2; x < 166; x += 6) if (x < 68 || x > 96) p.rect(x, 54, 4, 13, '#fff6e4').rect(x + 1, 53, 2, 1, '#fff6e4').rect(x + 3, 55, 1, 12, '#d9c3b0'); p.rect(1, 58, 70, 2, '#e8d5bd').rect(98, 58, 69, 2, '#e8d5bd'); flowers(p, 2, 67, 68); flowers(p, 98, 67, 68);
 });
 // open: how many places Balou may fly to. The others are pale, with a lock.
-function drawTown(t, hot, open = ORDER.length, date = new Date()) {
-  const shut = id => ORDER.indexOf(id) >= open;
+function drawTown(t, hot, open = ORDER.length, date = Year.now()) {
+  const shut = id => ORDER.indexOf(id) >= open, season = Year.season(date);
   const mid = Math.round(V.w / 2), day = partOfDay(date.getHours()), dark = day === 'night' || day === 'dusk', list = Object.keys(PLACES).map(id => [id, ...placeXY(id)]);
-  V.g.drawImage(layer(['town', V.w, V.h, V.top, V.bot, open], V.w, V.h, () => {
-    for (let y = 0; y < V.h; y += 1) for (let x = 0; x < V.w; x++) { const n = Math.sin(x / 19 + y / 31) + Math.sin(y / 17 - x / 41 + 2), q = bayer(x, y) - .5; box(x, y, 1, 1, n + q * .7 > .9 ? '#92cc57' : n + q * .7 < -.9 ? '#6fb24a' : '#80c050'); }
-    for (let i = 0; i < V.w * V.h / 70; i++) { const x = Math.floor(rnd(i) * V.w), y = Math.floor(rnd(i, 3) * V.h), k = i % 3 ? '#5f9f42' : '#b0dc6a'; box(x, y, 1, 2, k); box(x + 2, y, 1, 2, k); box(x + 1, y + 1, 1, 1, k); }
-    for (let i = 0; i < 46; i++) { const x = Math.floor(rnd(i, 11) * V.w), y = Math.floor(rnd(i, 12) * V.h), k = ['#fff', '#ffd23c', '#ff8fb0', '#c79af0'][i % 4]; box(x, y + 2, 1, 2, '#4a8a3a'); box(x - 1, y, 3, 1, k); box(x, y - 1, 1, 3, k); box(x, y, 1, 1, '#ff9f3c'); }
+  V.g.drawImage(layer(['town', V.w, V.h, V.top, V.bot, open, season], V.w, V.h, () => {
+    const [g1, g2, g3, t1, t2, blooms] = LAND[season], snow = season === 'winter', cap = (s, id, n) => snow ? snowy(s, id, n) : s;
+    for (let y = 0; y < V.h; y += 1) for (let x = 0; x < V.w; x++) { const n = Math.sin(x / 19 + y / 31) + Math.sin(y / 17 - x / 41 + 2), q = bayer(x, y) - .5; box(x, y, 1, 1, n + q * .7 > .9 ? g1 : n + q * .7 < -.9 ? g2 : g3); }
+    for (let i = 0; i < V.w * V.h / 70; i++) { const x = Math.floor(rnd(i) * V.w), y = Math.floor(rnd(i, 3) * V.h), k = i % 3 ? t1 : t2; box(x, y, 1, 2, k); box(x + 2, y, 1, 2, k); box(x + 1, y + 1, 1, 1, k); }
+    for (let i = 0; i < 46; i++) { const x = Math.floor(rnd(i, 11) * V.w), y = Math.floor(rnd(i, 12) * V.h), k = blooms[i % 4]; if (season === 'autumn') { box(x, y, 2, 1, k); box(x + 3, y + 2, 2, 1, k); continue; } if (snow) { box(x, y, 3, 1, k); continue; } box(x, y + 2, 1, 2, '#4a8a3a'); box(x - 1, y, 3, 1, k); box(x, y - 1, 1, 3, k); box(x, y, 1, 1, '#ff9f3c'); }
     // sandy paths with worn edges and pebbles
     const way = new Set(), dig = (x0, y0, w, h) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { const e = Math.min(x - x0, x0 + w - 1 - x, h > w ? 9 : y - y0, h > w ? 9 : y0 + h - 1 - y); if (e > 0 || rnd(x >> 1, y >> 1) > .4) way.add(y * 1000 + x); } };
     dig(mid - 8, placeXY('home')[1] + 8, 16, V.h); for (const [id, x, y] of list) dig(Math.min(x, mid), y + 7, Math.abs(mid - x), 13);
-    for (const k of way) { const x = k % 1000, y = (k - x) / 1000, up = way.has(k - 1000), dn = way.has(k + 1000), lf = way.has(k - 1), rt = way.has(k + 1); box(x, y, 1, 1, !up ? '#a8784a' : !lf || !rt ? '#c79a62' : !dn ? '#f4dfae' : rnd(x, y) > .95 ? '#d0a870' : rnd(x + 7, y) > .96 ? '#f8e8bc' : '#e6c88f'); if (!dn) box(x, y + 1, 1, 1, '#5f9f42'); }
+    for (const k of way) { const x = k % 1000, y = (k - x) / 1000, up = way.has(k - 1000), dn = way.has(k + 1000), lf = way.has(k - 1), rt = way.has(k + 1); box(x, y, 1, 1, !up ? '#a8784a' : !lf || !rt ? '#c79a62' : !dn ? '#f4dfae' : rnd(x, y) > .95 ? '#d0a870' : rnd(x + 7, y) > .96 ? '#f8e8bc' : '#e6c88f'); if (!dn) box(x, y + 1, 1, 1, t1); }
     for (let i = 0; i < V.h / 9; i++) { const x = mid - 6 + Math.floor(rnd(i, 21) * 9), y = i * 9 + Math.floor(rnd(i, 22) * 6); box(x, y, 3, 2, '#b4a5b0'); box(x, y, 2, 1, '#d8ccd0'); box(x, y + 2, 3, 1, '#a07848'); }
     // trees and bushes wherever there is room, back to front
     const free = (x, y, r) => Math.abs(x - mid) > r + 8 && list.every(([, a, b]) => Math.abs(x - a) > (a === mid ? 84 : 28 + r) || y < b - 40 || y - r > b + 46), deco = [];
     for (let i = 0; i < 150; i++) { const x = Math.round(rnd(i, 31) * V.w), y = Math.round(rnd(i, 32) * (V.h + 20)); if (free(x, y, 6) && deco.every(q => Math.hypot(q[0] - x, q[1] - y) > 15)) deco.push([x, y, i]); }
     for (let x = 6; x < V.w; x += 21) if (Math.abs(x - mid) > 20) deco.push([x, 30 + Math.round(rnd(x) * 10), x]);
-    deco.sort((a, b) => a[1] - b[1]).forEach(([x, y, i]) => { const s = y < 60 || rnd(i, 40) > .55 ? treeSprite(i % 5 === 0 ? 4 : 0) : bushSprite(i % 4); shadow(x, y, s.width / 2 - 4); stand(s, x, y); });
-    for (const [id, x, y] of list) { if (id === 'home') { shadow(x, y + 14, 74); stand(homeFront(), x, y + 14); continue; } shadow(x, y + 14, 29); stand(shut(id) ? far(placeSprite(id), '#5d6f7a', .62) : placeSprite(id), x, y + 14); if (shut(id)) stand(icon('lock'), x, y + 2); const s = x < mid ? 1 : -1; if (s > 0 === (Math.round(PLACES[id].y * 10) % 4 < 2) && y + 14 < V.bot) { shadow(mid - s * 13, y + 6, 5); stand(lampPost(), mid - s * 13, y + 7); } }
+    deco.sort((a, b) => a[1] - b[1]).forEach(([x, y, i]) => { const tall = y < 60 || rnd(i, 40) > .55, k = tall ? season === 'autumn' ? 1 + i % 3 : i % 5 === 0 ? 4 : 0 : i % 4, s = cap(tall ? treeSprite(k) : bushSprite(k), (tall ? 'tree' : 'bush') + k, tall ? 5 : 4); shadow(x, y, s.width / 2 - 4); stand(s, x, y); });
+    for (const [id, x, y] of list) { if (id === 'home') { shadow(x, y + 14, 74); stand(cap(homeFront(), 'home', 4), x, y + 14); continue; } shadow(x, y + 14, 29); stand(shut(id) ? far(cap(placeSprite(id), id, 3), '#5d6f7a', .62) : cap(placeSprite(id), id, 3), x, y + 14); if (shut(id)) stand(icon('lock'), x, y + 2); const s = x < mid ? 1 : -1; if (s > 0 === (Math.round(PLACES[id].y * 10) % 4 < 2) && y + 14 < V.bot) { shadow(mid - s * 13, y + 6, 5); stand(lampPost(), mid - s * 13, y + 7); } }
   }), 0, 0);
   const home = list.find(q => q[0] === 'home'); for (let i = 0; i < 4; i++) { const k = (t * .5 + i / 4) % 1; disc(home[1] + 21 + Math.sin(k * 5 + i) * 2 + k * 5, home[2] - 50 - k * 20, 2 + k * 3, '#ffffff' + ['70', '58', '40', '20'][Math.floor(k * 4)]); }
   for (let i = 0; i < 2; i++) { const x = (t * 5 + i * 150) % (V.w + 160) - 80, y = V.top + 60 + i * 130; disc(x, y, 34, '#24123f14', 9); disc(x + 20, y - 7, 24, '#24123f14', 8); }
-  for (let i = 0; i < 3; i++) { const x = V.w * (.2 + i * .3) + Math.sin(t * .7 + i * 2) * 24, y = V.top + 70 + i * 80 + Math.sin(t * 1.3 + i) * 12, o = Math.floor(t * 8 + i) % 2, k = ['#ffd23c', '#ff9fc0', '#fff'][i]; box(x - 1 - o, y, 1 + o, 2, k); box(x + 1, y, 1 + o, 2, k); box(x, y, 1, 3, '#3a1526'); }
+  if (season === 'winter') for (let i = 0; i < 46; i++) { const x = ((i * 53 + Math.sin(t * .8 + i) * 8 + t * 4) % V.w + V.w) % V.w, y = (i * 37 + t * (14 + i % 4 * 5)) % V.h; box(x, y, 1 + (i % 3 === 0), 1 + (i % 3 === 0), i % 2 ? '#fff' : '#c9dcec'); }
+  else for (let i = 0; i < 3; i++) { const x = V.w * (.2 + i * .3) + Math.sin(t * .7 + i * 2) * 24, y = V.top + 70 + i * 80 + Math.sin(t * 1.3 + i) * 12, o = Math.floor(t * 8 + i) % 2, k = ['#ffd23c', '#ff9fc0', '#fff'][i]; box(x - 1 - o, y, 1 + o, 2, k); box(x + 1, y, 1 + o, 2, k); box(x, y, 1, 3, '#3a1526'); }
   if (dark) { box(0, 0, V.w, V.h, day === 'night' ? '#17125a52' : '#5a1f4a22'); for (const [id, x, y] of list) { glow(x, y - 4, 34, '#ffc46a', .3); if (x === mid) continue; const q = mid - (x < mid ? 1 : -1) * 13; if (x < mid === (Math.round(PLACES[id].y * 10) % 4 < 2) && y + 14 < V.bot) glow(q, y - 28, 18, '#ffe08a', .55); } }
   V.g.drawImage(vignette(V.w, V.h, .8), 0, 0);
   if (hot) { const [x, y] = placeXY(hot); for (let i = 0; i < 8; i++) { const a = i * .785 + Math.floor(t * 4) * .3, r = i % 2 ? 30 : 26, s = Math.floor(t * 4 + i) % 3; if (s) { box(x + Math.cos(a) * r - 1, y - 9 + Math.sin(a) * r * .75, 3, 1, '#fff6b8'); box(x + Math.cos(a) * r, y - 10 + Math.sin(a) * r * .75, 1, 3, '#fff6b8'); } } }
