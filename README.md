@@ -32,6 +32,7 @@ The game is a plain web page with no build step. Serve the `game` folder and ope
 | `camp.js` | The clearing in front of Nine Lives Below, with the stall |
 | `title.js` | The title screen: the name of the game, and Balou sitting in front of the cave at night with his sword |
 | `friends.js` | Shadow, a character met in Nine Lives Below |
+| `levels.js` | Balou's level: the gifts, and the ten costumes with their drawings |
 | `art.js` | Drawing tools and the look of the game: colour, light, outlines, skies. Rules in `ART.md` |
 | `sprites.js` | All pixel art, drawn by code. Cat colours are in `COATS` |
 | `scenes.js` | Backgrounds for home and the neighbourhood |

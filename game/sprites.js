@@ -53,7 +53,9 @@ const WORN = { collar: '', cape: '', wear: '', boots: '', weapon: '' };
 const COLLAR_COLOR = { oldcollar: '#8a5a34', bellcollar: '#3aa04a', fishbone: '#e8eef2', starcollar: '#3b4fc4', heartcollar: '#ffc93c' };
 const BOOT_COLOR = { moonboots: '#e8e6f5', socks: '#d84f6a', rainboots: '#ffd23c', booties: '#7d4a27', thunder: '#5ad1f0', cloudboots: '#ffd9ef' };
 const dressed = who => who !== 'balou' ? COATS[who] : { ...COATS.balou, collar: COLLAR_COLOR[WORN.collar], boot: BOOT_COLOR[WORN.boots], hat: WORN.cape, wear: WORN.wear };
+const HATS = {};   // the hats of his costumes, see levels.js
 function hatOn(p, x, y, hat) {
+  HATS[hat]?.(p, x, y);
   if (hat === 'strawhat') p.ell(x, y - 10, 14, 3, '#e8c15a', '#c4952f').rect(x - 6, y - 16, 13, 6, '#f2d27a').rect(x - 6, y - 12, 13, 2, '#c93a4c');
   if (hat === 'crown') p.poly([[x - 8, y - 9], [x - 9, y - 18], [x - 4, y - 13], [x, y - 20], [x + 4, y - 13], [x + 9, y - 18], [x + 8, y - 9]], '#ffc93c').rect(x - 8, y - 11, 17, 2, '#d39a22').rect(x - 1, y - 14, 2, 2, '#d62828');
   if (hat === 'wizard') p.ell(x, y - 10, 13, 2.5, '#5a3a9c').poly([[x - 7, y - 10], [x + 2, y - 23], [x + 8, y - 10]], '#6d49b8').rect(x - 6, y - 12, 13, 2, '#ffc93c').set(x + 1, y - 16, '#ffe28a');
@@ -105,7 +107,7 @@ function catSprite(who, pose, eyes = 'open', f = 0) {
         for (const y of [46, 50]) { p.rect(27, y, 4, 2, BLACK).rect(33, y, 4, 2, BLACK); } for (const s of [-1, 1]) for (const [y, a, b] of [[39, 10, 6], [43, 12, 7], [47, 13, 7], [52, 13, 8]]) stripe(p, [[32 + s * a, y - 1], [32 + s * b, y]], k, 2);
       }
       if (k.tuft) p.rect(31, 38, 3, 2, k.tuft).set(32, 40, k.tuft).set(33, 39, '#c9bfd6');
-      if (who === 'balou') dress(p, k, (x, y) => y > 32 && y < 52 && inEll(32, 43, 12.5, 12)(x, y)); if (k.wear === 'raincoat') p.rect(32, 41, 1, 1, '#3b5b8f').rect(32, 46, 1, 1, '#3b5b8f');
+      if (who === 'balou') { dress(p, k, (x, y) => y > 32 && y < 52 && inEll(32, 43, 12.5, 12)(x, y)); CLOTHES[k.wear]?.[2]?.(p); } if (k.wear === 'raincoat') p.rect(32, 41, 1, 1, '#3b5b8f').rect(32, 46, 1, 1, '#3b5b8f');
       toes(p, 28, 55, 4.5, foot); toes(p, 36, 55, 4.5, foot);
       if (pose === 'lick') { neckerchief(p, k, [[22, 36], [42, 36], [32, 46]]); collar(p, 32, 36, k); catHead(p, 31, 26, k, 'shut'); hatOn(p, 31, 26, k.hat); p.line([[37, 47], [41, 41], [36, 35 + f % 2 * 2]], m[2], 5).line([[36, 46], [39, 40]], m[3], 1); toes(p, 35, 34 + f % 2 * 2, 4, foot); if (f % 2) p.rect(31, 33, 3, 2, '#e8798a'); }
       else { if (cape) p.poly([[21, 34], [43, 34], [46, 42], [39, 39], [32, 37], [25, 39], [18, 42]], '#3b3f8f').line([[19, 41], [25, 38], [32, 36], [39, 38], [45, 41]], '#6a70d0', 1).ell(32, 37, 2, 1.8, '#ffe28a'); neckerchief(p, k, [[22, 34], [42, 34], [32, 45]]); collar(p, 32, 34, k); catHead(p, 32, 23 + b, k, eyes); hatOn(p, 32, 23 + b, k.hat); }
@@ -283,7 +285,7 @@ const flySprite = (f, eyes = 'open') => catCache[['fly', f, eyes, Object.values(
     else p.line([[x - 2, Y - 3], [x + 2, Y + 1]], k.eye).line([[x + 2, Y - 3], [x - 2, Y + 1]], k.eye);
   }
   p.rect(38, Y + 3, 2, 1, '#6b5060').rect(37, Y + 5, 4, 1, k.mouth);
-  if (k.hat) hatOn(p, X, Y + 3, k.hat);
+  if (k.hat === 'spacehelm') HATS.spacehelm(p, X, Y - 2, 15); else if (k.hat) hatOn(p, X, Y + 3, k.hat);
   wing(0, '#fff6e4');
 }, LINES.balou, RIMS.balou);
 
