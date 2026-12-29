@@ -2,14 +2,16 @@
 // BelowMap.ground() paints what stands still once, BelowMap.paint() adds everything that moves. The tools are in art.js and below-art.js.
 const BelowMap = (() => {
   const STEP = 54, TOP = 104, START = 56, FACE = 6;   // distance between caves, the first cave, where Balou starts, height of the walls
-  const LAST = ROWS - 1, H = TOP + (LAST - 1) * STEP + 84 + 76;
-  const Y = (r, c = 0) => r === LAST ? TOP + (LAST - 1) * STEP + 84 : TOP + r * STEP + ((r * 5 + c * 7) % 5 - 2) * 2;
+  // The number of the last room and the height of the map. Floors have different lengths, so look() comes before anything else.
+  let LAST = 0, H = 0, GAP = 84; const look = t => { LAST = t.map.length - 1; GAP = Math.max(84, foeSprite(t.boss).height - 14); return H = TOP + (LAST - 1) * STEP + GAP + 76; };
+  const Y = (r, c = 0) => r === LAST ? TOP + (LAST - 1) * STEP + GAP : TOP + r * STEP + ((r * 5 + c * 7) % 5 - 2) * 2;
   const X = (r, c, w) => r === LAST ? Math.round(w / 2) : Math.round(w * (.14 + c * .24) + ((r * 7 + c * 5) % 5 - 2) * 2);
   // deep: far from the tunnels. rock: the stones around them. wall: the far side of a cave. floor: what he walks on.
   const LOOK = [
     { deep: ['#241a3a', '#2c2044', '#35274c'], rock: ['#7a5a78', '#664a6c', '#503a5e', '#3e2d50'], line: '#170e28', wall: ['#a87c74', '#86605f', '#64454f'], floor: ['#c39a78', '#b18868', '#9c755c'], light: '#ffc36a', rim: '#d8a88e' },
     { deep: ['#154a6e', '#1c5c80', '#257092'], rock: ['#79b8b0', '#5c9c9e', '#437f8c', '#2f6478'], line: '#0c2440', wall: ['#d0eadb', '#9fcfc6', '#6ea8ac'], floor: ['#e2d9b4', '#cfc5a2', '#b6ae93'], light: '#a5fff0', rim: '#c5ecdc' },
     { deep: ['#2a1426', '#35192c', '#421f32'], rock: ['#8f5650', '#75444a', '#5b3440', '#452737'], line: '#1a0a1a', wall: ['#b0a0b4', '#857590', '#5f506e'], floor: ['#a8877e', '#93736e', '#7d5f60'], light: '#ff9a4a', rim: '#e0906a' },
+    { deep: ['#171c48', '#1f2758', '#2c3270'], rock: ['#dcb984', '#bb9468', '#94705a', '#6b4f56'], line: '#150f2e', wall: ['#fbecc4', '#e0c08a', '#b3906c'], floor: ['#e6d6b6', '#d2be9a', '#b8a184'], light: '#ffe08a', rim: '#fff3cc' },
   ];
   // Smooth hills between 0 and 1.
   const hills = (x, y, s, q) => { const X0 = Math.floor(x / s), Y0 = Math.floor(y / s), u = x / s - X0, v = y / s - Y0, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), n = (i, j) => rnd(X0 + i + q, Y0 + j + q * 3); return (n(0, 0) * (1 - a) + n(1, 0) * a) * (1 - b) + (n(0, 1) * (1 - a) + n(1, 1) * a) * b; };
@@ -40,8 +42,8 @@ const BelowMap = (() => {
 
   /* ---------- everything that stands still ---------- */
   function ground(t, w) {
-    const F = t.floor, L = LOOK[F], h = H, spots = [];
-    const made = layer(['map2', F, w, t.map.map(r => r.map(n => n ? n.type[0] + n.next : '-').join()).join('/')], w, h, c => {
+    look(t); const F = t.floor, L = LOOK[F], h = H, spots = [];
+    const made = layer(['map2', F, w, GAP, t.map.map(r => r.map(n => n ? n.type[0] + n.next : '-').join()).join('/')], w, h, c => {
       const N = w * h, open = new Uint8Array(N), hole = (x, y, rx, ry) => { for (let j = Math.max(0, Math.ceil(y - ry)); j <= Math.min(h - 1, y + ry); j++) for (let i = Math.max(0, Math.ceil(x - rx)); i <= Math.min(w - 1, x + rx); i++) if (((i - x) / rx) ** 2 + ((j - y) / ry) ** 2 <= 1 + (hills(i, j, 5, 3) - .5) * .3) open[j * w + i] = 1; };
       for (const l of ways(t, w)) l.forEach(([x, y], i) => i % 2 || hole(x, y, 8.5 + Math.sin(i / 9), 8)); t.map.forEach((row, r) => row.forEach((n, k) => n && r < LAST && hole(X(r, k, w), Y(r, k) + 1, 21, 18))); hole(w / 2, START, 34, 20); hole(w / 2, Y(LAST) + 10, 80, 50);
       // How far every point is from the edge, outside and inside.
@@ -69,10 +71,11 @@ const BelowMap = (() => {
         const [e, id, k] = cells(x, y, F === 1 ? 14 : 12, 0);
         if (d < deepAt) { const c0 = L.rock[Math.max(0, Math.min(3, Math.floor(d / deepAt * 4)))]; set(i, tone(c0, lit(e, k) * (F === 1 ? .5 : .85) + (id > .75 ? .35 : id < .2 ? -.35 : 0))); continue; }
         if (F === 0) { const c0 = L.deep[hills(x, y, 30, 1) > .55 ? 2 : hills(x, y, 22, 2) > .4 ? 1 : 0]; set(i, tone(c0, (e < .1 ? -.7 : k < -.5 ? .4 : 0))); if (rnd(x, y + 5) > .9985) spots.push([x, y]); continue; }
-        if (d < deepAt + 1.6) { set(i, F === 1 ? '#d8fff2' : '#5a1a24'); continue; } if (d < deepAt + 3.2) { set(i, F === 1 ? '#5fc4d0' : '#c8402f'); continue; }
-        // Water in the baths, lava under the boiler room.
+        if (d < deepAt + 1.6) { set(i, F === 1 ? '#d8fff2' : F === 3 ? '#4a3a5e' : '#5a1a24'); continue; } if (d < deepAt + 3.2) { set(i, F === 1 ? '#5fc4d0' : F === 3 ? '#2a2450' : '#c8402f'); continue; }
+        // Water in the baths, lava under the boiler room, and nothing but stars under the temple.
         const wave = Math.sin(x / 5 + Math.sin(y / 9) * 2) + Math.sin(y / 3.2 + Math.sin(x / 13) * 3), n = hills(x, y, 18, 6);
         if (F === 1) { set(i, wave > 1.72 ? '#8fe0e6' : wave > 1.45 ? '#3f9ab4' : L.deep[n > .6 ? 2 : n > .35 ? 1 : 0]); if (wave > 1.95) spots.push([x, y]); }
+        else if (F === 3) { const a = hills(x, y, 26, 6) + hills(x, y, 9, 4) * .3 + (bayer(x, y) - .5) * .1, q = rnd(x, y + 9); set(i, q > .992 ? '#fff' : q > .984 ? '#8f8fe0' : a > .92 ? '#7a4a9a' : a > .8 ? '#523a86' : a > .66 ? '#383078' : L.deep[a > .5 ? 2 : a > .34 ? 1 : 0]); if (q > .9965) spots.push([x, y]); }
         else { const crust = n + wave * .05; set(i, crust > .62 ? (e < .1 ? '#ff9a3c' : k < -.45 ? '#6d3340' : '#4a2230') : wave > 1.6 ? '#ffe07a' : crust > .5 ? '#ff6a2c' : crust > .3 ? '#f2502c' : '#ff8f38'); if (crust < .4 && wave > 1.8) spots.push([x, y]); }
       }
       g.putImageData(img, 0, 0);
@@ -82,6 +85,7 @@ const BelowMap = (() => {
         [[26, 22, p => { mushroomArt(p, 9, 20, 1.5); mushroomArt(p, 18, 20, 1.1, '#7fe0b0'); mushroomArt(p, 4, 20, .7, '#7fe0b0'); }, '#5fe0d8'], [24, 22, p => { mushroomArt(p, 12, 20, 1.4, '#e06a94'); mushroomArt(p, 5, 20, .8, '#e06a94'); mushroomArt(p, 19, 20, .7, '#f0a0c0'); }], [20, 18, p => { for (const [x, a, c] of [[5, 8, '#8fd8f0'], [10, 14, '#b99af5'], [15, 7, '#f5a3dc']]) p.poly([[x - 3, 16], [x - 3, 17 - a + 3], [x, 17 - a], [x + 3, 17 - a + 3], [x + 3, 16]], c).poly([[x, 16], [x, 17 - a], [x + 3, 17 - a + 3], [x + 3, 16]], tone(c, -1.2)); }, '#b99af5'], [22, 9, p => { p.rect(4, 3, 13, 3, '#efe2cc').rect(4, 5, 13, 1, '#c9b3a8'); for (const [x, y] of [[3, 2], [3, 6], [18, 2], [18, 6]]) p.ell(x, y, 2, 2, '#efe2cc', '#c9b3a8', '#fff8ea'); }]],
         [[26, 14, p => { p.ell(9, 8, 7, 4, '#4f9f5a', '#2f7a4a', '#93d070').poly([[9, 8], [16, 5], [16, 8]], null).ell(19, 10, 5, 3, '#5fb060', '#2f7a4a', '#a5dc80'); p.ell(9, 5, 3, 2.4, '#ff9ac0', '#d9608a', '#fff').ell(9, 4, 1.2, 1.2, '#ffe06a'); }], [22, 18, p => { p.ell(10, 12, 8, 5, '#ffd23c', '#e0982a', '#fff3b0').ell(7, 6, 4.5, 4.5, '#ffd23c', '#e0982a', '#fff3b0').rect(1, 6, 3, 2, '#f08030').set(6, 5, '#2a1530').line([[10, 11], [14, 13], [16, 10]], '#e0982a'); }], [20, 20, p => { for (const [x, a, c] of [[5, 9, '#7ad8f0'], [10, 16, '#c5fff5'], [15, 8, '#a5b0f5']]) p.poly([[x - 3, 18], [x - 3, 19 - a + 3], [x, 19 - a], [x + 3, 19 - a + 3], [x + 3, 18]], c).poly([[x, 18], [x, 19 - a], [x + 3, 19 - a + 3], [x + 3, 18]], tone(c, -1.2)); }, '#9af0ff'], [18, 15, p => { p.poly([[2, 11], [3, 5], [9, 1], [15, 5], [16, 11]], '#f5b3c5'); for (const x of [5, 9, 13]) p.line([[x, 4], [9, 12]], '#d9789a'); p.rect(6, 11, 7, 2, '#f5b3c5'); }]],
         [[22, 22, p => { for (let i = 0; i < 8; i++) { const a = i * .785; p.rect(Math.round(10 + Math.cos(a) * 8) - 1, Math.round(10 + Math.sin(a) * 8) - 1, 4, 4, '#b09fc0'); } p.ell(10.5, 10.5, 7, 7, '#b09fc0', '#7a6b92', '#e0d5ea').ell(10.5, 10.5, 2.6, 2.6, '#3a2036'); }], [24, 16, p => { for (const [x, y, r] of [[6, 10, 5], [13, 7, 6], [18, 11, 4.5]]) orb(p, x, y, r, r * .8, '#5a4a66', .08); p.dots([[9, 7], [14, 4], [16, 10], [5, 10]], '#ff9a4a').rect(11, 9, 3, 1, '#ffd05a'); }, '#ff8a3c'], [18, 24, p => { drum(p, 5, 5, 8, 17, '#c98a4c'); slab(p, 3, 3, 12, 4, '#e8b46a', 1); slab(p, 3, 18, 12, 4, '#b87333', 1); }]],
+        [[20, 26, p => { slab(p, 2, 20, 15, 5, '#b3906c', 1); p.ell(9.5, 15, 5, 6, '#ffd76a', '#d39a22', '#fff6c0').ell(9.5, 8, 4.6, 4, '#ffd76a', '#d39a22', '#fff6c0').poly([[5, 6], [5, 1], [8, 4]], '#ffd76a').poly([[14, 6], [14, 1], [11, 4]], '#d39a22').set(8, 8, '#3a2460').set(11, 8, '#3a2460').rect(6, 12, 8, 1, '#4a6fd0'); }, '#ffe08a'], [16, 20, p => { p.ell(8, 12, 6, 6, '#4a6fd0', '#2f3f8a', '#a5c0ff').rect(5, 3, 6, 4, '#4a6fd0').rect(4, 2, 8, 2, '#ffc93c').rect(3, 11, 11, 2, '#ffc93c'); }], [22, 18, p => { for (const [x, h, k] of [[4, 6, 0], [10, 10, 1], [16, 5, 0]]) p.rect(x - 1, 16 - h, 4, h, '#fff3dc').rect(x + 2, 16 - h, 1, h, '#cbb0a0').rect(x, 13 - h, 2, 3, '#ffc93c').set(x, 12 - h, '#ff8a3c'); }, '#ffd36a'], [26, 16, p => { drum(p, 3, 7, 9, 8, '#e0c08a'); slab(p, 1, 4, 13, 4, '#fbecc4', 1); pipe(p, 14, 9, 11, 6, '#e0c08a'); }]],
       ][F];
       for (let n = 0; n < 1100 && used.length < 20; n++) { const D = DECO[n % DECO.length], x = Math.round(rnd(n, F + 70) * w), y = Math.round(26 + rnd(n, F + 90) * (h - 50)); if (!free(x, y, D[0] / 2, D[1]) || used.some(([a, b]) => Math.hypot(a - x, b - y) < 31)) continue; used.push([x, y]); if (D[3]) glow(x, y - D[1] / 2, 19, D[3], .34); if (!(F === 1 && n % 4 < 2)) shadow(x, y, D[0] / 2 - 3); stand(catCache[`bmd${F}${n % DECO.length}`] ??= sculpt(...D.slice(0, 3)), x, y); }
       // Light falls out of every cave, and lamps hang on the walls.
@@ -95,7 +99,7 @@ const BelowMap = (() => {
   const dot = (x, y, c) => { box(x - 2, y - 1, 5, 4, '#4a2a2a'); box(x - 1, y - 2, 3, 6, '#4a2a2a'); box(x - 1, y - 1, 3, 4, tone(c, -1)); box(x - 1, y - 1, 3, 3, c); box(x - 1, y - 1, 2, 1, '#fffbe0'); };
   function paint(cv, t, can, clock, walk) {
     const g = cv.getContext('2d'), w = cv.width, L = LOOK[t.floor], old = V.g, two = Math.floor(clock * 2.6), still = ground(t, w); V.g = g; g.imageSmoothingEnabled = false; g.drawImage(still, 0, 0);
-    still.spots.forEach(([x, y], i) => { const u = (clock * .5 + rnd(i, 7)) % 1; if (t.floor === 1) { if (u < .4) box(x - 2, y, 2 + u * 8, 1, '#e8ffff'); } else if (t.floor === 2) { if (u < .5) { const r = u < .35 ? 1 : 2; disc(x, y - r, r, '#fff0a0'); } } else if (u < .5) { box(x, y - u * 8, 1, 1, '#e8ff9a'); } });
+    still.spots.forEach(([x, y], i) => { const u = (clock * .5 + rnd(i, 7)) % 1; if (t.floor === 1) { if (u < .4) box(x - 2, y, 2 + u * 8, 1, '#e8ffff'); } else if (t.floor === 3) { if (u < .5) { const r = u < .12 || u > .38 ? 1 : 2; box(x - r, y, r * 2 + 1, 1, '#fff'); box(x, y - r, 1, r * 2 + 1, '#fff'); } } else if (t.floor === 2) { if (u < .5) { const r = u < .35 ? 1 : 2; disc(x, y - r, r, '#fff0a0'); } } else if (u < .5) { box(x, y - u * 8, 1, 1, '#e8ff9a'); } });
     const live = new Set(), reach = (r, c) => { const k = r + ':' + c; if (live.has(k)) return; live.add(k); t.map[r][c].next.forEach(m => reach(r + 1, m)); }; can.forEach(c => reach(t.row + 1, c));
     const trail = t.way || [], steps = (l, from, to, col) => { for (let i = from; i < l.length - to; i += 7) dot(Math.round(l[i][0]), Math.round(l[i][1]) + 2, col(Math.floor(i / 7))); };
     for (let r = 0; r <= t.row; r++) if (trail[r] != null && (r === 0 || trail[r - 1] != null)) steps(wayTo(r - 1, trail[r - 1] ?? 0, trail[r], w), 20, 17, () => '#f0c8d0');
@@ -112,5 +116,5 @@ const BelowMap = (() => {
     let bx = t.row < 0 ? w / 2 : X(t.row, t.col, w), by = t.row < 0 ? START : Y(t.row, t.col), up = two % 2; if (walk) { const l = wayTo(t.row, t.col, walk.c, w), k = l[Math.min(l.length - 1, Math.floor(walk.u * l.length))]; bx = k[0]; by = k[1]; up = Math.round(Math.abs(Math.sin(walk.u * 12.6)) * 5); }
     shadow(bx, by + 14, 14); put(portrait('balou'), Math.round(bx) - 18, Math.round(by) - 21 - up); V.g = old;
   }
-  return { X, Y, H, ground, paint };
+  return { X, Y, look, ground, paint };
 })();

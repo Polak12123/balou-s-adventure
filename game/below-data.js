@@ -82,7 +82,7 @@ const SIDES = { devious: '#b79be0', playful: '#8fd07a', sweet: '#f7a8c4', junk: 
 // They repeat their moves in order. from: where the list starts again. rage: a second list, below half Health.
 // Moves: hit, times, guard (Defense), all (guard for everyone), bold, wet, dizzy, steal, give [card, how many], eat (cards from your deck, until it is defeated),
 //   call (a helper), drain (heals itself), flee, sleep, wind (gets ready; deal that much damage this turn and it stumbles).
-// Traits: spikes, flutter (the first hit every turn misses), bounce (Defense after every hit), wakes, again (gets up once), grow (stronger every turn), pop (always loses 1).
+// Traits: spikes, flutter (the first hit every turn misses), bounce (Defense after every hit), wakes, again (gets up once), cap (loses at most this part of its Health in a turn), grow (stronger every turn), pop (always loses 1).
 const FOES = {
   mouse:    { name: 'Cellar mouse', hp: [9, 11], moves: [{ hit: 3 }, { hit: 2, bold: 1 }] },
   goose:    { name: 'Goose', hp: [24, 28], moves: [{ hit: 6 }, { hit: 3, times: 2 }, { hit: 5, guard: 5 }] },
@@ -101,33 +101,53 @@ const FOES = {
   bubble:   { name: 'Soap bubble', hp: [3, 3], pop: 1, moves: [{ guard: 7, all: 1 }, { hit: 6 }], about: 'Loses only 1 with every hit' },
   bat:      { name: 'Towel bat', hp: [32, 36], flutter: 1, moves: [{ hit: 8, drain: 8 }, { hit: 5, times: 2 }], about: 'The first hit every turn misses' },
 
+  eel:      { name: 'Electric eel', hp: [38, 42], moves: [{ hit: 9, dizzy: 1 }, { hit: 4, times: 3 }, { hit: 7, guard: 7 }] },
+  sponge:   { name: 'Grumpy sponge', hp: [44, 50], moves: [{ hit: 6, drain: 10 }, { hit: 13, wet: 1 }, { guard: 12, bold: 1 }], about: 'Soaks itself full of Health again' },
+  shark:    { name: 'Wind-up shark', hp: [42, 46], moves: [{ wind: 15 }, { hit: 21 }, { hit: 6, times: 2 }], about: 'Deal enough damage while it winds up, and it stops' },
+
   toaster:  { name: 'Angry toaster', hp: [56, 62], moves: [{ wind: 18, guard: 6 }, { hit: 13, times: 2 }, { hit: 10 }], about: 'Deal enough damage while it heats up, and the toast burns' },
   alarm:    { name: 'Alarm clock', hp: [60, 66], moves: [{ hit: 6 }, { wind: 22 }, { hit: 28, dizzy: 2 }], about: 'Deal enough damage before it rings, and it forgets to' },
   ember:    { name: 'Ember', hp: [30, 34], grow: 2, moves: [{ hit: 7 }, { hit: 3, times: 2 }], about: 'Gets stronger every turn. Be quick' },
   dryer:    { name: 'Hair dryer', hp: [58, 64], moves: [{ hit: 6, times: 2, give: ['hairball', 1] }, { hit: 16, dizzy: 1 }, { guard: 14, bold: 2 }] },
   tick:     { name: 'Flea circus', hp: [46, 50], moves: [{ give: ['flea', 1], hit: 8 }, { hit: 3, times: 5 }, { hit: 10, guard: 8 }], about: 'Fleas stay in your cards for the rest of the fight' },
 
-  raccoon:  { name: 'Raccoon', hp: [68, 74], big: true, moves: [{ hit: 9, steal: 8 }, { bold: 2, guard: 9 }, { hit: 5, times: 3 }] },
-  gander:   { name: 'Angry gander', hp: [64, 70], big: true, moves: [{ bold: 2 }, { hit: 12 }, { hit: 4, times: 3 }] },
-  possum:   { name: 'Possum', hp: [44, 48], big: true, again: 1, moves: [{ hit: 10 }, { hit: 6, guard: 8 }, { hit: 7, times: 2 }], about: 'Plays dead, then gets up once more' },
-  swan:     { name: 'The swan', hp: [112, 120], big: true, moves: [{ hit: 8, times: 2 }, { bold: 3, guard: 12 }, { hit: 18, dizzy: 1 }] },
-  octopus:  { name: 'Plumbing octopus', hp: [118, 126], big: true, moves: [{ hit: 3, times: 6 }, { wet: 2, give: ['cobweb', 2], hit: 8 }, { guard: 14, bold: 1 }, { hit: 20 }], about: 'Has more arms than is fair' },
-  robovac:  { name: 'Robot vacuum', hp: [150, 160], big: true, moves: [{ hit: 16 }, { eat: 3, guard: 14 }, { hit: 7, times: 3 }, { bold: 2, guard: 10 }], about: 'Sucks up cards. Defeat it to get them back' },
-  mecha:    { name: 'Wind-up mouse', hp: [140, 150], big: true, grow: 1, moves: [{ hit: 12 }, { hit: 5, times: 3 }, { wind: 30, guard: 10 }, { hit: 30 }], about: 'Gets stronger every turn. Hit it hard while it winds up' },
+  iron:     { name: 'Flat iron', hp: [58, 64], moves: [{ hit: 15 }, { guard: 12, bold: 2 }, { hit: 8, times: 2 }] },
+  kettle:   { name: 'Whistling kettle', hp: [54, 60], moves: [{ hit: 9, guard: 8 }, { wind: 20 }, { hit: 25, wet: 2 }], about: 'Deal enough damage before it boils, and it cools down' },
+  fan:      { name: 'Old fan', hp: [50, 56], flutter: 1, moves: [{ eat: 2, hit: 9 }, { hit: 4, times: 4 }, { hit: 15 }], about: 'Blows your cards away and the first hit every turn misses' },
+  bulb:     { name: 'Hot bulb', hp: [36, 40], grow: 1, moves: [{ hit: 8, dizzy: 1 }, { hit: 11 }], about: 'Glows brighter and stronger every turn' },
+
+  raccoon:  { name: 'Raccoon', hp: [76, 83], big: true, moves: [{ hit: 10, steal: 8 }, { bold: 2, guard: 9 }, { hit: 6, times: 3 }] },
+  gander:   { name: 'Angry gander', hp: [72, 78], big: true, moves: [{ bold: 2 }, { hit: 14 }, { hit: 4, times: 3 }] },
+  possum:   { name: 'Possum', hp: [49, 54], big: true, again: 1, moves: [{ hit: 12 }, { hit: 7, guard: 8 }, { hit: 8, times: 2 }], about: 'Plays dead, then gets up once more' },
+  swan:     { name: 'The swan', hp: [125, 134], big: true, moves: [{ hit: 9, times: 2 }, { bold: 3, guard: 12 }, { hit: 21, dizzy: 1 }] },
+  octopus:  { name: 'Plumbing octopus', hp: [132, 141], big: true, moves: [{ hit: 3, times: 6 }, { wet: 2, give: ['cobweb', 2], hit: 9 }, { guard: 14, bold: 1 }, { hit: 23 }], about: 'Has more arms than is fair' },
+  robovac:  { name: 'Robot vacuum', hp: [180, 192], big: true, moves: [{ hit: 19 }, { eat: 3, guard: 14 }, { hit: 8, times: 3 }, { bold: 2, guard: 10 }], about: 'Sucks up cards. Defeat it to get them back' },
+  mecha:    { name: 'Wind-up mouse', hp: [168, 180], big: true, grow: 1, moves: [{ hit: 14 }, { hit: 6, times: 3 }, { wind: 36, guard: 10 }, { hit: 36 }], about: 'Gets stronger every turn. Hit it hard while it winds up' },
+
+  turtle:   { name: 'Snapping turtle', hp: [118, 126], big: true, spikes: 2, moves: [{ guard: 18, bold: 1 }, { hit: 18 }, { hit: 7, times: 2 }, { wind: 24, guard: 10 }, { hit: 28 }], about: 'Every hit on his shell hurts Balou too' },
+  sewing:   { name: 'The sewing machine', hp: [175, 187], big: true, moves: [{ hit: 4, times: 5 }, { give: ['cobweb', 3], guard: 14 }, { hit: 23 }, { hit: 11, bold: 2 }], about: 'Leaves threads all over your cards' },
+  sphinx:   { name: 'The stone guardian', hp: [240, 250], big: true, moves: [{ guard: 24, bold: 2 }, { hit: 24 }, { hit: 9, times: 3 }, { wind: 50, guard: 10 }, { hit: 50 }], about: 'Has not moved in a thousand years. Until now' },
+  twin:     { name: 'The shadow twin', hp: [205, 215], big: true, flutter: 1, moves: [{ hit: 11, times: 2 }, { hit: 7, times: 4 }, { dizzy: 2, guard: 18 }, { hit: 30 }], about: 'Moves just like Balou. The first hit every turn misses' },
 
   gosling:  { name: 'Gosling', hp: [12, 14], moves: [{ hit: 3 }, { guard: 4, all: 1 }] },
   bulldog:  { name: 'Old bulldog', hp: [125, 125], big: true, moves: [{ hit: 10, dizzy: 1 }, { guard: 14, bold: 2 }, { hit: 6, times: 3 }, { wind: 24 }, { hit: 24 }], about: 'When he crouches, hit him hard enough and he falls over' },
   mother:   { name: 'Mother goose', hp: [98, 98], big: true, moves: [{ hit: 11 }, { call: 'gosling', guard: 8 }, { hit: 5, times: 3 }], rage: [{ hit: 16 }, { hit: 6, times: 3 }, { bold: 2, call: 'gosling' }], about: 'Calls her goslings. Very cross below half Health' },
   washer:   { name: 'The washing machine', hp: [215, 215], big: true, moves: [{ eat: 4, wet: 2 }, { hit: 6, times: 3 }, { hit: 12, give: ['hairball', 2] }, { wind: 34, guard: 12 }, { hit: 9, times: 4 }], about: 'Washes your cards. The spin comes after the wind-up' },
   croc:     { name: 'Bathtub crocodile', hp: [225, 225], big: true, moves: [{ hit: 15 }, { hit: 8, times: 2, wet: 2 }, { wind: 32 }, { hit: 38 }], rage: [{ hit: 10, times: 2, drain: 10 }, { wind: 32, guard: 12 }, { hit: 40 }], about: 'Do not let that mouth close' },
-  vacuum:   { name: 'The vacuum cleaner', hp: [330, 330], big: true, moves: [{ eat: 3, hit: 12 }, { hit: 7, times: 4 }, { wind: 45, guard: 16 }, { hit: 44 }, { give: ['hairball', 2], bold: 2 }], rage: [{ hit: 10, times: 3 }, { eat: 4, bold: 2 }, { wind: 50, guard: 16 }, { hit: 48 }], about: 'The loudest thing in the world' },
-  boiler:   { name: 'The old boiler', hp: [320, 320], big: true, grow: 1, moves: [{ hit: 17 }, { call: 'ember', guard: 14 }, { hit: 6, times: 4 }, { wind: 45 }, { hit: 36, wet: 2 }], about: 'The pressure rises every turn' },
+  vacuum:   { name: 'The vacuum cleaner', hp: [330, 330], big: true, moves: [{ eat: 3, hit: 11 }, { hit: 6, times: 4 }, { wind: 45, guard: 16 }, { hit: 40 }, { give: ['hairball', 2], bold: 2 }], rage: [{ hit: 9, times: 3 }, { eat: 4, bold: 2 }, { wind: 50, guard: 16 }, { hit: 43 }], about: 'The loudest thing in the world' },
+  boiler:   { name: 'The old boiler', hp: [320, 320], big: true, grow: 1, moves: [{ hit: 15 }, { call: 'ember', guard: 14 }, { hit: 5, times: 4 }, { wind: 45 }, { hit: 32, wet: 2 }], about: 'The pressure rises every turn' },
+  ratking:  { name: 'The rat king', hp: [118, 118], big: true, moves: [{ hit: 9, steal: 10 }, { call: 'mouse', guard: 8 }, { hit: 4, times: 4 }, { bold: 3, guard: 10 }, { hit: 16 }], about: 'Taxes everybody, and his mice always come when he calls' },
+  drain:    { name: 'The thing in the drain', hp: [225, 225], big: true, moves: [{ give: ['hairball', 2], hit: 10 }, { hit: 6, times: 3 }, { eat: 3, guard: 16 }, { hit: 24, dizzy: 1 }], rage: [{ hit: 9, times: 3 }, { give: ['hairball', 2], bold: 2 }, { hit: 28, drain: 14 }], about: 'Nobody ever cleaned the drain. It grew' },
+  dragon:   { name: 'The pipe dragon', hp: [325, 325], big: true, moves: [{ hit: 16 }, { hit: 6, times: 4 }, { wind: 45, guard: 14 }, { hit: 40, wet: 1 }, { guard: 20, bold: 2 }], rage: [{ hit: 8, times: 4 }, { wind: 50, guard: 14 }, { hit: 45 }], about: 'All the pipes of the house, and they are angry' },
+  firstcat: { name: 'The First Cat', hp: [520, 520], big: true, again: 1, cap: .3, moves: [{ hit: 20, dizzy: 1 }, { hit: 7, times: 4 }, { bold: 2, guard: 24 }, { wind: 65, guard: 14 }, { hit: 58 }], rage: [{ hit: 10, times: 3 }, { hit: 20, drain: 30 }, { give: ['cobweb', 3], bold: 2 }, { hit: 36 }], about: 'Loses at most 30% of its Health a turn, and gets up once more' },
 };
-// Three floors. Every floor has nine rooms, and the ninth is the boss.
+// Three long floors and a short last one, as in the great card dungeons. rooms: how many, and the last one is the boss. hp and hit: how much stronger everybody is there than in the list above. deep: how much more on every next level. path: a floor without choices.
+// The third boss opens the next level. The last floor is for those who dare.
 const FLOORS = [
-  { name: 'The cellar', easy: [['goose'], ['squirrel', 'squirrel'], ['mouse', 'mouse', 'mouse'], ['magpie'], ['moth']], hard: [['sleeper'], ['hedgehog'], ['dog'], ['spider'], ['magpie', 'squirrel'], ['goose', 'mouse'], ['moth', 'moth']], elite: ['raccoon', 'gander', 'possum'], boss: ['bulldog', 'mother'] },
-  { name: 'The old baths', easy: [['cloud'], ['duck'], ['frog'], ['bat'], ['crab']], hard: [['duck', 'bubble'], ['crab', 'bubble'], ['cloud', 'spider'], ['frog', 'moth'], ['bat', 'bat'], ['duck', 'duck']], elite: ['swan', 'octopus'], boss: ['washer', 'croc'] },
-  { name: 'The boiler room', easy: [['toaster'], ['alarm'], ['dryer'], ['ember', 'ember']], hard: [['toaster', 'ember'], ['alarm', 'bat'], ['tick', 'ember'], ['dryer', 'cloud'], ['ember', 'ember', 'ember'], ['toaster', 'bubble']], elite: ['robovac', 'mecha'], boss: ['vacuum', 'boiler'] },
+  { name: 'The cellar', hp: 1, hit: 1, deep: .007, rooms: 16, easy: [['goose'], ['squirrel', 'squirrel'], ['mouse', 'mouse', 'mouse'], ['magpie'], ['moth']], hard: [['sleeper'], ['hedgehog'], ['dog'], ['spider'], ['magpie', 'squirrel'], ['goose', 'mouse'], ['moth', 'moth'], ['squirrel', 'mouse', 'mouse'], ['hedgehog', 'mouse']], elite: ['raccoon', 'gander', 'possum'], boss: ['bulldog', 'mother', 'ratking'] },
+  { name: 'The old baths', hp: 1.2, hit: 1.15, deep: .004, rooms: 16, easy: [['cloud'], ['duck'], ['frog'], ['bat'], ['crab'], ['eel'], ['shark']], hard: [['duck', 'bubble'], ['crab', 'bubble'], ['cloud', 'spider'], ['frog', 'moth'], ['bat', 'bat'], ['duck', 'duck'], ['sponge', 'bubble'], ['eel', 'duck'], ['shark', 'bat'], ['sponge', 'eel']], elite: ['swan', 'octopus', 'turtle'], boss: ['washer', 'croc', 'drain'] },
+  { name: 'The boiler room', hp: 1.4, hit: 1.3, rooms: 16, easy: [['toaster'], ['alarm'], ['dryer'], ['ember', 'ember'], ['iron'], ['kettle'], ['fan']], hard: [['toaster', 'ember'], ['alarm', 'bat'], ['tick', 'ember'], ['dryer', 'cloud'], ['ember', 'ember', 'ember'], ['toaster', 'bubble'], ['iron', 'bulb'], ['fan', 'tick'], ['kettle', 'ember'], ['bulb', 'bulb']], elite: ['robovac', 'mecha', 'sewing'], boss: ['vacuum', 'boiler', 'dragon'] },
+  { name: 'The First Temple', hp: 1, hit: 1.1, deep: .008, path: ['rest', 'shop', 'elite', 'boss'], elite: ['sphinx', 'twin'], boss: ['firstcat'] },
 ];
 
 /* ---------- lucky charms: they work until the end of the run ---------- */

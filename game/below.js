@@ -95,8 +95,8 @@ const Below = (() => {
   /* ---------- the top bar ---------- */
   function top() {
     const t = T(); if (!t) return `<div class="btitle"><b>Nine Lives Below</b></div>${btn('leave', 'Back', 'small')}`;
-    const pips = Array.from({ length: ROWS }, (_, i) => `<i class="${i < t.row ? 'done' : i === t.row ? 'now' : ''} ${i === ROWS - 1 ? 'last' : ''}"></i>`).join('');
-    return `<div class="btitle"><b>${FLOORS[t.floor].name}</b><span class="pips" aria-label="Room ${Math.max(0, t.row + 1)} of ${ROWS}">${pips}</span></div>
+    const pips = Array.from({ length: t.map.length }, (_, i) => `<i class="${i < t.row ? 'done' : i === t.row ? 'now' : ''} ${i === t.map.length - 1 ? 'last' : ''}"></i>`).join('');
+    return `<div class="btitle"><b>${FLOORS[t.floor].name}</b><span class="pips" aria-label="Room ${Math.max(0, t.row + 1)} of ${t.map.length}">${pips}</span></div>
       <span class="stat hpstat" aria-label="Health">${sg('health')}${HP()}<small>/${t.max}</small></span><span class="stat" aria-label="Coins">${sg('coins')}${t.fish}</span><button class="stat" data-b="deck" aria-label="Balou's bag: cards, charms and finds">${sg('bag')}${t.bag.length}</button>`;
   }
 
@@ -113,10 +113,10 @@ const Below = (() => {
   /* ---------- the map: a cut through the ground, from the stairs at the top down to the boss ---------- */
   let mapCv = null, mapAt = -1, walk = null;
   function mapView() {
-    const t = T(), can = reachable(t), best = bestNode(t, can), w = V.w, px = V.css, flap = atFlap(t), cv = mapCv = document.createElement('canvas'); cv.width = w; cv.height = BelowMap.H; BelowMap.paint(cv, t, can, clock, walk); mapAt = -1;
+    const t = T(), can = reachable(t), best = bestNode(t, can), w = V.w, px = V.css, flap = atFlap(t), cv = mapCv = document.createElement('canvas'); cv.width = w; const high = cv.height = BelowMap.look(t); BelowMap.paint(cv, t, can, clock, walk); mapAt = -1;
     const nodes = walk ? '' : can.map(k => { const n = t.map[t.row + 1][k], bs = n.type === 'boss', x = BelowMap.X(t.row + 1, k, w) * px, y = BelowMap.Y(t.row + 1, k) * px; return `<button class="mnode ${bs ? 'big' : ''}" data-node="${k}" style="left:${x}px;top:${y}px" aria-label="${NAMES[n.type]}">${k === best && can.length > 1 ? mark() : ''}<span>${bs ? FOES[t.boss].name : NAMES[n.type]}</span></button>`; }).join('');
     const loot = t.bag.length || t.fish, kinds = t.row < 0 ? 'Pick a way down.' : loot ? `At risk: ${plural(t.bag.length, 'find')}, ${plural(t.fish, 'coin')}` : 'Nothing to lose yet.';
-    return { html: `<div class="bmap"><div class="mapin" style="height:${BelowMap.H * px}px">${nodes}</div></div><div class="mapbar">${says || `<p>${kinds}</p>`}<div class="row"><span class="risk">${says ? kinds : ''}</span>${t.row < 0 && !t.floor ? btn('undo', 'Leave') : btn('gohome', flap ? 'Go home' : 'Slip out')}</div></div>`, after: () => { cv.style.width = w * px + 'px'; $('.mapin').prepend(cv); const m = $('.bmap'); m.style.bottom = $('.mapbar').offsetHeight + 'px'; m.scrollTop = t.row < 0 ? 0 : BelowMap.Y(t.row) * px - m.clientHeight * .3; } };
+    return { html: `<div class="bmap"><div class="mapin" style="height:${high * px}px">${nodes}</div></div><div class="mapbar">${says || `<p>${kinds}</p>`}<div class="row"><span class="risk">${says ? kinds : ''}</span>${t.row < 0 && !t.floor ? btn('undo', 'Leave') : btn('gohome', flap ? 'Go home' : 'Slip out')}</div></div>`, after: () => { cv.style.width = w * px + 'px'; $('.mapin').prepend(cv); const m = $('.bmap'); m.style.bottom = $('.mapbar').offsetHeight + 'px'; m.scrollTop = t.row < 0 ? 0 : BelowMap.Y(t.row) * px - m.clientHeight * .3; } };
   }
   // Balou walks to the room first, then it opens.
   function walkTo(c) {
@@ -167,7 +167,7 @@ const Below = (() => {
     deck: t => panel("Balou's bag", `${t.charms.length ? `<p><b>Lucky charms</b></p>${t.charms.map(c => `<p class="got">${pic(charmPic(c))} <span><b>${CHARMS[c].name}.</b> ${charmText(c)}${c === 'number' ? `. Next: ${9 - t.count % 9}` : ''}</span></p>`).join('')}` : ''}${t.treats.length ? `<p><b>Treats</b></p><div class="treats inbag">${treatButtons(t)}</div>` : ''}${t.rules.length ? `<p><b>House rules</b></p>${RULES.filter(r => t.rules.includes(r.id)).map(r => `<p>${r.name}. ${r.text}.</p>`).join('')}` : ''}${t.bag.length ? `<p><b>Finds, at risk until he is home</b></p><div class="grid">${G.findBoxes(t.bag)}</div>` : ''}<p><b>${t.deck.length} cards</b></p><div class="bcards">${sorted(t).map((c, i) => card(c, `data-see="${i}"`, '', false, look === `see:${i}` ? 'on' : '')).join('')}</div>${aboutAny('see', sorted(t))}<p class="small">Play a <b class="devious">devious</b>, a <b class="playful">playful</b> and a <b class="sweet">sweet</b> card in one turn for a Full Balou: 1 energy and 1 card.</p>${btn('close', 'Back', 'go wide')}`, 'tall'),
   };
   function moveText(e, m) {
-    if (m.stun) return 'stunned, does nothing'; const t = T(), hp = hpScale(t.depth);
+    if (m.stun) return 'stunned, does nothing'; const t = T(), hp = hpScale(t);
     return [m.hit && `attack for ${foeHit(t, e, m)}${m.times ? `, ${m.times} times` : ''}`, m.guard && `${Math.round(m.guard * hp)} Defense${m.all ? ' for everyone' : ''}`, m.bold && `${m.bold} Strength`, m.wet && 'make Balou wet, so he gets 25% less Defense', m.dizzy && 'make Balou dizzy, so he deals 25% less damage', m.steal && 'steal coins', m.give && `put ${plural(m.give[1], CARDS[m.give[0]].name.toLowerCase())} in his cards`, m.eat && `take ${m.eat} of his cards until it is defeated`, m.call && `call a ${FOES[m.call].name.toLowerCase()}`, m.drain && 'heal itself', m.flee && 'get away', m.sleep && 'sleep', m.wind && `get ready for something big. Deal ${Math.max(0, windAt(t, e) - e.took)} more damage this turn to stop it`].filter(Boolean).join(', ');
   }
   function meetView(t) {

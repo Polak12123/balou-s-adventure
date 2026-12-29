@@ -13,12 +13,12 @@ const RARITY = [
 const PIECE_PRICE = [0, 150, 300, 600, 1200, 0];   // gold coins for one piece, by rarity. 0: not for sale, so godlike pieces can only be found
 const TRADE_UP_TO = 4;   // three pieces of one rarity become one piece of the next, up to legendary. Godlike can only be found.
 // Chance of each rarity, better the further Balou gets. Before luck. The numbers are weights and need not add up to 100.
-const ODDS = [[62, 27, 8, 2.5, .5, .03], [54, 30, 11, 4, 1, .06], [45, 32, 15, 6, 2, .1], [36, 32, 20, 9, 3, .2], [26, 32, 24, 13, 5, .4]];
+const ODDS = [[62, 27, 8, 2.5, .5, .03], [54, 30, 11, 4, 1, .06], [45, 32, 15, 6, 2, .1], [36, 32, 20, 9, 3, .2], [26, 32, 24, 13, 5, .4], [18, 30, 26, 17, 8, .8]];
 
-const SLOTS = [['wall', 'Walls'], ['rug', 'Rugs'], ['bed', 'Beds'], ['corner', 'Climbing'], ['plant', 'Plants'], ['art', 'Wall decor'], ['toy', 'Toys'], ['collar', 'Collars'], ['cape', 'Hats'], ['wear', 'Wearables'], ['boots', 'Boots'], ['food', 'Food']];
+const SLOTS = [['wall', 'Walls'], ['rug', 'Rugs'], ['bed', 'Beds'], ['corner', 'Climbing'], ['plant', 'Plants'], ['art', 'Wall decor'], ['toy', 'Toys'], ['collar', 'Collars'], ['cape', 'Hats'], ['wear', 'Wearables'], ['boots', 'Boots'], ['weapon', 'Weapons'], ['food', 'Food']];
 // The slot 'cape' holds the hats. It keeps its old name so that older saves still work.
 const CAN_BE_EMPTY = ['corner', 'plant', 'art', 'collar', 'cape', 'wear', 'boots'];
-const GEAR = ['collar', 'cape', 'wear', 'boots'];
+const GEAR = ['collar', 'cape', 'wear', 'boots', 'weapon'];
 // Items with r: -1 belong to Balou from the start.
 const ITEMS = [
   ['wall', 'teal', 'Teal', -1], ['wall', 'berry', 'Berry dots', 0], ['wall', 'honey', 'Honey stripes', 1], ['wall', 'forest', 'Forest', 1], ['wall', 'stars', 'Starry night', 2], ['wall', 'aurora', 'Northern lights', 3], ['wall', 'palace', 'Golden palace', 4], ['wall', 'galaxy', 'Galaxy', 5],
@@ -32,6 +32,7 @@ const ITEMS = [
   ['cape', 'partyhat', 'Party hat', 0], ['cape', 'strawhat', 'Straw hat', 1], ['cape', 'wizard', 'Wizard hat', 2], ['cape', 'piratehat', 'Pirate hat', 3], ['cape', 'crown', 'Crown of Nine Lives', 4], ['cape', 'halo', 'Halo of the First Cat', 5],
   ['wear', 'bandana', 'Red bandana', 0], ['wear', 'sweater', 'Christmas sweater', 1], ['wear', 'raincoat', 'Yellow raincoat', 2], ['wear', 'mooncape', 'Moonlight cape', 3], ['wear', 'armour', "Knight's armour", 4], ['wear', 'wings', 'Wings of the First Cat', 5],
   ['boots', 'socks', 'Woolly socks', 0], ['boots', 'rainboots', 'Rain boots', 1], ['boots', 'booties', 'Leather booties', 2], ['boots', 'moonboots', 'Moon boots', 3], ['boots', 'thunder', 'Thunder paws', 4], ['boots', 'cloudboots', 'Cloud steps', 5],
+  ['weapon', 'woodsword', 'Wooden sword', 0], ['weapon', 'rod', 'Fishing rod', 1], ['weapon', 'pan', 'Frying pan', 2], ['weapon', 'rapier', 'Silver rapier', 3], ['weapon', 'trident', 'Storm trident', 4], ['weapon', 'fang', 'Blade of the First Cat', 5],
   ['food', 'kibble', 'Kibble', -1], ['food', 'sardine', 'Sardine', 0], ['food', 'tuna', 'Tuna steak', 1], ['food', 'chicken', 'Roast chicken', 2], ['food', 'shrimp', 'Shrimp feast', 3], ['food', 'cake', 'Golden fish cake', 4], ['food', 'stardust', 'Stardust salmon', 5],
 ].map(([slot, id, name, r]) => ({ slot, id, name, r }));
 // ---------- What upgrades do in Nine Lives Below. The numbers grow with every level, and nothing is ever lost on the way up. ----------
@@ -46,15 +47,22 @@ const GEAR_POWER = {
   wear: { base: { tangle: 3 }, adds: [{}, { purr: 2 }, { block: 4 }, { dodge: 1 }, { disarm: 4 }, { again: 1 }] },
   boots: { base: { hit: 4 }, adds: [{}, { charm: 1 }, { block: 3 }, { draw: 1 }, { storm: 2 }, { air: 1 }] },
 };
-const GEAR_STR = .012, GEAR_WAIT = [6, 5, 5, 4, 4, 4];
+// The weapon hits one opponent, harder with every level of the slot. Any weapon he has can be picked, and every one does its own thing on top:
+// quick: ready that many turns sooner. tangle, block, dizzy, energy: as on the cards. times: hits that often, each for a part of the damage. sweep: hits everyone.
+// finish: double damage below half health, and ready again at once if it defeats somebody.
+const WEAPON = { hit: 9, wait: [5, 4, 4, 3, 3, 3], woodsword: { quick: 1 }, rod: { tangle: 4 }, pan: { block: 5, dizzy: 1 }, rapier: { times: 3, part: .5 }, trident: { sweep: 1, energy: 1 }, fang: { finish: 1 } };
+const GEAR_STR = .017, GEAR_WAIT = [6, 5, 5, 4, 4, 4];
 const ADD_TEXT = { tangle: n => `tangle everyone for ${n}`, block: n => `${n} defense`, heal: n => `heal ${n}`, hit: n => `attack everyone for ${n}`, dizzy: () => 'everyone gets dizzy (25% less damage)', charm: () => 'everyone is exposed (takes 50% more damage)', draw: n => `draw ${n}`, energy: n => `${n} energy`, bold: n => `${n} strength`, dodge: () => 'the next hit misses', purr: n => `${n} purr`, disarm: n => `take all their defense, and ${n} on top`, again: () => 'all his other gear is ready again',
   befriend: n => `one ordinary opponent leaves, a big one takes ${n} damage`, royal: n => `draw ${n} and get energy for your whole hand`, storm: n => `attack everyone for ${n} per card in your hand`, copy: () => 'copy your whole hand', air: () => 'nothing can hit Balou until his next turn' };
-const addsText = k => Object.keys(ADD_TEXT).filter(x => k[x]).map(x => ADD_TEXT[x](k[x])).join(', ');
+const weaponText = k => `attack ${k.sweep ? 'everyone' : 'one opponent'} for ${k.hit}${k.times ? `, ${k.times} times` : ''}${k.trick.tangle ? ` and tangle it for ${k.tangle}` : ''}${k.trick.block ? `, get ${k.block} defense and make it dizzy` : ''}${k.energy ? ', and get 1 energy' : ''}${k.finish ? '. Double below half health, and ready again if it defeats somebody' : ''}`;
+// What makes a weapon different from the others, in words.
+const TRICK_TEXT = { woodsword: 'Light: ready again 1 turn sooner', rod: 'Also tangles the opponent', pan: 'Also gives defense and makes the opponent dizzy', rapier: 'Hits 3 times, each for half the damage', trident: 'Storm: hits everyone and gives 1 energy', fang: 'Last pounce: double damage below half health, and ready again at once if it defeats somebody' };
+const addsText = k => k.slot === 'weapon' ? weaponText(k) : Object.keys(ADD_TEXT).filter(x => k[x]).map(x => ADD_TEXT[x](k[x])).join(', ');
 // Legendary and godlike items each have a power that nothing else in the game has, and it grows too. p goes from 0 at level 1 to 1 at level 100.
 const SPECIAL = {
   palace: ['Thick walls', p => ({ keep: 40 + 30 * p })], sunrug: ['Sunbeam', p => ({ sun: 2 + 2 * p })], ship: ['Treasure hunt', p => ({ plunder: 1 + p })], tower: ['High ground', p => ({ perch: 1 + .75 * p })], lifetree: ['Full bloom', p => ({ bloom: 60 + 60 * p })],
   golden: ['Golden touch', p => ({ gold: 60 + 90 * p })], star: ['Wish', p => ({ wish: 2 + Math.floor(p * 2) })], galaxy: ['Time stands still', p => ({ still: 1 + .5 * p })], cloudbed: ['Nine lives', p => ({ revive: 40 + 60 * p })],
-  heartcollar: ['Make a friend'], crown: ['Royal order'], armour: ['Disarm'], wings: ['Second wind'], thunder: ['Thunder'], halo: ['The First Cat'], cloudboots: ['Walk on air'], stardust: ['Perfect day'],
+  heartcollar: ['Make a friend'], crown: ['Royal order'], armour: ['Disarm'], wings: ['Second wind'], thunder: ['Thunder'], halo: ['The First Cat'], cloudboots: ['Walk on air'], trident: ['Storm'], fang: ['Last pounce'], stardust: ['Perfect day'],
 };
 const BONUS = {};   // gifts from friends, see friends.js
 const round = n => Math.round(n * 10) / 10, orMore = (n, one, two) => n % 1 > .004 ? `${one} (${Math.round(n % 1 * 100)}% chance of ${two})` : one;
@@ -68,7 +76,7 @@ const bonusList = b => Object.entries(b || {}).filter(([k, n]) => n && BONUS_TEX
 const isSpecial = id => !!SPECIAL[id];
 // What an item brings when it is unlocked, in words.
 const effectText = id => {
-  const i = ITEM[id], g = GEAR_POWER[i.slot], sp = SPECIAL[id];
+  const i = ITEM[id], g = GEAR_POWER[i.slot], sp = SPECIAL[id]; if (i.slot === 'weapon') return TRICK_TEXT[id];
   const t = id === 'stardust' ? 'play and cuddles stay up as long as he is full' : i.slot === 'food' ? '' : g && i.r >= 0 ? addsText(i.r ? g.adds[i.r] : g.base) : sp ? bonusText(sp[1](0)) : bonusText(BONUS[id]);
   return sp ? `${sp[0]}: ${t}` : t && t[0].toUpperCase() + t.slice(1);
 };
@@ -87,12 +95,17 @@ const levelBonus = (slot, n) => { const [k, per] = SLOT_BONUS[slot] || []; if (!
 // How far an item is on its way from level 1 to 100 of its own rarity.
 const grown = (id, n) => Math.max(0, Math.min(1, (n - ITEM[id].r * LEVELS - 1) / (LEVELS - 1)));
 // The power of a kind of gear at level n. owned: legendary and godlike items he already has from before there were levels.
-function gearPower(slot, n, owned = []) {
-  if (!n) return null; const { base, adds } = GEAR_POWER[slot], tier = tierOf(n), up = 1 + leap(n) * GEAR_STR, k = { slot, id: PATH[slot][tier][0], power: 1, all: 1, wait: GEAR_WAIT[tier] };
+// pick: the weapon he takes along.
+function gearPower(slot, n, owned = [], pick = '') {
+  if (!n) return null; if (slot === 'weapon') return weaponPower(n, pick); const { base, adds } = GEAR_POWER[slot], tier = tierOf(n), up = 1 + leap(n) * GEAR_STR, k = { slot, id: PATH[slot][tier][0], power: 1, all: 1, wait: GEAR_WAIT[tier] };
   for (const part of [base, ...adds.filter((_, r) => r <= tier || r > 3 && owned.includes(PATH[slot][r][0]))]) for (const x in part) k[x] = (k[x] || 0) + part[x];
   for (const x of ['block', 'heal', 'hit', 'befriend', 'storm', 'disarm']) if (k[x]) k[x] = Math.round(k[x] * up);
   if (k.tangle) k.tangle = Math.round(k.tangle * Math.sqrt(up));   // tangle hurts again every turn, so it grows more slowly
   k.name = ITEM[k.id].name; return k;
+}
+function weaponPower(n, pick) {
+  const tier = tierOf(n), up = 1 + leap(n) * GEAR_STR, id = ITEM[pick]?.slot === 'weapon' ? pick : PATH.weapon[tier][0], trick = WEAPON[id], k = { slot: 'weapon', id, name: ITEM[id].name, power: 1, all: 1, trick, ...trick };
+  k.hit = Math.round(WEAPON.hit * up * (trick.part || 1)); if (k.block) k.block = Math.round(k.block * up); if (k.tangle) k.tangle = Math.round(k.tangle * Math.sqrt(up)); k.wait = Math.max(1, WEAPON.wait[tier] - (trick.quick || 0)); return k;
 }
 // How many hours Balou stays full after a meal, from kibble (r: -1) up to godlike. His food does not go down in that time.
 const FULL_HOURS = [.5, 1, 2, 3, 6, 12, 24];
@@ -136,7 +149,7 @@ const FLY = {
   body: [9, 8],                                   // half the size of what can bump
 };
 // Every boss Balou has calmed makes Nine Lives Below one level deeper: tougher animals and more coins.
-const DEPTH = { max: 199, luck: .4, hp: .15, hit: .1, coins: .05, godlike: 2, salmon: .35 };   // godlike: from this many bosses on, every boss gives a godlike piece. salmon: the chance that the boss also has godlike food
+const DEPTH = { max: 199, luck: .4, hp: .17, more: .0015, hit: .11, coins: .05, godlike: 2, salmon: .35 };   // godlike: from this many bosses on, every boss gives a godlike piece. salmon: the chance that the boss also has godlike food
 const entryFee = depth => 30 + 10 * depth;   // gold
 
 // Advice. Mickey is the wise eldest: dry, sensible, and secretly a big cuddler. Felix is bouncy and brave (placeholder). {b} is filled in by the game.
