@@ -7,8 +7,8 @@ const RARITY = [
   { name: 'Rare', color: '#3aa04a', text: '#23752f', cost: [15, 30], pieces: 3, from: 0 },
   { name: 'Ultra rare', color: '#8f45cf', text: '#7a35b5', cost: [30, 50], pieces: 5, from: 0 },
   { name: 'Epic', color: '#e6a800', text: '#8a6200', cost: [50, 80], pieces: 8, from: 2 },
-  { name: 'Legendary', color: '#d62828', text: '#b51d1d', cost: [85, 135], pieces: 12, from: 4 },
-  { name: 'Godlike', color: '#ff63b8', text: '#c01873', cost: [150, 250], pieces: 20, from: 5 },
+  { name: 'Legendary', color: '#d62828', text: '#b51d1d', cost: [200, 360], pieces: 12, from: 4 },
+  { name: 'Godlike', color: '#ff63b8', text: '#c01873', cost: [450, 800], pieces: 20, from: 5 },
 ];
 const PIECE_PRICE = [0, 150, 300, 600, 1200, 0];   // gold coins for one piece, by rarity. 0: not for sale, so godlike pieces can only be found
 const TRADE_UP_TO = 4;   // three pieces of one rarity become one piece of the next, up to legendary. Godlike can only be found.
@@ -57,12 +57,12 @@ const GEAR_POWER = {
 // splash: the others get that part of it too. finish: double damage below half health, and ready again at once if it defeats somebody. fresh: double damage above half health.
 // block, tangle, dizzy, charm, draw, energy, bold: as on the cards. better: what every rarity of the weapon itself adds to its damage.
 const WEAPON = {
-  hit: 9, wait: [5, 4, 4, 3, 3, 3], better: .1,
-  woodsword: { block: 3 }, cutlass: { sweep: 1, part: .9, block: 2 }, knight: { block: 6 }, rapier: { times: 3, part: .45, block: 2 }, flame: { bold: 1, block: 3 }, fang: { finish: 1, block: 3 },
-  opener: { quick: 2, part: .7 }, claw: { quick: 2, part: .5, charm: 1 }, shade: { quick: 2, part: .5, dizzy: 1 }, twins: { quick: 1, times: 2, part: .45 }, viper: { quick: 1, part: .5, tangle: 3 }, midnight: { quick: 2, part: .65, draw: 1 },
-  toybow: { pierce: 1 }, huntbow: { pierce: 1, charm: 1 }, yarnbow: { pierce: 1, tangle: 3 }, moonbow: { pierce: 1, times: 2, part: .6 }, stormbow: { pierce: 1, sweep: 1, times: 2, part: .55 }, starbow: { pierce: 1, fresh: 1 },
-  popgun: { quick: -1, part: 1.6 }, squirt: { quick: -1, part: 1.35, dizzy: 1 }, flintlock: { quick: -1, part: 1.6, charm: 1 }, blunder: { quick: -1, part: 1.4, sweep: 1 }, sixer: { quick: -1, times: 6, part: .38 }, blaster: { quick: -1, part: 1.6, splash: .5, energy: 1 },
-  duster: { part: .7, dizzy: 1 }, rod: { tangle: 4 }, pan: { part: .9, block: 4, dizzy: 1 }, umbrella: { part: .8, block: 10 }, trident: { sweep: 1, energy: 1 }, wand: { part: .8, sweep: 1, charm: 1, draw: 2 },
+  hit: 9, wait: [5, 4, 4, 3, 3, 3], better: [1, 1.15, 1.3, 1.5, 1.8, 2.2],
+  woodsword: { block: 3 }, cutlass: { sweep: 1, part: .9, block: 2 }, knight: { block: 6 }, rapier: { times: 3, part: .5, block: 4 }, flame: { bold: 2, block: 5 }, fang: { finish: 1, bold: 2, block: 8 },
+  opener: { quick: 2, part: .7 }, claw: { quick: 2, part: .6, charm: 1 }, shade: { quick: 2, part: .5, dizzy: 1 }, twins: { quick: 1, times: 2, part: .5, block: 3 }, viper: { quick: 1, part: .6, tangle: 4, dizzy: 1 }, midnight: { quick: 2, part: .7, draw: 1, dizzy: 1, block: 4 },
+  toybow: { pierce: 1 }, huntbow: { pierce: 1, charm: 1 }, yarnbow: { pierce: 1, tangle: 3 }, moonbow: { pierce: 1, times: 2, part: .7, charm: 1 }, stormbow: { pierce: 1, sweep: 1, times: 2, part: .6, dizzy: 1 }, starbow: { pierce: 1, fresh: 1, tangle: 4, dizzy: 1 },
+  popgun: { quick: -1, part: 1.6 }, squirt: { quick: -1, part: 1.35, dizzy: 1 }, flintlock: { quick: -1, part: 1.6, charm: 1 }, blunder: { quick: -1, part: 1.6, sweep: 1, block: 7 }, sixer: { quick: -1, times: 6, part: .4, block: 8 }, blaster: { quick: -1, part: 1.8, splash: .5, energy: 1, dizzy: 1, block: 8 },
+  duster: { part: .7, dizzy: 1 }, rod: { tangle: 4 }, pan: { part: .9, block: 4, dizzy: 1 }, umbrella: { part: .8, block: 10 }, trident: { sweep: 1, energy: 1, block: 6 }, wand: { part: .9, sweep: 1, charm: 1, dizzy: 1, draw: 2, block: 5 },
 };
 // The kinds, with what they are good at. far: he shoots from where he stands.
 const KINDS = {
@@ -79,11 +79,11 @@ function weaponText(k) {
 }
 // What makes a weapon different from the others, in words.
 const TRICK_TEXT = {
-  woodsword: 'Attacks and gives defense', cutlass: 'Swings at everyone', knight: 'Attacks and gives a lot of defense', rapier: 'Hits 3 times', flame: 'Fire: gives strength for the whole fight', fang: 'Last pounce: double damage below half health, and ready again at once if it defeats somebody',
-  opener: 'Ready again 2 turns sooner', claw: 'Quick, and exposes the opponent', shade: 'Quick, and makes the opponent dizzy', twins: 'Quick, and hits twice', viper: 'Venom: quick, and tangles the opponent', midnight: 'Midnight: ready again almost at once, and draws a card',
-  toybow: 'Shoots past defense', huntbow: 'Shoots past defense and exposes the opponent', yarnbow: 'Shoots past defense and tangles the opponent', moonbow: 'Shoots 2 arrows past defense', stormbow: 'Rain of arrows: 2 for everyone, past defense', starbow: 'First star: past defense, with double damage above half health',
-  popgun: 'A big hit, but slow to load', squirt: 'A big splash that makes the opponent dizzy', flintlock: 'A big hit that exposes the opponent', blunder: 'A big hit for everyone', sixer: 'Six shots: hits 6 times', blaster: 'Supernova: a big hit, half of it for the others, and 1 energy',
-  duster: 'Tickles the opponent until it is dizzy', rod: 'Tangles the opponent', pan: 'Gives defense and makes the opponent dizzy', umbrella: 'Attacks and gives very much defense', trident: 'Storm: hits everyone and gives 1 energy', wand: 'Rainbow: hits and exposes everyone, and draws 2 cards',
+  woodsword: 'Attacks and gives defense', cutlass: 'Swings at everyone', knight: 'Attacks and gives a lot of defense', rapier: 'Hits 3 times and gives defense', flame: 'Fire: gives 2 strength for the whole fight, and defense', fang: 'Last pounce: double damage below half health, ready again at once if it defeats somebody, and gives strength and defense',
+  opener: 'Ready again 2 turns sooner', claw: 'Quick, and exposes the opponent', shade: 'Quick, and makes the opponent dizzy', twins: 'Quick, hits twice and gives defense', viper: 'Venom: quick, and makes the opponent tangled and dizzy', midnight: 'Midnight: ready again almost at once, draws a card, makes dizzy and gives defense',
+  toybow: 'Shoots past defense', huntbow: 'Shoots past defense and exposes the opponent', yarnbow: 'Shoots past defense and tangles the opponent', moonbow: 'Shoots 2 arrows past defense and exposes the opponent', stormbow: 'Rain of arrows: 2 for everyone, past defense, and everyone gets dizzy', starbow: 'First star: past defense, double damage above half health, and makes the opponent tangled and dizzy',
+  popgun: 'A big hit, but slow to load', squirt: 'A big splash that makes the opponent dizzy', flintlock: 'A big hit that exposes the opponent', blunder: 'A big hit for everyone, and defense', sixer: 'Six shots: hits 6 times and gives a lot of defense', blaster: 'Supernova: a big hit that makes dizzy, half of it for the others, 1 energy and defense',
+  duster: 'Tickles the opponent until it is dizzy', rod: 'Tangles the opponent', pan: 'Gives defense and makes the opponent dizzy', umbrella: 'Attacks and gives very much defense', trident: 'Storm: hits everyone, gives 1 energy and defense', wand: 'Rainbow: hits everyone, makes them exposed and dizzy, draws 2 cards and gives defense',
 };
 const addsText = k => k.slot === 'weapon' ? weaponText(k) : Object.keys(ADD_TEXT).filter(x => k[x]).map(x => ADD_TEXT[x](k[x])).join(', ');
 // Legendary and godlike items each have a power that nothing else in the game has, and it grows too. p goes from 0 at level 1 to 1 at level 100.
@@ -133,8 +133,8 @@ function gearPower(slot, n, owned = [], pick = '') {
   k.name = ITEM[k.id].name; return k;
 }
 function weaponPower(n, pick) {
-  const tier = tierOf(n), up = (1 + leap(n) * GEAR_STR), id = ITEM[pick]?.slot === 'weapon' ? pick : PATH.weapon[tier][0], trick = WEAPON[id], k = { slot: 'weapon', id, name: ITEM[id].name, power: 1, all: 1, trick, ...trick };
-  k.hit = Math.round(WEAPON.hit * up * (trick.part || 1) * (1 + WEAPON.better * ITEM[id].r)); if (k.block) k.block = Math.round(k.block * up); if (k.tangle) k.tangle = Math.round(k.tangle * Math.sqrt(up)); k.wait = Math.max(1, WEAPON.wait[tier] - (trick.quick || 0)); return k;
+  const tier = tierOf(n), up = (1 + leap(n) * GEAR_STR), id = ITEM[pick]?.slot === 'weapon' ? pick : PATH.weapon[tier][0], trick = WEAPON[id], rare = WEAPON.better[ITEM[id].r], k = { slot: 'weapon', id, name: ITEM[id].name, power: 1, all: 1, trick, ...trick };
+  k.hit = Math.round(WEAPON.hit * up * (trick.part || 1) * rare); if (k.block) k.block = Math.round(k.block * up * rare); if (k.tangle) k.tangle = Math.round(k.tangle * Math.sqrt(up * rare)); k.wait = Math.max(1, WEAPON.wait[tier] - (trick.quick || 0)); return k;
 }
 // How many hours Balou stays full after a meal, from kibble (r: -1) up to godlike. His food does not go down in that time.
 const FULL_HOURS = [.5, 1, 2, 3, 6, 12, 24];
