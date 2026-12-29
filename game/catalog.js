@@ -139,29 +139,6 @@ const FLY = {
 const DEPTH = { max: 199, luck: .4, hp: .15, hit: .1, coins: .05, godlike: 2, salmon: .35 };   // godlike: from this many bosses on, every boss gives a godlike piece. salmon: the chance that the boss also has godlike food
 const entryFee = depth => 30 + 10 * depth;   // gold
 
-// What Mickey and Felix trade in front of the cave, for ingredients. Everything works for one run, and he can take one of each. From handy to most helpful, and the price goes up with it. want: about how many ingredients they ask. kinds: of how many places.
-// b: bonuses as in BONUS_TEXT. treats, charm and spare are handled when the run starts. pic: which drawing, from below-art.js.
-const BOOSTS = {
-  snacks: { name: 'Snack box', want: 10, kinds: 2, treats: 2, text: '2 surprise treats to use in a fight', pic: ['charm', 'lunchbox'] },
-  soup:   { name: 'Hearty soup', want: 13, kinds: 2, b: { hp: 10 }, pic: ['treat', 'soup'] },
-  vest:   { name: 'Padded blanket', want: 18, kinds: 2, b: { fluff: 6 }, pic: ['charm', 'blanket'] },
-  milk:   { name: 'Fresh milk', want: 23, kinds: 3, b: { energy: 1 }, pic: ['treat', 'milk'] },
-  luck:   { name: 'Lucky button', want: 30, kinds: 3, b: { luck: 2 }, text: 'better loot', pic: ['charm', 'button'] },
-  polish: { name: 'Claw polish', want: 38, kinds: 3, b: { swat: 2 }, pic: ['sign', 'attack'] },
-  charm:  { name: 'Mystery sack', want: 50, kinds: 4, charm: 1, text: 'a surprise lucky charm', pic: ['charm', 'sack'] },
-  spare:  { name: 'Spare life', want: 100, kinds: 5, spare: 1, text: 'get up once with half health', pic: ['charm', 'spare'] },
-};
-const REFRESH = 10;   // minutes before he can ask for other orders again
-// Their orders: for every boost a list of [rarity of the ingredient, how many]. Random, but a more helpful boost always asks for more in total, and every open place is asked for, so the old places stay worth a visit.
-function newOrders(open) {
-  const queue = [], next = has => { if (!queue.some(r => !has.includes(r))) queue.push(...Array.from({ length: open }, (_, k) => k).sort(() => Math.random() - .5)); return queue.splice(queue.findIndex(r => !has.includes(r)), 1)[0]; };
-  return Object.fromEntries(Object.entries(BOOSTS).map(([id, b]) => {
-    const kinds = []; while (kinds.length < Math.min(b.kinds, open)) kinds.push(next(kinds));
-    const part = kinds.map(() => .6 + Math.random()), sum = part.reduce((x, y) => x + y), total = Math.round(b.want * (.9 + Math.random() * .2)), n = part.map(x => Math.max(1, Math.round(total * x / sum)));
-    n[0] = Math.max(1, n[0] + total - n.reduce((x, y) => x + y)); return [id, kinds.map((r, k) => [r, n[k]]).sort((x, y) => x[0] - y[0])];
-  }));
-}
-
 // Advice. Mickey is the wise eldest: dry, sensible, and secretly a big cuddler. Felix is bouncy and brave (placeholder). {b} is filled in by the game.
 const ADVISORS = { mickey: 'Mickey', felix: 'Felix' };
 const TIPS = {
