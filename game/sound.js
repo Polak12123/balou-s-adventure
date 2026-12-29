@@ -16,8 +16,7 @@ const Sound = {
     o.connect(f).connect(g).connect(c.destination); o.start(t); o.stop(end + 0.02);
   },
   meow() { const p = 0.92 + Math.random() * 0.2; this.tone('sawtooth', [[0, 480 * p], [0.12, 800 * p], [0.3, 690 * p], [0.5, 400 * p]], 0.09, 1700); },
-  hop() { this.tone('square', [[0, 260], [0.14, 620]], 0.035); },
-  slide() { this.tone('sawtooth', [[0, 420], [0.22, 140]], 0.03, 1400); },
+  flap() { this.tone('triangle', [[0, 300], [0.09, 520]], 0.06, 1800); },
   hit() { this.tone('square', [[0, 320], [0.09, 110]], 0.06, 2200); },
   hurt() { this.tone('sawtooth', [[0, 240], [0.25, 70]], 0.09, 1200); },
   good() { [0, 90, 180].forEach((d, i) => setTimeout(() => this.tone('square', [[0, [523, 659, 784][i]], [0.16, [523, 659, 784][i] + 1]], 0.04), d)); },

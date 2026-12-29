@@ -119,17 +119,22 @@ h2{font-size:29px;font-weight:400;line-height:1.1}
 @media(max-height:700px){#hand{height:146px;padding-top:12px}.card{height:126px}.card .pic{height:43px}}
 #body>p>b{color:var(--teal)}
 
-/* The two boards on the signpost at a fork */
-.signs{position:absolute;left:12px;right:12px;top:calc(var(--top,150px) + 4px);display:grid;gap:12px;pointer-events:auto}
-.sign{--bg:#e8c48d;justify-content:space-between;text-align:left;min-height:62px;margin:0 var(--u);width:86%}
-.sign+.sign{justify-self:end}
-.sign b,.sign small{display:block}.sign b{font-size:24px;line-height:1.05}.sign small{font-size:18px;line-height:1.1}
-.sign .px{--k:1.2}
+/* Flying: more room, only the score on top */
+.fly #tip{display:none}
+.gates b{font-size:52px}.gates small{font-size:20px}
 
-/* Meeting someone, and the friends page */
-.meet{display:flex;justify-content:space-around;align-items:flex-end;height:112px;margin:0 -14px 10px;padding:0 14px 8px;background:linear-gradient(#bfe5f7 0 72%,#e6cf9c 72%);overflow:hidden}
-.meet.dark{background:linear-gradient(#4a4460 0 72%,#37324a 72%)}
+/* Meeting someone */
+.meet{display:flex;justify-content:space-around;align-items:flex-end;height:112px;margin:0 -14px 10px;padding:0 14px 8px;background:linear-gradient(#4a4460 0 72%,#37324a 72%);overflow:hidden}
 .meet .px{--k:1.6}
 .hearts{display:flex;gap:1px;--k:1}.hearts .px{--k:1}
-.friend{cursor:default}.friend:active{transform:none}.friend>i{width:74px;display:grid;place-items:center}.friend .px{--k:1.1}.friend .hearts .px{--k:.9}
-.friend.un>i{filter:brightness(0);opacity:.3}
+
+/* Gear powers in a fight */
+.powers{display:flex;gap:4px}
+.powers .btn{flex:1 1 0;min-width:0;justify-content:flex-start;gap:5px;padding:3px 5px;min-height:48px;text-align:left;font-size:17px;line-height:1;--bg:#e9ddf5}
+.powers i{width:24px;display:grid;place-items:center;flex:none}.powers .px{--k:calc(23/var(--w))}
+.powers small{display:block;font-size:15px;line-height:1;margin-top:2px;opacity:.85}
+.powers .btn:disabled{opacity:1;--bg:#a99fae}
+
+/* The power that only one legendary or godlike item has */
+.special{padding:3px 5px;background:#fff0b8;box-shadow:0 0 0 2px var(--rc,var(--ink))}
+.box .special small{display:block;color:var(--rt)}

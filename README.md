@@ -2,10 +2,10 @@
 
 A cozy pixel art game for iPhone about Balou, a devious, playful and very hungry black cat.
 
-- **Home:** feed, cuddle and play with Balou, decorate his room, fill the scrapbook and trade up spare finds. Rarer finds come in puzzle pieces: 3 for rare up to 20 for godlike.
-- **Neighbourhood:** pick a place and Balou walks on by himself. Tap things to search them, tap an empty spot to jump, and swipe down to slide under things (arrow keys on a computer). At a signpost you pick the way: a mini-game, a sleeping dog to sneak past, a quiet street or a busy one where a goose may chase him. A long streak of good moves gives him the Zoomies. He has 5 hearts and keeps everything he finds.
-- **Friends:** meet Biscuit, Madame Plume, Pip and, far below, Shadow. Kind choices grow the friendship, good friends visit at home and best friends give a special item.
-- **Nine Lives Below:** a dungeon played with cards that are cat moves. Go home with the loot, or risk it for better loot.
+- **Home:** feed, cuddle and play with Balou, decorate his room and fill the scrapbook.
+- **Neighbourhood:** pick a place and fly through the gates. Tap to flap. The further Balou gets, the more coins every gate is worth. One bump ends the flight, and he keeps all his coins.
+- **Shop:** coins buy furniture, gear and food. Furniture gives passive bonuses, gear gives powers to press during a fight. Every legendary and godlike item has a special power that nothing else has.
+- **Nine Lives Below:** a dungeon played with cards that are cat moves. Go home with the loot, or risk it for better loot. Every boss calmed makes it a level harder. Puzzle pieces found here make an item cheaper in the shop, and godlike items can only be found here.
 - **Mickey and Felix** give advice. Pick one, or let them take turns.
 
 ## Play it
@@ -19,11 +19,10 @@ The game is a plain web page with no build step. Serve the `game` folder and ope
 
 | File | What is in it |
 |---|---|
-| `catalog.js` | Finds, rarities, bonuses, places, advice and banter |
+| `catalog.js` | Items, prices, bonuses, gear powers, flight settings, places, advice and banter |
 | `trip.js` | Rules of Nine Lives Below: cards, opponents, map |
-| `walk.js` | The neighbourhood walks |
-| `stops.js` | Forks in the road, the mini-games and sneaking past the dog |
-| `friends.js` | The characters Balou can meet: names, stories, choices and gifts |
+| `fly.js` | The flying game |
+| `friends.js` | Shadow, a character met in Nine Lives Below |
 | `sprites.js` | All pixel art, drawn by code. Cat colours are in `COATS` |
 | `scenes.js` | Backgrounds for home, the neighbourhood and Nine Lives Below |
 | `game.js` | The save, menus, input and main loop |

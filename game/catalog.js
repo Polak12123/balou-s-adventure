@@ -1,14 +1,14 @@
 // The game's content and numbers. Change things here to rebalance the game or rewrite the texts.
-// pieces: how many puzzle pieces make one item. price: fish for one piece.
-// from: how far Balou must be before pieces show up at all. One step is 70 m of a walk, or one room in Nine Lives Below.
+// pieces: how many puzzle pieces make one item. price: coins for the whole item. Every piece Balou already has makes it cheaper.
+// from: how far Balou must be before pieces show up at all. One step is one room in Nine Lives Below.
 // color is for frames, text is the same colour made dark enough to read.
 const RARITY = [
-  { name: 'Common', color: '#8b9096', text: '#5d6268', price: 12, pieces: 1, from: 0 },
-  { name: 'Rare', color: '#3aa04a', text: '#23752f', price: 18, pieces: 3, from: 0 },
-  { name: 'Ultra rare', color: '#8f45cf', text: '#7a35b5', price: 0, pieces: 5, from: 0 },   // price 0: never for sale
-  { name: 'Epic', color: '#e6a800', text: '#8a6200', price: 0, pieces: 8, from: 2 },
-  { name: 'Legendary', color: '#d62828', text: '#b51d1d', price: 0, pieces: 12, from: 4 },
-  { name: 'Godlike', color: '#ff63b8', text: '#c01873', price: 0, pieces: 20, from: 5 },
+  { name: 'Common', color: '#8b9096', text: '#5d6268', price: 30, pieces: 1, from: 0 },
+  { name: 'Rare', color: '#3aa04a', text: '#23752f', price: 90, pieces: 3, from: 0 },
+  { name: 'Ultra rare', color: '#8f45cf', text: '#7a35b5', price: 220, pieces: 5, from: 0 },
+  { name: 'Epic', color: '#e6a800', text: '#8a6200', price: 500, pieces: 8, from: 2 },
+  { name: 'Legendary', color: '#d62828', text: '#b51d1d', price: 1200, pieces: 12, from: 4 },
+  { name: 'Godlike', color: '#ff63b8', text: '#c01873', price: 0, pieces: 20, from: 5 },   // price 0: never for sale
 ];
 const TRADE_UP_TO = 4;   // three pieces of one rarity become one piece of the next, up to legendary. Godlike can only be found.
 // Chance of each rarity, better the further Balou gets. Before luck. The numbers are weights and need not add up to 100.
@@ -31,25 +31,40 @@ const ITEMS = [
   ['boots', 'socks', 'Woolly socks', 0], ['boots', 'rainboots', 'Rain boots', 1], ['boots', 'booties', 'Leather booties', 2], ['boots', 'thunder', 'Thunder paws', 4], ['boots', 'cloudboots', 'Cloud steps', 5],
   ['food', 'kibble', 'Kibble', -1], ['food', 'sardine', 'Sardine', 0], ['food', 'tuna', 'Tuna steak', 1], ['food', 'chicken', 'Roast chicken', 2], ['food', 'shrimp', 'Shrimp feast', 3], ['food', 'cake', 'Golden fish cake', 4],
 ].map(([slot, id, name, r]) => ({ slot, id, name, r }));
-// What an item does in Nine Lives Below while it is worn or in use at home.
+// Furniture and toys: a passive bonus in Nine Lives Below, for as long as it is in use at home.
 const BONUS = {
-  berry: { hp: 1 }, honey: { hp: 2 }, forest: { hp: 2 }, stars: { luck: 1 }, aurora: { luck: 2 }, galaxy: { luck: 4, hp: 5 },
-  fishrug: { fishy: 25 }, paw: { swat: 1 }, rainbow: { hp: 4 }, moon: { hp: 5 }, sunrug: { heal: 2, hp: 3 },
-  box: { hp: 2 }, basket: { hp: 4 }, laundry: { hp: 2, fluff: 2 }, hammock: { heal: 2 }, royal: { train: 1 }, ship: { hp: 8, fishy: 40 }, cloudbed: { hp: 10, heal: 3 },
-  post: { pounce: 1 }, castle: { fluff: 4 }, tower: { luck: 3 },
+  berry: { hp: 1 }, honey: { hp: 2 }, forest: { hp: 2 }, stars: { luck: 1 }, aurora: { luck: 2 }, galaxy: { still: 1, hp: 5 },
+  fishrug: { fishy: 25 }, paw: { swat: 1 }, rainbow: { hp: 4 }, moon: { hp: 5 }, sunrug: { sun: 1, hp: 3 },
+  box: { hp: 2 }, basket: { hp: 4 }, laundry: { hp: 2, fluff: 2 }, hammock: { heal: 2 }, royal: { train: 1 }, ship: { plunder: 1, hp: 5 }, cloudbed: { hp: 10, revive: 1 },
+  post: { pounce: 1 }, castle: { fluff: 4 }, tower: { perch: 1 },
   grass: { heal: 1 }, palm: { hp: 3 }, cactus: { hp: 1 }, cherry: { heal: 2 }, bonsai: { heal: 2, hp: 3 },
-  picture: { fishy: 20 }, lights: { dizzy: 1 }, clock: { fluff: 3 }, moonlamp: { luck: 2 }, golden: { hp: 8 },
-  feather: { hp: 1 }, yarn: { fluff: 1 }, mouse: { pounce: 1 }, butterfly: { swat: 1 }, ufo: { train: 1 }, star: { bold: 1 },
-  oldcollar: { hp: 3 }, bellcollar: { fluff: 4 }, fishbone: { luck: 2, fishy: 30 }, starcollar: { energy: 1 }, heartcollar: { heal: 3, hp: 5 },
-  bandana: { swat: 1 }, strawhat: { hp: 6 }, wizard: { train: 2 }, mooncape: { dodge: 1 }, crown: { revive: 1 }, halo: { revive: 1, dodge: 1, hp: 8 },
-  socks: { fluff: 2 }, rainboots: { heal: 2 }, booties: { draw: 1 }, thunder: { bold: 2 }, cloudboots: { draw: 2, dodge: 1 },
+  picture: { fishy: 20 }, lights: { dizzy: 1 }, clock: { fluff: 3 }, moonlamp: { luck: 2 }, golden: { gold: 1, hp: 4 },
+  feather: { hp: 1 }, yarn: { fluff: 1 }, mouse: { pounce: 1 }, butterfly: { swat: 1 }, ufo: { train: 1 }, star: { wish: 1 },
 };
+// Gear: a power you tap during a fight. It costs no energy.
+// wait: turns until it can be used again, 0 means once per fight. The rest works like on a card, see trip.js.
+const POWERS = {
+  oldcollar: { name: 'Shake it off', text: '4 fluff', wait: 0, block: 4 }, bellcollar: { name: 'Jingle', text: 'Make everyone dizzy', wait: 0, all: 1, dizzy: 1 }, fishbone: { name: 'Treasure nose', text: '4 coins and draw 1 card', wait: 4, fish: 4, draw: 1 },
+  starcollar: { name: 'Star power', text: '1 extra energy', wait: 3, energy: 1 }, heartcollar: { name: 'Make a friend', text: 'One animal leaves. A big one calms by 22', wait: 5, befriend: 22 },
+  bandana: { name: 'Bandit swipe', text: 'Calm one animal by 5', wait: 0, hit: 5 }, strawhat: { name: 'Shady nap', text: 'Heal 3 courage', wait: 0, heal: 3 }, wizard: { name: 'Abracadabra', text: 'Draw 2 cards', wait: 4, draw: 2 },
+  mooncape: { name: 'Vanish', text: 'The next hit misses', wait: 4, dodge: 1 }, crown: { name: 'Royal order', text: 'Draw 2 and get energy for your whole hand', wait: 4, early: 2, royal: 1 }, halo: { name: 'The First Cat', text: 'Copy your hand and get 4 energy', wait: 4, copy: 1, energy: 4 },
+  socks: { name: 'Silent paws', text: 'Draw 1 card', wait: 0, draw: 1 }, rainboots: { name: 'Puddle splash', text: 'Calm everyone by 5', wait: 0, all: 1, hit: 5 }, booties: { name: 'Boot kick', text: 'Calm one animal by 8', wait: 4, hit: 8 },
+  thunder: { name: 'Thunder', text: 'Calm everyone by 2 per card in your hand', wait: 3, all: 1, storm: 2 }, cloudboots: { name: 'Walk on air', text: 'Nothing can hit Balou until his next turn', wait: 4, air: 1 },
+};
+// Legendary and godlike items each have a power that nothing else in the game has. These are the names of the furniture ones.
+const SPECIAL = { sunrug: 'Sunbeam', ship: 'Treasure hunt', tower: 'High ground', golden: 'Golden touch', star: 'Wish', galaxy: 'Time stands still', cloudbed: 'Nine lives', cake: 'Birthday feast' };
 const BONUS_TEXT = {
-  hp: n => `+${n} courage`, luck: n => `+${n} luck`, fishy: n => `+${n}% fish`, swat: n => `Swat +${n}`, pounce: n => `Pounce +${n}`, draw: n => `+${n} card on turn 1`,
+  sun: n => `Heal ${n} at the start of every turn`, plunder: () => 'Big trouble and bosses give 1 more find', perch: n => `Draw ${n} more card every turn`, gold: () => 'Double coins', wish: () => 'Everyone starts charmed',
+  still: () => 'Animals skip their first turn', feast: n => `+${n} courage`,
+  hp: n => `+${n} courage`, luck: n => `+${n} luck`, fishy: n => `+${n}% coins`, swat: n => `Swat +${n}`, pounce: n => `Pounce +${n}`, draw: n => `+${n} card on turn 1`,
   fluff: n => `Start with ${n} fluff`, bold: n => `Start with ${n} bold`, heal: n => `Heal ${n} after a win`, dizzy: () => 'Others start dizzy', energy: n => `+${n} energy on turn 1`,
   train: n => `${n} card starts better`, dodge: () => 'First hit misses', revive: () => 'Get up once after failing',
 };
 const bonusText = b => Object.entries(b || {}).filter(([, n]) => n).map(([k, n]) => BONUS_TEXT[k](n)).join(', ');
+// What an item does, in words.
+const effectText = id => SPECIAL[id] ? `${SPECIAL[id]}: ${id === 'cake' ? 'eat it for 15 courage on the next trip below' : bonusText(BONUS[id])}` : POWERS[id] ? `${POWERS[id].name}: ${POWERS[id].text[0].toLowerCase()}${POWERS[id].text.slice(1)}` : bonusText(BONUS[id]);
+const waitText = id => POWERS[id].wait ? `Again after ${POWERS[id].wait} turns` : 'Once per fight';
+const isSpecial = id => !!SPECIAL[id] || !!POWERS[id] && ITEM[id].r > 3;
 const ITEM = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 const FINDS = ITEMS.filter(i => i.r >= 0);
 const foodPower = i => ({ food: 25 + (i.r + 1) * 15, love: (i.r + 1) * 6 });
@@ -59,28 +74,26 @@ const DECAY = { food: 12, fun: 11, love: 8, rest: 6 };
 const FLOOR = 8;
 
 // The neighbourhood. x and y are places on the map, from 0 to 1.
-// search: things to rummage in. quick: something that gets away. block: things to jump over. over: things to slide under.
 const PLACES = {
   home: { name: 'Home', x: .24, y: .1 },
-  roofs: { name: 'Rooftops', x: .76, y: .1, search: ['pot', 'nest'], quick: ['pigeon', 'fly'], block: ['gap', 'pipe'], over: ['clothes', 'wires'] },
-  garden: { name: 'Garden', x: .24, y: .355, search: ['bush', 'pot'], quick: ['butterfly', 'flutter'], block: ['puddle', 'hedgehog'], over: ['branch', 'clothes'] },
-  market: { name: 'Fish market', x: .76, y: .355, search: ['crate', 'bin'], quick: ['fish', 'fall'], block: ['puddle', 'crab'], over: ['sign', 'net'] },
-  park: { name: 'Park', x: .24, y: .61, search: ['bush', 'leafpile'], quick: ['acorn', 'fall'], block: ['puddle', 'napper'], over: ['branch'] },
-  alley: { name: 'Alley', x: .76, y: .61, search: ['bin', 'crate'], quick: ['mouse', 'scurry'], block: ['napper', 'puddle'], over: ['clothes', 'sign'] },
+  roofs: { name: 'Rooftops', x: .76, y: .1, fly: true },
+  garden: { name: 'Garden', x: .24, y: .355, fly: true },
+  market: { name: 'Fish market', x: .76, y: .355, fly: true },
+  park: { name: 'Park', x: .24, y: .61, fly: true },
+  alley: { name: 'Alley', x: .76, y: .61, fly: true },
   cellar: { name: 'Nine Lives Below', x: .24, y: .865 },
-  harbour: { name: 'Harbour', x: .76, y: .865, search: ['crate', 'barrel'], quick: ['fish', 'leap'], block: ['gap', 'crab'], over: ['net', 'sign'] },
+  harbour: { name: 'Harbour', x: .76, y: .865, fly: true },
 };
-const WALK = {
-  rest: 15, hearts: 5, maxHearts: 8,
-  speed: [68, 155], fullSpeedAt: 400,            // pixels per second, and the metres at which the top speed is reached
-  spawn: { block: 28, over: 16, search: 32, quick: 20, sparkle: 4, heart: 4 },   // relative chances
-  find: { search: .1, quick: .13, sparkle: 1 },  // chance that a tapped thing holds a find
-  fork: 13,                                       // seconds of walking before the road splits
-  zoom: { streak: 18, time: 5, speed: 1.6 },      // good moves in a row, seconds of Zoomies, how much faster
-  slide: .75,                                     // seconds
-  dry: 7,                                         // after this many empty taps in a row, the next one holds a find
-  hop: { time: .8, high: 46, buffer: .2, late: .13 },   // seconds in the air, height, how early or late a tap still counts
+const FLY = {
+  gravity: 560, flap: 178, fall: 235,             // pixels per second
+  speed: [64, 100], gap: [106, 78], hardAt: 40,   // from the first gate to gate 40
+  apart: 108, shift: [55, 105], swayAt: 20,             // distance between gates, how far the opening may move, gates that sway
+  step: 10,                                       // every 10 gates, a gate is worth one coin more
+  body: [9, 8],                                   // half the size of what can bump
+  snack: [8, 20, 40, 80, 160],                    // price of food, by rarity
 };
+// Every boss Balou has calmed makes Nine Lives Below one level deeper: tougher animals and more coins.
+const DEPTH = { max: 12, hp: .15, hit: .1, coins: .15, godlike: 2 };   // godlike: from this many bosses on, every boss gives a godlike piece
 const DUNGEON_REST = 25;
 
 // Advice. Mickey is the wise eldest: dry, sensible, and secretly a big cuddler. Felix is bouncy and brave (placeholder). {b} is filled in by the game.
@@ -93,17 +106,10 @@ const TIPS = {
   fun: { felix: ["Play play play! Wave a toy, hold it still, then BAM!"], mickey: ["Play with him. Above 60 play he gets 5 extra courage below, and I get some peace."] },
   fresh: { felix: ["New stuff! Put it up, I want to climb on it!"], mickey: ["There is something new to place. Have a look under Room."] },
   ready: { felix: ["Balou looks ready. Race you to Nine Lives Below!", "Let's go outside! Last one there is a goose!", "Legendary things exist. I chased one once!"],
-    mickey: ["Everything looks good. You could go outside now.", "Below, you can go home between rooms. No shame in that.", "Gear and furniture both help Balou in Nine Lives Below."] },
-  town: { felix: ["Where to, boss? The sparkly place looks lucky!", "The further Balou walks, the better the loot!"], mickey: ["The sparkle marks a lucky place. It moves after every walk.", "A walk costs some rest. Balou keeps everything he finds."] },
-  townTired: { felix: ["He's yawning. Home for a cuddle and a nap!"], mickey: ["Balou is tired. Take him home to sleep for a minute."] },
-  walk: { felix: ["Tap the bushes! Tap the bugs! Tap EVERYTHING!", "See a sparkle? Tap it, quick! That's the rare stuff."], mickey: ["Tap things to search them. Tap an empty spot to jump, swipe down to slide.", "Watch the yellow arrow. Up means jump, down means slide."] },
-  walkHurt: { felix: ["One heart left! Look for a floating one, you can do it!"], mickey: ["Last heart. Forget the loot and watch the path."] },
-  fork: { felix: ["Ooh, a signpost! Take the exciting one!", "My way! My way is never boring!"], mickey: ["Two roads. I marked the sensible one.", "Think first. Then ignore Felix."] },
-  game: { felix: ["You've got this, Balou! Go go go!", "Ooh, can I have a turn after?"], mickey: ["Take your time. Not too much of it.", "Watch first, then act."] },
-  chase: { felix: ["RUN! This is the best day ever!"], mickey: ["I did say the quiet street."] },
-  zoom: { felix: ["ZOOMIES! Go go go go go!"], mickey: ["There he goes. Nothing can stop him now. Not even sense."] },
-  friend: { felix: ["Ooh, who is that? Say hi! SAY HI!"], mickey: ["Somebody is coming. Be polite. Both of you."] },
-  sneak: { felix: ["Shhh! Tiny steps. Teeny tiny steps!"], mickey: ["Quietly. If the dog looks up, don't move a whisker."] },
+    mickey: ["Everything looks good. You could go outside now.", "Below, you can go home between rooms. No shame in that.", "Furniture always helps below. Gear only helps if you tap it."] },
+  town: { felix: ["Pick a place and FLY! The sparkly one pays double!", "Further means more coins. Go go go!"], mickey: ["The sparkle marks a lucky place. Coins count double there.", "Every ten gates, a gate is worth one coin more.", "A piece from Nine Lives Below makes that item cheaper in the shop."] },
+  fly: { felix: ["Flap!"], mickey: ["Small taps."] },
+  flown: { felix: ["AGAIN! AGAIN!", "You were so close! Closer than last time! Probably!", "I would have flown into the first one. On purpose."], mickey: ["Calm taps. It is not a race.", "Look at the next gate, not at Balou.", "Gear first, wallpaper later. That is my advice."] },
   map: { felix: ["That way! It has the best loot.", "Big trouble means big loot. My favourite."], mickey: ["I marked the path I would take.", "A sunny spot heals Balou. Plan for one."] },
   mapHurt: { felix: ["Ouch. Come here, Balou. Let's find a sunny spot first."], mickey: ["Balou is low on courage. If he fails, this loot is gone. Go home or rest."] },
   risk: { felix: ["Go deeper! {b} finds is nice, but the good stuff is below!"], mickey: ["Go home. If he fails, all {b} finds are gone."] },
@@ -111,6 +117,7 @@ const TIPS = {
   lost: { felix: ["Aw, come here. Cuddle first, then we try again!"], mickey: ["It happens to the best of us. What was at home is still safe. Come here, sit with me."] },
   attack: { felix: ["They're not even looking! Give them everything!"], mickey: ["No attack is coming. Use this turn to calm them down."] },
   block: { felix: ["Big one coming! Puff up a bit, then swat."], mickey: ["{b} is coming at Balou. Get some fluff first."] },
+  power: { felix: ["Your gear is ready! Press it! PRESS IT!"], mickey: ["Your gear is ready. It costs no energy, so use it."] },
   finish: { felix: ["Almost calm. Finish it!"], mickey: ["One is nearly calm. Do that first, then it can't act."] },
   tutorial: { felix: ["Tap a card, then tap who gets it. Bring their grump to zero!"], mickey: ["Cards cost energy. The mark above them shows what they do next."] },
   card: { felix: ["Take the one with my face on it. It looks the most fun!"], mickey: ["I marked my pick. Skipping is fine too, a small deck is a good deck."] },
@@ -127,18 +134,6 @@ const BANTER = {
     [['felix', "Balou! Want to play?"], ['balou', "Is it a food game?"], ['felix', "Every game is a food game if you're quick!"]],
     [['mickey', "Who opened the treat drawer?"], ['balou', "The wind."], ['felix', "Strong wind. It has crumbs on its chin."]],
     [['felix', "Make room, I'm coming to cuddle!"], ['balou', "Only if you bring snacks."], ['felix', "I AM the snack. Of cuddles."]],
-  ],
-  walk: [
-    [['mickey', "Remember, we're here for treasure."], ['balou', "Lunch. We're here for lunch."]],
-    [['felix', "Race you to that bush!"], ['balou', "Does the bush have snacks?"], ['felix', "Only one way to find out!"]],
-  ],
-  rare: [
-    [['mickey', "A piece of something {x}. Be careful with it."], ['balou', "Can I eat it?"], ['felix', "Lick it first!"]],
-    [['felix', "Wow! {x}! Look at it shine!"], ['balou', "Nice. Does it come with sauce?"]],
-  ],
-  foodfind: [
-    [['balou', "FOOD!"], ['mickey', "We take that home."], ['balou', "In my tummy. That's also home."]],
-    [['felix', "You found a snack!"], ['balou', "What snack? I see no snack. Burp."]],
   ],
   below: [
     [['felix', "Left or right? Which way, Balou?"], ['balou', "Whichever smells like chicken."], ['mickey', "That is not a strategy."]],
