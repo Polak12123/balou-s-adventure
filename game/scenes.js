@@ -46,6 +46,7 @@ function drawHome(d, t, bowl, date = Year.now()) {
   drawOutside(t, wx, wy, date); drawFeast(t, wx, wy, date);
   if (d.art === 'lights') for (let i = 0; i < Math.ceil(V.w / 46); i++) { put(itemSprite('lights'), i * 46, V.top + 2); if (Math.floor(t * 1.5 + i) % 2) glow(i * 46 + 18, V.top + 16, 12, '#ffe08a', .4); }
   else if (d.art) { const a = itemSprite(d.art), ax = c + 34, ay = f - 26; box(ax - a.width / 2 + 2, ay - a.height + 4, a.width - 2, a.height - 2, d.art === 'clock' || d.art === 'moonlamp' ? '#0000' : '#24123f30'); drawTilted(a, ax, ay, room.tilt); if (d.art === 'moonlamp') glow(ax, ay - 21, 34, '#fff0b0', .3); }
+  drawTrinkets(d, t);
   if (roomy && d.art !== 'lights') { const lx = c + 52, ly = V.top + 4; box(lx, 0, 1, ly, '#5a2f22'); put(lampSprite(), lx - 16, ly); }
   if (room.bird) { const u = room.bird, x = u < 1 ? wx - 4 + u * 20 : u > 5 ? wx + 16 - (u - 5) * 24 : wx + 16 + Math.floor(u * 1.4) % 3 * 2, y = wy + 50 - (u < 1 ? (1 - u) * 26 : u > 5 ? (u - 5) * 30 : Math.floor(u * 3) % 4 === 0 ? 2 : 0); if (x > wx - 2 && y > wy + 14) stand(birdSprite(u < 1 || u > 5 ? Math.floor(t * 10) % 2 : 0), x, y); }
   if (!d.corner && room.marks) for (let i = 0; i < 4; i++) for (let j = 0; j < Math.min(15, room.marks * 5); j++) { box(c + 58 + i * 4 - j * .3, f - 42 + j + i % 2 * 2, 2, 1, '#fff1d6'); box(c + 60 + i * 4 - j * .3, f - 42 + j + i % 2 * 2, 1, 1, '#24123f80'); }

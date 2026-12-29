@@ -67,13 +67,13 @@ function player(self) {
       const cols = reachable(t), hp = t.hp / t.max, w = c => { const x = t.map[t.row + 1][c].type; return Math.random() * 2 + ({ rest: hp < .5 ? 9 : 3, shop: t.fish > 40 && S.buys ? 5 : 2, event: 4, stash: 9, fight: hp < .5 ? 2 : 4, elite: hp < .5 ? -1 + S.risk * 2 : 2 + S.risk * 5 })[x] || 0; }, col = cols.map(c => [w(c), c]).sort((a, b) => b[0] - a[0])[0][1]; enterNode(t, col, h);
       if (t.phase === 'fight') {
         const hp0 = t.hp, ids = t.floor + 1 + ' ' + t.fight.kind + ' ' + t.fight.foes.map(e => e.id).join('+'), kind = t.fight.kind, n = fight(t), dead = t.hp <= 0 || n > 60, R = rec.rooms[ids] ??= { n: 0, loss: 0, die: 0, turns: 0 }; R.n++; R.loss += (hp0 - t.hp) / t.max; R.turns += n; rec.turns[kind][0] += n; rec.turns[kind][1]++; if (n > 60) rec.stuck++; if (dead) { R.die++; rec.die[t.floor + kind[0]] = (rec.die[t.floor + kind[0]] || 0) + 1; return; }
-        rec.fights++; winFight(t, h); const d = t.data; if (d.pick) addCharm(t, S.err ? pickOne(d.pick) : d.pick.find(x => x !== 'sack')); if (d.cards.length) { const b = S.pick ? d.cards.reduce((a, c) => likes(t, c) > likes(t, a) ? c : a) : pickOne(d.cards); if (!S.pick || likes(t, b) > 5) t.deck.push(b); }
-        if (d.kind === 'boss') { rec.floor[t.floor]++; rec.fish[t.floor] += t.fish; rec.bag[t.floor] += t.bag.length; if (d.last) return; nextFloor(t); continue; }
+        rec.fights++; winFight(t, h); const d = t.data; for (const q of t.news || []) if (q.done) (rec.quests[q.id] ??= [0, 0])[1]++; t.news = []; if (d.quest) { takeQuest(t, d.quest); (rec.quests[d.quest] ??= [0, 0])[0]++; } if (d.pick) addCharm(t, S.err ? pickOne(d.pick) : d.pick.find(x => x !== 'sack')); if (d.cards.length) { const b = S.pick ? d.cards.reduce((a, c) => likes(t, c) > likes(t, a) ? c : a) : pickOne(d.cards); if (!S.pick || likes(t, b) > 5) t.deck.push(b); }
+        if (d.kind === 'boss') { rec.floor[t.floor]++; if (t.floor && t.floor < 3) rec.gift[t.first][t.floor]++; rec.fish[t.floor] += t.fish; rec.bag[t.floor] += t.bag.length; if (d.last) return; nextFloor(t); const g = pickOne(t.data.gifts); if (g) { takeGift(t, g); if (t.floor === 1) { t.first = g; (rec.gift[g] ??= [0, 0, 0])[0]++; } } else { t.data = null; t.phase = 'map'; } continue; }
       } else if (t.phase === 'rest') { if (t.hp < t.max * S.nap) healTrip(t, Math.ceil(t.max * NAP * (rule(t, 'market') ? .7 : 1))); else improve(t); }
       else if (t.phase === 'stash') { t.bag.push(t.data.find); addCharm(t, pickOne(t.data.charms)); }
       else if (t.phase === 'event') { if (!t.data.meet) chooseEvent(t, S.risk > 0 ? 0 : S.risk < 0 ? 1 : between(0, 1), h); }
       else if (t.phase === 'shop' && Math.random() < S.buys) { const s = t.data; if (t.fish >= s.forget) { t.fish -= s.forget; forget(t, 'swat'); } for (const c of s.charms) if (t.fish >= c.price) { t.fish -= c.price; addCharm(t, c.id); } for (const c of s.cards) if (t.fish >= c.price && likes(t, c) > 8) { t.fish -= c.price; t.deck.push({ id: c.id, up: 0 }); } for (const c of s.treats) if (t.fish >= c.price && treatRoom(t) > 0) { t.fish -= c.price; addTreats(t, [c.id]); } }
-      if (t.hp <= 0) return; t.data = null; t.phase = 'map';
+      if (t.hp <= 0) return; t.data = null; t.phase = 'map'; 
     }
   }
   // Home, gear and what he brings, for an average level.
@@ -89,7 +89,7 @@ function player(self) {
     for (let i = 0; i < N; i++) {
       const build = level ? Object.keys(BUILDS)[i % 3] : 'even', extra = Object.keys(EXTRAS)[Math.floor(i / 3) % Object.keys(EXTRAS).length], arms = PATH.weapon.flat().filter(id => ALLARMS || ITEM[id].r <= Math.max(0, tierOf(Math.max(1, Math.min(600, level * BUILDS[build][0]))))), weapon = pickOne(arms), { b, gear } = strength(level, build, EXTRAS[extra], weapon);
       const t = newTrip(b, gear, depth); if (EXTRAS[extra].boosts) for (const id of shuffle(Object.keys(BOOSTS)).slice(0, EXTRAS[extra].boosts)) { addBonus(t.bonus, BOOSTS[id].b || {}); if (BOOSTS[id].b?.hp) growMax(t, BOOSTS[id].b.hp); if (BOOSTS[id].charm) addCharm(t, BOOSTS[id].charm === 1 ? rollCharms(t, 1)[0] : BOOSTS[id].charm); }
-      const key = [level, depth, style, build, extra, gear.length ? `${ITEM[weapon].kind} ${ITEM[weapon].r} ${weapon}` : '-'].join('|'), rec = out[key] ??= { key, n: 0, floor: [0, 0, 0, 0], fish: [0, 0, 0, 0], bag: [0, 0, 0, 0], fights: 0, turns: { fight: [0, 0], elite: [0, 0], boss: [0, 0] }, stuck: 0, die: {}, rooms: {} }; rec.n++; run(t, rec);
+      const key = [level, depth, style, build, extra, gear.length ? `${ITEM[weapon].kind} ${ITEM[weapon].r} ${weapon}` : '-'].join('|'), rec = out[key] ??= { key, n: 0, floor: [0, 0, 0, 0], fish: [0, 0, 0, 0], bag: [0, 0, 0, 0], fights: 0, gift: {}, quests: {}, turns: { fight: [0, 0], elite: [0, 0], boss: [0, 0] }, stuck: 0, die: {}, rooms: {} }; rec.n++; run(t, rec);
     }
     return Object.values(out);
   };
@@ -100,6 +100,11 @@ function report(all) {
   all.sort((a, b) => { const x = a.key.split('|'), y = b.key.split('|'); return x[0] - y[0] || x[1] - y[1]; });
   table('average level and depth', k => `level ${k[0]}, depth ${+k[1] + 1}`); if (process.env.SHOW !== 'short') { table('playstyle', k => k[2]); table('build', k => +k[0] ? k[3] : null); table('brings along', k => k[4]); table('kind of weapon', k => k[5] === '-' ? null : k[5].split(' ')[0]); }
   if (process.env.SHOW === 'weapons') { all.sort((a, b) => a.key.split('|')[5] < b.key.split('|')[5] ? -1 : 1); table('weapon', k => k[5] === '-' ? null : k[5]); }
+  if (process.env.SHOW === 'gifts') {
+    const g = {}, q = {}; for (const r of all) { add(g, r.gift); add(q, r.quests); }
+    console.log('\nfirst gift    runs  floor 2   floor 3'); for (const [k, [n, a, b]] of Object.entries(g).sort((a, b) => b[1][1] / b[1][0] - a[1][1] / a[1][0])) console.log(k.padEnd(10), String(n).padStart(7), (100 * a / n).toFixed(0).padStart(7) + '%', (100 * b / n).toFixed(0).padStart(8) + '%');
+    console.log('\nquest      taken    done'); for (const [k, [n, a]] of Object.entries(q)) console.log(k.padEnd(10), String(n).padStart(5), (100 * a / n).toFixed(0).padStart(6) + '%');
+  }
   if (process.env.SHOW === 'rooms') { const g = {}; for (const r of all) add(g, r.rooms); for (const [k, r] of Object.entries(g).sort()) console.log(k.padEnd(40), String(r.n).padStart(6), 'loses', (100 * r.loss / r.n).toFixed(0) + '%', ' fails', (100 * r.die / r.n).toFixed(0) + '%', ' turns', (r.turns / r.n).toFixed(1)); }
   console.log('\nruns in all:', all.reduce((s, r) => s + r.n, 0));
 }

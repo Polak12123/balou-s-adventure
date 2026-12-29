@@ -69,14 +69,34 @@ const CARDS = {
   sunbeam:  { name: 'Sunbeam', kind: 'sweet', r: 4, cost: 0, energy: 2, draw: 2, once: true, up: { draw: 3 } },
   home:     { name: 'Home sweet home', kind: 'sweet', r: 5, cost: 2, block: 25, heal: 12, purr: 5, once: true, up: { block: 35, heal: 18 } },
 
+  // What quest cards turn into. quest: they never turn up anywhere else.
+  pairsock: { name: 'Pair of socks', kind: 'sweet', r: 3, quest: 1, cost: 1, block: 14, draw: 2, up: { block: 19 } },
+  hunter:   { name: 'Master hunter', kind: 'devious', r: 3, quest: 1, cost: 1, hit: 20, charm: 2, up: { hit: 27 } },
+  concert:  { name: 'Midnight concert', kind: 'playful', r: 3, quest: 1, cost: 1, hit: 11, all: true, dizzy: 1, up: { hit: 15 } },
+  landing:  { name: 'Perfect landing', kind: 'playful', r: 3, quest: 1, cost: 0, block: 9, draw: 1, up: { block: 13 } },
+  trophy:   { name: 'Big trophy', kind: 'devious', r: 3, quest: 1, cost: 0, bold: 3, draw: 1, once: true, up: { bold: 4 } },
+  dinner2:  { name: 'Second dinner', kind: 'sweet', r: 3, quest: 1, cost: 0, heal: 8, energy: 2, once: true, up: { heal: 12 } },
+  valentine:{ name: 'Love letter', kind: 'sweet', r: 3, quest: 1, cost: 1, purr: 5, block: 8, once: true, up: { purr: 7 } },
+
   bean:     { name: 'Toe bean', kind: 'playful', r: -2, cost: 0, hit: 4, once: true },
   hairball: { name: 'Hairball', kind: 'junk', r: -2, cost: 1, once: true, text: 'Does nothing. Play it to get rid of it' },
   cobweb:   { name: 'Cobweb', kind: 'junk', r: -2, cost: 9, stuck: 1, fades: 1, text: "Can't be played. Gone after this turn" },
   flea:     { name: 'Flea', kind: 'junk', r: -2, cost: 9, stuck: 1, text: "Can't be played. Does 2 damage to Balou at the end of your turn" },
 };
-const CARD_POOL = Object.keys(CARDS).filter(k => CARDS[k].r >= 0);
+// Quests. The card is useless, until its task is done in time; then it turns into the card in `into`. on: what counts (see quest() in trip.js). n: how often. rooms: how much time there is.
+const QUESTS = {
+  sock:   { name: 'Missing sock', into: 'pairsock', on: 'event', n: 2, rooms: 9, task: n => `Walk into ${n} surprise${n > 1 ? 's' : ''}` },
+  mice:   { name: 'Mouse tracks', into: 'hunter', on: 'foe', n: 5, rooms: 6, task: n => `Defeat ${n} opponent${n > 1 ? 's' : ''}` },
+  bell:   { name: 'Silent bell', into: 'concert', on: 'full', n: 3, rooms: 6, task: n => `Make ${n} Full Balou${n > 1 ? 's' : ''}` },
+  vase:   { name: 'Priceless vase', into: 'landing', on: 'clean', n: 1, rooms: 7, task: () => 'Win a fight without losing Health' },
+  wanted: { name: 'Wanted poster', into: 'trophy', on: 'big', n: 1, rooms: 9, task: () => 'Beat big trouble or a boss' },
+  lunch:  { name: 'Empty lunchbox', into: 'dinner2', on: 'treat', n: 2, rooms: 7, task: n => `Eat ${n} treat${n > 1 ? 's' : ''} in a fight` },
+  heart:  { name: 'Unsent letter', into: 'valentine', on: 'sweet', n: 9, rooms: 6, task: n => `Play ${n} sweet card${n > 1 ? 's' : ''}` },
+};
+for (const id in QUESTS) CARDS['q' + id] = { name: QUESTS[id].name, kind: 'quest', r: -2, cost: 9, stuck: 1, q: id };
+const CARD_POOL = Object.keys(CARDS).filter(k => CARDS[k].r >= 0 && !CARDS[k].quest);
 const STARTER = ['swat', 'swat', 'swat', 'swat', 'puff', 'puff', 'puff', 'puff', 'skitter', 'blink'];
-const SIDES = { devious: '#b79be0', playful: '#8fd07a', sweet: '#f7a8c4', junk: '#b9ae9c' };
+const SIDES = { devious: '#b79be0', playful: '#8fd07a', sweet: '#f7a8c4', junk: '#b9ae9c', quest: '#6fb8c8' };
 
 /* ---------- opponents ---------- */
 // They repeat their moves in order. from: where the list starts again. rage: a second list, below half Health.
@@ -144,10 +164,10 @@ const FOES = {
 // Three long floors and a short last one, as in the great card dungeons. rooms: how many, and the last one is the boss. hp and hit: how much stronger everybody is there than in the list above. deep: how much more on every next level. path: a floor without choices.
 // The third boss opens the next level. The last floor is for those who dare.
 const FLOORS = [
-  { name: 'The cellar', hp: 1.23, hit: 1.23, deep: .004, rooms: 16, easy: [['goose'], ['squirrel', 'squirrel'], ['mouse', 'mouse', 'mouse'], ['magpie'], ['moth']], hard: [['sleeper'], ['hedgehog'], ['dog'], ['spider'], ['magpie', 'squirrel'], ['goose', 'mouse'], ['moth', 'moth'], ['squirrel', 'mouse', 'mouse'], ['hedgehog', 'mouse']], elite: ['raccoon', 'gander', 'possum'], boss: ['bulldog', 'mother', 'ratking'] },
-  { name: 'The old baths', hp: 1.2, hit: 1.15, deep: .004, rooms: 16, easy: [['cloud'], ['duck'], ['frog'], ['bat'], ['crab'], ['eel'], ['shark']], hard: [['duck', 'bubble'], ['crab', 'bubble'], ['cloud', 'spider'], ['frog', 'moth'], ['bat', 'bat'], ['duck', 'duck'], ['sponge', 'bubble'], ['eel', 'duck'], ['shark', 'bat'], ['sponge', 'eel']], elite: ['swan', 'octopus', 'turtle'], boss: ['washer', 'croc', 'drain'] },
-  { name: 'The boiler room', hp: 1.4, hit: 1.3, rooms: 16, easy: [['toaster'], ['alarm'], ['dryer'], ['ember', 'ember'], ['iron'], ['kettle'], ['fan']], hard: [['toaster', 'ember'], ['alarm', 'bat'], ['tick', 'ember'], ['dryer', 'cloud'], ['ember', 'ember', 'ember'], ['toaster', 'bubble'], ['iron', 'bulb'], ['fan', 'tick'], ['kettle', 'ember'], ['bulb', 'bulb']], elite: ['robovac', 'mecha', 'sewing'], boss: ['vacuum', 'boiler', 'dragon'] },
-  { name: 'The First Temple', hp: 1, hit: 1.1, deep: .008, path: ['rest', 'shop', 'elite', 'boss'], elite: ['sphinx', 'twin'], boss: ['firstcat'] },
+  { name: 'The cellar', hp: 1.3, hit: 1.27, deep: .004, rooms: 16, easy: [['goose'], ['squirrel', 'squirrel'], ['mouse', 'mouse', 'mouse'], ['magpie'], ['moth']], hard: [['sleeper'], ['hedgehog'], ['dog'], ['spider'], ['magpie', 'squirrel'], ['goose', 'mouse'], ['moth', 'moth'], ['squirrel', 'mouse', 'mouse'], ['hedgehog', 'mouse']], elite: ['raccoon', 'gander', 'possum'], boss: ['bulldog', 'mother', 'ratking'] },
+  { name: 'The old baths', hp: 1.52, hit: 1.35, deep: .004, rooms: 16, easy: [['cloud'], ['duck'], ['frog'], ['bat'], ['crab'], ['eel'], ['shark']], hard: [['duck', 'bubble'], ['crab', 'bubble'], ['cloud', 'spider'], ['frog', 'moth'], ['bat', 'bat'], ['duck', 'duck'], ['sponge', 'bubble'], ['eel', 'duck'], ['shark', 'bat'], ['sponge', 'eel']], elite: ['swan', 'octopus', 'turtle'], boss: ['washer', 'croc', 'drain'] },
+  { name: 'The boiler room', hp: 2, hit: 1.65, rooms: 16, easy: [['toaster'], ['alarm'], ['dryer'], ['ember', 'ember'], ['iron'], ['kettle'], ['fan']], hard: [['toaster', 'ember'], ['alarm', 'bat'], ['tick', 'ember'], ['dryer', 'cloud'], ['ember', 'ember', 'ember'], ['toaster', 'bubble'], ['iron', 'bulb'], ['fan', 'tick'], ['kettle', 'ember'], ['bulb', 'bulb']], elite: ['robovac', 'mecha', 'sewing'], boss: ['vacuum', 'boiler', 'dragon'] },
+  { name: 'The First Temple', hp: 1.6, hit: 1.4, deep: .008, path: ['rest', 'shop', 'elite', 'boss'], elite: ['sphinx', 'twin'], boss: ['firstcat'] },
 ];
 
 /* ---------- lucky charms: they work until the end of the run ---------- */
@@ -201,7 +221,7 @@ const TREATS = {
 
 /* ---------- surprises ---------- */
 // What an option can do: hp, max (courage for the run), fish, find (its luck), treat, card, rare (a good card), junk, improve, forget, charm.
-// risk: the chance that `lose` happens instead.
+// quest: a quest card. risk: the chance that `lose` happens instead.
 const EVENTS = [
   { title: 'A leaking pipe', text: 'Something shiny lies on the other side of the spray.', options: [
     { label: 'Dash through the water', note: 'Lose 6 Health, get a find', hp: -6, find: 1 }, { label: 'Wait on a dry ledge', note: 'Heal 8', hp: 8 }] },
@@ -231,6 +251,8 @@ const EVENTS = [
     { label: 'Eat the trap', note: 'Heal 20, or get a flea', risk: .5, hp: 20, lose: { hp: 8, junk: 'flea', then: 'Tasty! But now something itches.' } }, { label: 'Take only the plate', note: 'Get 14 coins', fish: 14 }] },
   { title: 'The scratching wall', text: 'Generations of cats have left their marks here.', options: [
     { label: 'Sharpen the claws', note: 'Lose 4 Health, a card gets better', hp: -4, improve: 1 }, { label: 'Read the marks', note: 'Forget one Puff up', forget: 'puff' }] },
+  { title: 'A notice board', text: 'Lost, found, wanted, for sale. One note smells of fish.', options: [
+    { label: 'Take a note', note: 'Get a quest card and a treat', quest: 1, treat: 1 }, { label: 'Eat the fishy one', note: 'Heal 9', hp: 9, then: 'It was only paper. It was still delicious.' }] },
 ];
 
 /* ---------- what everybody packs before the way down ---------- */
@@ -248,6 +270,25 @@ const PACKS = {
   balou: [
     { label: 'Eat the packed lunch now', note: '5 more Health. It is gone already', max: 5, say: 'What lunch?' },
     { label: 'Check the sofa for coins', note: 'Get 15 coins', fish: 15, say: 'Finders keepers.' }],
+};
+
+/* ---------- the big gifts: one on every new floor, and each one changes how the rest of the run is played ---------- */
+// Everything they do is built into trip.js. who: Mickey (m) or Felix (f) would pick it. long: not on the last floor, where there is no time left to enjoy it.
+const GIFTS = {
+  gloves:  { name: 'Boxing gloves', who: 'f', text: 'Every Swat costs no energy. Get 2 more Swats' },
+  loom:    { name: "Grandma's yarn", who: 'm', text: 'Every attack also gives 2 tangle to everyone it hits' },
+  fort:    { name: 'Pillow fort', who: 'm', text: 'Defense he has left stays for the next turn, and he gets 4 more every turn' },
+  shadow:  { name: 'Second shadow', who: 'f', text: 'The first card every turn works twice, but draw 1 card less' },
+  beans:   { name: 'Jar of toe beans', who: 'f', text: 'Get 2 toe beans every turn: free cards that do 4 damage' },
+  clock:   { name: 'Broken alarm clock', who: 'm', text: '1 more energy every turn, but draw 1 card less' },
+  mask:    { name: 'Two-faced mask', who: 'm', text: 'A Full Balou needs only 2 kinds of cards instead of 3' },
+  sweater: { name: 'Prickly sweater', who: 'm', text: 'Everyone who hits Balou takes 9 damage for every hit' },
+  horn:    { name: 'Megaphone', who: 'f', text: 'Attacks on one opponent hit everybody. Start every fight with 2 strength' },
+  nose:    { name: 'Treasure nose', who: 'f', text: 'Every fight gives a find for sure, and 50% more coins', long: 1 },
+  pencil:  { name: 'Golden pencil', who: 'm', text: '4 random cards get better, and every new card is better right away', long: 1 },
+  snacks:  { name: 'Bottomless snack box', who: 'f', text: 'Every fight gives a treat, and treats work twice' },
+  wild:    { name: 'Wild side', who: 'f', text: 'Balou does 60% more damage, but also takes 15% more' },
+  engine:  { name: 'Purr engine', who: 'm', text: 'Start every fight with 5 purr, and getting hurt takes none away' },
 };
 
 /* ---------- house rules: from level 2 on, every level is different ---------- */

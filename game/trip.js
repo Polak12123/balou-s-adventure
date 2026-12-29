@@ -48,6 +48,7 @@ function newTrip(bonus, gear = [], depth = 0) {
 const has = (t, id) => t.charms.includes(id), rule = (t, id) => !!t.rules?.includes(id);
 const healTrip = (t, n) => { const old = t.hp; t.hp = Math.max(0, Math.min(t.max, t.hp + n)); return t.hp - old; };
 const growMax = (t, n) => { t.max = Math.max(10, t.max + n); t.hp = Math.max(1, Math.min(t.max, t.hp + n)); };
+const gift = (t, id) => !!t.gifts?.includes(id);
 const treatRoom = t => TREAT_ROOM + (has(t, 'lunchbox') ? 2 : 0) - t.treats.length;
 const rollTreat = () => pickOne(Object.keys(TREATS).filter(k => !TREATS[k].rare || Math.random() < .3));
 function addTreats(t, list) { const got = list.slice(0, Math.max(0, treatRoom(t))); t.treats.push(...got); return got; }
@@ -58,26 +59,44 @@ function addCharm(t, id) {
 const rollCharms = (t, n, boss = false) => shuffle(Object.keys(CHARMS).filter(k => !!CHARMS[k].boss === boss && !t.charms.includes(k))).slice(0, n);
 function improve(t, n = 1) { const l = shuffle(t.deck.filter(c => !c.up && CARDS[c.id].up)).slice(0, n); l.forEach(c => { c.up = 1; }); return l; }
 function forget(t, id) { const i = t.deck.findIndex(c => c.id === id); if (i >= 0) t.deck.splice(i, 1); return i >= 0; }
+// Gifts of a new floor, and the quests on his cards.
+const rollGifts = (t, n = 3) => shuffle(Object.keys(GIFTS).filter(k => !gift(t, k) && !(GIFTS[k].long && t.floor === FLOORS.length - 1))).slice(0, n);
+function takeGift(t, id) { (t.gifts ??= []).push(id); t.data = null; t.phase = 'map'; if (id === 'gloves') t.deck.push({ id: 'swat', up: 0 }, { id: 'swat', up: 0 }); if (id === 'pencil') improve(t, 4); }
+const newCard = (t, id, up = 0) => ({ id, up: up || gift(t, 'pencil') && CARDS[id].up ? 1 : 0 });
+const rollQuest = t => pickOne(Object.keys(QUESTS).filter(q => !t.quests?.some(x => x.id === q) && !t.deck.some(c => c.id === QUESTS[q].into) && !(q === 'bell' && gift(t, 'mask'))));
+function takeQuest(t, id) { (t.quests ??= []).push({ id, n: 0, left: QUESTS[id].rooms }); t.deck.push({ id: 'q' + id, up: 0 }); }
+const questTask = (t, id) => { const q = t.quests?.find(x => x.id === id), Q = QUESTS[id]; return { task: Q.task(Math.max(1, Q.n - (q?.n || 0))), left: q ? q.left : Q.rooms }; };
+// Something happened that a quest may be about. A finished quest turns its card over at once, also in the middle of a fight.
+function quest(t, on, n = 1) {
+  for (const q of [...t.quests || []]) if (QUESTS[q.id].on === on && (q.n += n) >= QUESTS[q.id].n) {
+    t.quests.splice(t.quests.indexOf(q), 1); const from = 'q' + q.id, c = t.deck.find(c => c.id === from), f = t.fight; if (!c) continue;
+    const to = newCard(t, QUESTS[q.id].into); Object.assign(c, to); if (f) for (const x of [...f.draw, ...f.hand, ...f.disc, ...f.foes.flatMap(e => e.belly || [])]) if (x.id === from) Object.assign(x, to);
+    (t.news ??= []).push({ id: q.id, done: 1 });
+  }
+}
+// One room further. Quests that took too long are gone.
+function questRoom(t) { t.quests = t.quests?.filter(q => t.deck.some(c => c.id === 'q' + q.id)); for (const q of [...t.quests || []]) if (--q.left < 0) { t.quests.splice(t.quests.indexOf(q), 1); if (forget(t, 'q' + q.id)) (t.news ??= []).push({ id: q.id }); } }
 const goodCard = t => pickOne(CARD_POOL.filter(k => CARDS[k].r === (Math.random() < .3 ? 3 : 2)));
 
 // Everything a surprise, a pack or a friend can give. Returns what happened, in words, and the find if there is one.
 function gain(t, o, home) {
-  const out = [], learn = id => { t.deck.push({ id, up: 0 }); out.push(`Learned ${CARDS[id].name}`); };
+  let quested; const out = [], learn = id => { t.deck.push(newCard(t, id)); out.push(`Learned ${CARDS[id].name}`); };
   if (o.max) { growMax(t, o.max); out.push(`${o.max > 0 ? '+' : ''}${o.max} Health for this run`); }
   if (o.hp) { const n = healTrip(t, Math.max(o.hp, 1 - t.hp)); if (n) out.push(n > 0 ? `Healed ${n}` : `Lost ${-n} Health`); }
   if (o.fish) { t.fish = Math.max(0, t.fish + o.fish); out.push(`${o.fish > 0 ? '+' : ''}${o.fish} coins`); }
   if (o.card) learn(o.card); if (o.rare) learn(goodCard(t));
   if (o.learn) for (const id of shuffle(CARD_POOL.filter(k => CARDS[k].kind === o.learn[0] && CARDS[k].r < 2)).slice(0, o.learn[1])) learn(id);
   if (o.junk) { t.deck.push({ id: o.junk, up: 0 }); out.push(`A ${CARDS[o.junk].name.toLowerCase()} is in his cards now`); }
+  if (o.quest) { const q = rollQuest(t); if (q) { takeQuest(t, q); quested = q; } }
   if (o.improve) { const l = improve(t, o.improve); if (l.length) out.push(`Better now: ${l.map(c => CARDS[c.id].name).join(' and ')}`); }
   for (const id of [].concat(o.forget || [])) if (forget(t, id)) out.push(`Forgot ${CARDS[id].name}`);
   const treats = [...(o.treats || []), ...Array.from({ length: o.treat || 0 }, rollTreat)]; if (treats.length) { const l = addTreats(t, treats); out.push(l.length ? `Got ${[...new Set(l)].map(x => { const n = l.filter(y => y === x).length; return `${n > 1 ? n + ' x ' : ''}${TREATS[x].name.toLowerCase()}`; }).join(' and ')}` : 'No room for more treats'); }
   if (o.charm) { const id = o.charm === 1 ? rollCharms(t, 1)[0] : o.charm; if (id && !has(t, id)) { addCharm(t, id); out.push(`${CHARMS[id].name}: ${charmText(id)}`); } }
   let find = null; if (o.find) { find = rollFind(t, home, o.find); t.bag.push(find); }
-  return { text: out.join('. '), find };
+  return { text: out.join('. '), find, quest: quested };
 }
 function takePack(t, i, home) { const p = t.data.packs[i], o = PACKS[p.who][p.i], r = gain(t, o, home); t.data = null; t.phase = 'map'; return { who: p.who, say: o.say, text: r.text }; }
-function chooseEvent(t, i, home) { const o = EVENTS[t.data.id].options[i], bad = !!o.risk && Math.random() < o.risk, r = gain(t, bad ? o.lose : o, home), then = bad ? o.lose.then : o.then; Object.assign(t.data, { done: [then, r.text && r.text + '.'].filter(Boolean).join(' ') || 'Balou walks on.', find: r.find, bad }); return bad; }
+function chooseEvent(t, i, home) { const o = EVENTS[t.data.id].options[i], bad = !!o.risk && Math.random() < o.risk, r = gain(t, bad ? o.lose : o, home), then = bad ? o.lose.then : o.then; Object.assign(t.data, { done: [then, r.text && r.text + '.'].filter(Boolean).join(' ') || 'Balou walks on.', find: r.find, quest: r.quest, bad }); return bad; }
 
 /* ---------- finds and rewards ---------- */
 // How far Balou is, from 0 to 11: three steps on every floor.
@@ -99,15 +118,15 @@ const rollFind = (t, home, luck = 0, min = 0) => pickItem(rollRarity(progressOf(
 function rollCards(t, n = 3, min = 0) {
   const out = []; let guard = 0;
   while (out.length < n && guard++ < 300) { const r = rollRarity(progressOf(t), luckOf(t) * .5, min, false), pool = CARD_POOL.filter(k => CARDS[k].r === r && !out.includes(k)); if (pool.length) out.push(pickOne(pool)); }
-  return out.map(id => ({ id, up: 0 }));
+  return out.map(id => newCard(t, id));
 }
-const gainFish = (t, n) => { const g = Math.round(n * (1 + (t.bonus.fishy || 0) / 100) * (1 + DEPTH.coins * t.depth) * (1 + (t.bonus.gold || 0) / 100) * (rule(t, 'leaks') ? 1.2 : 1)); t.fish += g; return g; };
+const gainFish = (t, n) => { const g = Math.round(n * (1 + (t.bonus.fishy || 0) / 100) * (1 + DEPTH.coins * t.depth) * (1 + (t.bonus.gold || 0) / 100) * (gift(t, 'nose') ? 1.5 : 1) * (rule(t, 'leaks') ? 1.2 : 1)); t.fish += g; return g; };
 
 function enterNode(t, col, home) {
-  t.row++; t.col = col; const type = t.map[t.row][col].type; t.data = null;
+  t.row++; t.col = col; questRoom(t); const type = t.map[t.row][col].type; t.data = null;
   if (['fight', 'elite', 'boss'].includes(type)) return startFight(t, type);
   t.phase = type;
-  if (type === 'rest' && has(t, 'postcard')) improve(t);
+  if (type === 'event') quest(t, 'event'); if (type === 'rest' && has(t, 'postcard')) improve(t);
   if (type === 'stash') t.data = { find: rollFind(t, home, 1), charms: rollCharms(t, 3) };
   if (type === 'event') { let l = EVENTS.map((_, i) => i).filter(i => !t.seen.includes(i)); if (!l.length) { t.seen = []; l = EVENTS.map((_, i) => i); } const id = pickOne(l); if (!t.met && Math.random() < .45) { t.met = 1; t.data = { id, meet: 'shadow' }; } else { t.seen.push(id); t.data = { id }; } }
   if (type === 'shop') {
@@ -115,7 +134,7 @@ function enterNode(t, col, home) {
     t.data = { cards: rollCards(t, 4).map(c => ({ ...c, price: p(12 + CARDS[c.id].r * 9) })), charms: rollCharms(t, 2).map(id => ({ id, price: p(45) })), treats: [rollTreat(), rollTreat()].map(id => ({ id, price: p(TREATS[id].rare ? 24 : 13) })), find: { id: f, price: p([10, 20, 45, 90, 180, 400][ITEM[f].r]) }, forget: p(18) };
   }
 }
-function nextFloor(t) { t.floor++; t.boss = pickOne(FLOORS[t.floor].boss); t.row = -1; t.col = 0; t.map = makeMap(t.floor); t.way = []; healTrip(t, Math.ceil(t.max * STAIRS_HEAL)); t.data = null; t.phase = 'map'; }
+function nextFloor(t) { t.floor++; t.boss = pickOne(FLOORS[t.floor].boss); t.row = -1; t.col = 0; t.map = makeMap(t.floor); t.way = []; healTrip(t, Math.ceil(t.max * STAIRS_HEAL)); t.data = { gifts: rollGifts(t) }; t.phase = 'gift'; }
 
 /* ---------- fights ---------- */
 // How much stronger than in below-data.js everybody is, by level and by floor.
@@ -128,7 +147,7 @@ function makeFoe(t, id, first) {
 function startFight(t, kind) {
   const F = FLOORS[t.floor], b = t.bonus, pool = kind === 'fight' ? (t.row < t.map.length / 4 ? F.easy : F.hard) : F[kind], fresh = pool.filter(x => String(x) !== t.last);
   const one = kind === 'boss' ? t.boss : pickOne(fresh.length ? fresh : pool), ids = kind === 'boss' && one === 'mother' ? ['gosling', 'mother', 'gosling'] : [].concat(one); t.last = String(one);
-  t.fight = { kind, foes: ids.map(id => makeFoe(t, id, true)), draw: shuffle(t.deck.map(c => ({ ...c }))), hand: [], disc: [], energy: 0, block: 0, bold: b.bold || 0, dizzy: 0, wet: 0, dodge: b.dodge || 0, purr: has(t, 'pebble') ? 3 : 0, sneak: 0, habits: {}, turn: 0, n: 0, count: 0, sides: {}, wait: {}, still: chance(b.still) };
+  t.fight = { kind, foes: ids.map(id => makeFoe(t, id, true)), draw: shuffle(t.deck.map(c => ({ ...c }))), hand: [], disc: [], energy: 0, block: 0, bold: (b.bold || 0) + (gift(t, 'horn') ? 2 : 0), dizzy: 0, wet: 0, dodge: b.dodge || 0, purr: (has(t, 'pebble') ? 3 : 0) + (gift(t, 'engine') ? 5 : 0), sneak: 0, habits: {}, turn: 0, n: 0, count: 0, sides: {}, wait: {}, still: chance(b.still) };
   if (rule(t, 'leaks')) addWet(t, 1); if (rule(t, 'dust')) giveCard(t.fight, 'hairball', 1); if (kind !== 'fight' && has(t, 'blanket')) healTrip(t, 12);
   t.phase = 'fight'; beginTurn(t);
 }
@@ -147,16 +166,17 @@ function drawCards(t, n) {
 function beginTurn(t) {
   const f = t.fight, b = t.bonus, first = f.turn++ === 0;
   for (const id in f.wait) if (f.wait[id] > 0) f.wait[id]--;
-  Object.assign(f, { energy: 3 + (first ? b.energy || 0 : 0) + (has(t, 'capcrown') ? 1 : 0), block: first ? b.fluff || 0 : f.stay ? f.block : Math.floor(f.block * (b.keep || 0) / 100), air: 0, stay: 0, free: 0, n: 0, sides: {}, full: 0, plotted: 0, rung: 0 });
+  Object.assign(f, { energy: 3 + (first ? b.energy || 0 : 0) + (has(t, 'capcrown') ? 1 : 0) + (gift(t, 'clock') ? 1 : 0), block: first ? b.fluff || 0 : f.stay ? f.block : Math.floor(f.block * Math.min(100, (b.keep || 0) + (gift(t, 'fort') ? 100 : 0)) / 100), air: 0, stay: 0, free: 0, n: 0, sides: {}, full: 0, plotted: 0, rung: 0 }); if (gift(t, 'fort')) f.block += upBy(t, 'fluffUp', 4);
   for (const e of f.foes) { e.took = 0; e.dodge = FOES[e.id].flutter || 0; }
   if (!first && b.sun) healTrip(t, Math.ceil(t.max * b.sun / 100));
   if (f.habits.motor) f.purr += f.habits.motor; if (f.habits.yarns) for (const e of alive(f)) e.tangle += knot(t, f.habits.yarns);
-  drawCards(t, 5 + chance(b.perch) + (first ? b.draw || 0 : 0) + (has(t, 'velvet') ? 1 : 0) + (f.habits.threeam || 0));
+  drawCards(t, 5 + chance(b.perch) + (first ? b.draw || 0 : 0) + (has(t, 'velvet') ? 1 : 0) + (f.habits.threeam || 0) - (gift(t, 'clock') ? 1 : 0) - (gift(t, 'shadow') ? 1 : 0));
+  if (gift(t, 'beans')) for (let i = 0; i < 2 && f.hand.length < HAND; i++) toHand(f, { id: 'bean', up: 0 }, 1);
 }
 const alive = f => f.foes.filter(e => e.hp > 0);
 const movesOf = e => e.raged && FOES[e.id].rage || FOES[e.id].moves;
 const moveOf = e => { if (e.stun) return { stun: 1 }; const l = movesOf(e), from = e.raged ? 0 : FOES[e.id].from || 0; return l[e.step < l.length ? e.step : from + (e.step - from) % (l.length - from)]; };
-const foeHit = (t, e, m = moveOf(e)) => Math.floor(((m.hit || 0) + e.bold) * hitScale(t) * (e.dizzy > 0 ? .75 : 1));
+const foeHit = (t, e, m = moveOf(e)) => Math.floor(((m.hit || 0) + e.bold) * hitScale(t) * (e.dizzy > 0 ? .75 : 1) * (gift(t, 'wild') ? 1.15 : 1));
 const windAt = (t, e) => Math.round((moveOf(e).wind || 0) * hpScale(t));
 const incoming = t => alive(t.fight).reduce((s, e) => { const m = moveOf(e); return s + (m.hit ? foeHit(t, e) * (m.times || 1) : 0); }, 0);
 // Things at home make cards and healing stronger, in percent.
@@ -165,14 +185,14 @@ const healing = (t, n) => Math.round(upBy(t, 'healUp', n) * (1 + (t.bonus.bloom 
 const knot = (t, n) => n + (has(t, 'needle') ? 1 : 0);
 const tangleHurt = (t, e) => upBy(t, 'hitUp', e.tangle);
 function cardHit(t, c, e) {
-  const k = cardOf(c), f = t.fight, soft = (e?.charm > 0 ? 1.5 : 1) * (f.dizzy > 0 ? .75 : 1) * (f.sneak ? 2 : 1); if (k.flop) return Math.floor(f.block * soft);
+  const k = cardOf(c), f = t.fight, soft = (e?.charm > 0 ? 1.5 : 1) * (f.dizzy > 0 ? .75 : 1) * (f.sneak ? 2 : 1) * (gift(t, 'wild') ? 1.6 : 1); if (k.flop) return Math.floor(f.block * soft);
   return Math.floor(upBy(t, 'hitUp', k.hit + (k.zoom || 0) * f.n + (k.knots && e ? e.tangle : 0) + f.bold + (has(t, 'plume') && k.kind === 'playful' ? 2 : 0) + (t.bonus[c.id] || 0)) * soft);
 }
 const cardTimes = (t, k) => (k.each ? t.fight.n + 1 : k.times || 1) + (has(t, 'twin') && !t.fight.rung ? 1 : 0);
 const cardBlock = (t, k) => Math.floor((k.power ? k.block : upBy(t, 'fluffUp', k.block + (has(t, 'thimble') && k.kind === 'sweet' ? 2 : 0))) * (t.fight.wet > 0 ? .75 : 1));
 const needsTarget = k => !k.all && !k.rnd && !!(k.hit || k.flop || k.charm || k.dizzy || k.tangle || k.after?.[1].tangle);
 function costOf(t, c) {
-  const k = cardOf(c), f = t.fight; if (k.stuck) return 99; if (!f) return k.cost; if (f.free || rule(t, 'moon') && !f.count) return 0;
+  const k = cardOf(c), f = t.fight; if (k.stuck) return 99; if (!f) return k.cost; if (f.free || rule(t, 'moon') && !f.count || c.id === 'swat' && gift(t, 'gloves')) return 0;
   if (k.kind === 'devious' && f.habits.plot && !f.plotted) return 0; return Math.max(0, k.cost - (k.count ? f.count : 0));
 }
 const canPlay = (t, c) => costOf(t, c) <= t.fight.energy;
@@ -186,21 +206,23 @@ function playCard(t, i, target) {
   let e = f.foes[target]; if (!(e?.hp > 0)) e = alive(f)[0];
   const log = logger(t), sneaky = f.sneak && (k.hit || k.flop); if (k.kind === 'devious' && f.habits.plot && !f.plotted && k.cost) f.plotted = 1;
   f.energy -= costOf(t, c); f.hand.splice(i, 1); f.count++; t.count++;
-  const twice = has(t, 'number') && t.count % 9 === 0; if (twice) log.add({ k: 'charm', id: 'number' });
-  for (let n = twice ? 2 : 1; n > 0; n--) {
+  const twice = has(t, 'number') && t.count % 9 === 0; const both = gift(t, 'shadow') && !f.n && !k.hab; if (twice) log.add({ k: 'charm', id: 'number' }); if (both) log.add({ k: 'gift', id: 'shadow' });
+  for (let n = 1 + (twice ? 1 : 0) + (both ? 1 : 0); n > 0; n--) {
     if (k.hab) f.habits[c.id] = (f.habits[c.id] || 0) + k.hab;
     const now = k.after && f.sides[k.after[0]] ? Object.entries(k.after[1]).reduce((o, [x, v]) => ({ ...o, [x]: (o[x] || 0) + v }), { ...k }) : { ...k };
-    doMove(t, now, k.all ? alive(f) : needsTarget(k) ? [e] : [], a => cardHit(t, c, a), log);
+    doMove(t, now, k.all ? alive(f) : needsTarget(k) ? [e?.hp > 0 ? e : alive(f)[0]].filter(Boolean) : [], a => cardHit(t, c, a), log);
+    if (gift(t, 'horn') && (k.hit || k.flop) && !k.all && !k.rnd && t.hp > 0) { const d = cardHit(t, c) * cardTimes(t, k); for (const a of alive(f)) if (a !== e) strike(t, a, d, log); }
   }
+  if (k.kind === 'sweet') quest(t, 'sweet');
   if (sneaky) f.sneak = Math.max(0, f.sneak - 1); if (k.hit || k.flop) f.rung = 1;
   f.n++; f.sides[k.kind] = 1; if (!k.once && !k.hab) f.disc.push(c);
   if (f.habits.whirl && c.id !== 'whirl' && alive(f).length) { strike(t, pickOne(alive(f)), upBy(t, 'hitUp', f.habits.whirl), log); }
-  if (!f.full && f.sides.devious && f.sides.playful && f.sides.sweet && alive(f).length) fullBalou(t, log);
+  if (!f.full && ['devious', 'playful', 'sweet'].filter(s => f.sides[s]).length >= (gift(t, 'mask') ? 2 : 3) && alive(f).length) fullBalou(t, log);
   log.add({ k: 'end' }); return log.list;
 }
 // All three sides in one turn.
 function fullBalou(t, log) {
-  const f = t.fight; f.full = 1; f.energy += 1 + (has(t, 'lantern') ? 1 : 0); drawCards(t, 1 + (has(t, 'candle') ? 1 : 0) + (rule(t, 'echo') ? 1 : 0));
+  const f = t.fight; f.full = 1; quest(t, 'full'); f.energy += 1 + (has(t, 'lantern') ? 1 : 0); drawCards(t, 1 + (has(t, 'candle') ? 1 : 0) + (rule(t, 'echo') ? 1 : 0));
   const b = (has(t, 'mirror') ? 6 : 0) + (f.habits.puddle || 0); if (b) f.block += upBy(t, 'fluffUp', b); if (f.habits.puddle) healTrip(t, healing(t, 2));
   log.add({ k: 'full' }); if (has(t, 'whistle')) for (const e of alive(f)) strike(t, e, upBy(t, 'hitUp', 6), log);
 }
@@ -208,7 +230,7 @@ function useTreat(t, i) {
   const id = t.treats[i], k = TREATS[id], f = t.fight; if (!k) return null;
   if (!f) { if (!k.heal) return null; t.treats.splice(i, 1); healTrip(t, healing(t, k.heal + (has(t, 'gravy') ? 6 : 0))); return []; }
   if (t.phase !== 'fight') return null; const log = logger(t); t.treats.splice(i, 1);
-  doMove(t, { ...k, heal: (k.heal || 0) + (has(t, 'gravy') ? 6 : 0) }, alive(f), a => Math.floor(upBy(t, 'hitUp', k.hit) * (a.charm > 0 ? 1.5 : 1)), log); return log.list;
+  for (let n = gift(t, 'snacks') ? 2 : 1; n > 0; n--) doMove(t, { ...k, heal: (k.heal || 0) + (has(t, 'gravy') ? 6 : 0) }, alive(f), a => Math.floor(upBy(t, 'hitUp', k.hit) * (a.charm > 0 ? 1.5 : 1)), log); quest(t, 'treat'); return log.list;
 }
 // Gear powers. t.gear is a list of what gearPower() in catalog.js makes.
 const powerReady = (t, slot) => !(t.fight.wait?.[slot] > 0);
@@ -231,7 +253,7 @@ function strike(t, e, d, log, touch = false, pierce = 0) {
     if (F.wakes && moveOf(e).sleep) e.step = F.from;
     if (F.bounce && touch) e.block += Math.round(F.bounce * hpScale(t));
   }
-  if (F.spikes && touch) { const sp = Math.round(F.spikes * hitScale(t)), s = Math.min(f.block, sp); f.block -= s; if (sp > s) { t.hp = Math.max(0, t.hp - sp + s); log.add({ k: 'ouch', n: sp - s }); getUp(t, log); } }
+  if (F.spikes && touch) { const sp = Math.round(F.spikes * hitScale(t)), s = Math.min(f.block, sp); f.block -= s; if (sp > s) { f.hurt = 1; t.hp = Math.max(0, t.hp - sp + s); log.add({ k: 'ouch', n: sp - s }); getUp(t, log); } }
   return n;
 }
 function hurt(t, e, n, log, event) {
@@ -243,7 +265,7 @@ function hurt(t, e, n, log, event) {
     if (F.rage && !e.raged && e.hp <= e.max / 2) { e.raged = 1; e.step = 0; e.stun = 0; log.add({ k: 'rage', foe }); }
     return;
   }
-  if (e.belly) { f.disc.push(...e.belly); e.belly = null; } if (e.stole) { t.fish += e.stole; e.stole = 0; }
+  quest(t, 'foe'); if (e.belly) { f.disc.push(...e.belly); e.belly = null; } if (e.stole) { t.fish += e.stole; e.stole = 0; }
   if (has(t, 'hook')) t.fish += 3; if (f.habits.hungry) { healTrip(t, healing(t, f.habits.hungry)); f.energy++; }
   log.add({ k: 'bye', foe });
 }
@@ -253,7 +275,7 @@ function doMove(t, k, aims, hitOn, log) {
   if (k.befriend && k.to) { const a = k.to, n = FOES[a.id].big ? Math.min(a.hp, k.befriend) : a.hp; if (!FOES[a.id].big) a.used = 1; hurt(t, a, n, log, { k: 'hit', foe: f.foes.indexOf(a), n }); }
   if (k.storm) for (const a of aims) strike(t, a, k.storm * f.hand.length, log);
   if (k.royal) { drawCards(t, k.royal); f.energy += f.hand.reduce((s, c) => s + Math.min(3, cardOf(c).stuck ? 0 : cardOf(c).cost), 0); }
-  if (k.copy) for (const c of f.hand.filter(c => CARDS[c.id].kind !== 'junk').slice(0, HAND - f.hand.length)) toHand(f, { ...c }, 1);
+  if (k.copy) for (const c of f.hand.filter(c => !['junk', 'quest'].includes(CARDS[c.id].kind)).slice(0, HAND - f.hand.length)) toHand(f, { ...c }, 1);
   if (k.disarm) { let n = k.disarm; for (const a of aims) { n += a.block; a.block = 0; } f.block += n; log.add({ k: 'fluff', n }); }
   if (k.again) f.wait = { [k.slot]: k.wait };
   if (k.air) f.air = 1; if (k.free) f.free = 1;
@@ -261,6 +283,7 @@ function doMove(t, k, aims, hitOn, log) {
     const l = k.rnd ? alive(f).length ? [pickOne(alive(f))] : [] : aims;
     for (const a of l) if (a.hp > 0 && t.hp > 0) strike(t, a, hitOn(a), log, !k.all, k.pierce);
   }
+  if (gift(t, 'loom') && k.kind && (k.hit || k.flop) && t.hp > 0) for (const a of k.rnd ? alive(f) : aims) if (a.hp > 0) { a.tangle += knot(t, 2); log.add({ k: 'tangle', foe: f.foes.indexOf(a), n: a.tangle }); }
   if (t.hp <= 0) return;
   for (const a of aims) if (a.hp > 0) { a.charm += k.charm || 0; a.dizzy += k.dizzy || 0; if (k.tangle) a.tangle += knot(t, k.tangle); if (k.knot) a.tangle *= k.knot; if (k.tangle) log.add({ k: 'tangle', foe: f.foes.indexOf(a), n: a.tangle }); }
   if (k.block) { const n = cardBlock(t, k); f.block += n; log.add({ k: 'fluff', n }); }
@@ -278,7 +301,7 @@ function endTurn(t) {
   f.disc.push(...f.hand.filter(c => !CARDS[c.id].fades)); f.hand = [];
   if (f.purr) { const n = upBy(t, 'fluffUp', f.purr); f.block += n; log.add({ k: 'fluff', n }); }
   if (!f.block && has(t, 'slipper')) { f.block = upBy(t, 'fluffUp', 6); log.add({ k: 'fluff', n: f.block }); }
-  if (fleas) { t.hp = Math.max(0, t.hp - fleas * 2); log.add({ k: 'ouch', n: fleas * 2 }); getUp(t, log); if (t.hp <= 0) return log.list; }
+  if (fleas) { f.hurt = 1; t.hp = Math.max(0, t.hp - fleas * 2); log.add({ k: 'ouch', n: fleas * 2 }); getUp(t, log); if (t.hp <= 0) return log.list; }
   f.wet = Math.max(0, f.wet - 1); f.dizzy = Math.max(0, f.dizzy - 1); log.add({ k: 'end' });
   const still = f.still > 0; if (still) f.still--;
   for (const e of alive(f)) e.block = 0;
@@ -293,8 +316,9 @@ function foeTurn(t, e, log) {
   if (m.hit) for (let n = 0; n < (m.times || 1) && t.hp > 0; n++) {
     if (f.air || f.dodge > 0) { if (!f.air) f.dodge--; log.add({ k: 'attack', foe, n: 0, miss: 1 }); continue; }
     const d = foeHit(t, e, m), s = Math.min(f.block, d), n2 = d - s; f.block -= s; t.hp = Math.max(0, t.hp - n2);
-    if (n2) { if (f.purr) f.purr--; if (has(t, 'acorn') && !f.cracked) { f.cracked = 1; f.late = 2; } }
+    if (n2) { f.hurt = 1; if (f.purr && !gift(t, 'engine')) f.purr--; if (has(t, 'acorn') && !f.cracked) { f.cracked = 1; f.late = 2; } }
     log.add({ k: 'attack', foe, n: n2 }); getUp(t, log);
+    if (gift(t, 'sweater') && t.hp > 0) { strike(t, e, upBy(t, 'hitUp', 9), log); if (e.hp <= 0) return; }
   }
   if (t.hp <= 0) return;
   if (f.late) { drawCards(t, f.late); f.late = 0; }
@@ -311,13 +335,15 @@ function foeTurn(t, e, log) {
 /* ---------- after a fight, and the way home ---------- */
 const NEXT_LEVEL = 2, BOSS_GOLD = [36, 48, 64, 90], BOSS_FINDS = [[3, 0, 2], [3, 1, 3], [4, 4, 3], [5, 5, 3]];   // NEXT_LEVEL: beating the boss of this floor opens the next level. For every floor: how many pieces of one item, luck, lowest rarity
 function winFight(t, home) {
-  const { kind } = t.fight, last = t.floor === FLOORS.length - 1; t.fight = null; t.won++; healTrip(t, healing(t, t.bonus.heal || 0));
+  const { kind, hurt } = t.fight, last = t.floor === FLOORS.length - 1; if (!hurt) quest(t, 'clean'); if (kind !== 'fight') quest(t, 'big'); t.fight = null; t.won++; healTrip(t, healing(t, t.bonus.heal || 0));
   const boss = kind === 'boss', elite = kind === 'elite', d = { kind, last: boss && last, opens: boss && t.floor >= NEXT_LEVEL, fish: gainFish(t, boss ? BOSS_GOLD[t.floor] : elite ? between(17, 24) : between(7, 12)), finds: [], cards: boss && last ? [] : rollCards(t, 3, boss ? 2 : 0), charms: elite ? rollCharms(t, 1) : [], pick: boss && !last ? rollCharms(t, 3, true) : null };
-  if (boss) { const [n, luck, min] = BOSS_FINDS[t.floor], f = rollFind(t, home, luck, min); for (let i = 0; i < n; i++) d.finds.push(f); } else if (elite) d.finds.push(rollFind(t, home, 2, 1)); else if (Math.random() < .6) d.finds.push(rollFind(t, home));
+  if (boss) { const [n, luck, min] = BOSS_FINDS[t.floor], f = rollFind(t, home, luck, min); for (let i = 0; i < n; i++) d.finds.push(f); } else if (elite) d.finds.push(rollFind(t, home, 2, 1)); else if (Math.random() < .6 || gift(t, 'nose')) d.finds.push(rollFind(t, home));
   if (kind !== 'fight') for (let i = chance(t.bonus.plunder); i > 0; i--) d.finds.push(rollFind(t, home, 2, 1));
   if (has(t, 'sack')) d.finds.push(rollFind(t, home)); if (elite && rule(t, 'crowd')) d.finds.push(rollFind(t, home, 2, 1));
   if (d.opens && t.depth >= DEPTH.godlike) for (let i = last ? 2 : 1; i > 0; i--) { const begun = FINDS.filter(i => i.r === 5 && i.slot !== 'food' && home.pieces[i.id] && !home.have[i.id]); d.finds.push(begun.length && Math.random() < .7 ? begun[0].id : pickItem(5, home)); if (Math.random() < DEPTH.salmon) d.finds.push('stardust'); }
-  if (rule(t, 'party') || Math.random() < (elite ? .6 : .35)) d.treat = addTreats(t, [rollTreat()])[0];
+  if (rule(t, 'party') || gift(t, 'snacks') || Math.random() < (elite ? .6 : .35)) d.treat = addTreats(t, [rollTreat()])[0];
+  // Now and then somebody left a quest. The first one comes early, so everybody meets them.
+  if (t.floor < FLOORS.length - 1 && (t.quests?.length || 0) < 2 && t.row < t.map.length - 4 && Math.random() < (t.asked ? .2 : t.row < 1 ? 0 : .6)) { const q = rollQuest(t); if (q) { t.asked = 1; d.quest = q; } }
   t.bag.push(...d.finds); d.charms.forEach(c => addCharm(t, c)); t.data = d; t.phase = 'reward';
 }
 // At a sunny spot and after a boss there is a cat flap: everything comes home. Before the first room there is nothing to lose.

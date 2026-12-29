@@ -179,7 +179,7 @@ const FLY = {
   body: [9, 8],                                   // half the size of what can bump
 };
 // Every boss Balou has calmed makes Nine Lives Below one level deeper: tougher animals and more coins.
-const DEPTH = { max: 199, tough: 1.08, sharp: 1.12, luck: .4, hp: .185, more: .0015, hit: .13, coins: .05, godlike: 2, salmon: .35 };   // tough and sharp: how much stronger everybody is, in health and in attack. godlike: from this many bosses on, every boss gives a godlike piece. salmon: the chance that the boss also has godlike food
+const DEPTH = { max: 199, tough: 1.08, sharp: 1.12, luck: .4, hp: .18, more: .0015, hit: .13, coins: .05, godlike: 2, salmon: .35 };   // tough and sharp: how much stronger everybody is, in health and in attack. godlike: from this many bosses on, every boss gives a godlike piece. salmon: the chance that the boss also has godlike food
 const entryFee = depth => 30 + 10 * depth;   // gold
 
 // Advice. Mickey is the wise eldest: dry, sensible, and secretly a big cuddler. Felix is bouncy and brave (placeholder). {b} is filled in by the game.
@@ -210,6 +210,8 @@ const TIPS = {
   rest: { felix: ["Practise! It's basically playing."], mickey: ["Rest if he is below half. Otherwise, practise."] },
   stash: { felix: ["Ooh, a stash! Finders keepers."], mickey: ["A lucky charm works until you go home. Choose well."] },
   shop: { felix: ["Ooh, shiny! Can we keep it?"], mickey: ["Forgetting a Swat makes the rest of your cards come up more."] },
+  gift: { felix: ["Presents! Shake them! Which one rattles?", "Take the one that makes everything go boom!"], mickey: ["Pick the one that fits the cards you have. You keep it until the end.", "Read all three first. The box is not the present, whatever Balou says."] },
+  quest: { felix: ["A mission! Say yes! I love missions!"], mickey: ["It takes up space in your cards until it is done. Only take it if it is on your way."] },
   event: { felix: ["Do the risky one. Do it!"], mickey: ["Think about how much health he has left."] },
 };
 

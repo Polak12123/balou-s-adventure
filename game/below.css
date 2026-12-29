@@ -43,7 +43,7 @@ button.stat{position:relative}button.stat::after{content:"";position:absolute;in
 /* cards */
 /* The picture of a card (cards.js) is 96 by 140 with some room around it. --s is its size, --u one point of the picture, --ov how much of its right side is covered by the next card. */
 .bc{--s:1;--u:calc(var(--s)*1px);--ov:0px;--k1:#432a70;--k2:#6a479f;position:relative;flex:none;display:block;width:calc(var(--u)*96);height:calc(var(--u)*140);color:#2f1622;text-align:center;font-size:calc(var(--u)*15);line-height:1;touch-action:manipulation}
-.bc.playful{--k1:#245a3a;--k2:#458f4c}.bc.sweet{--k1:#8f2a56;--k2:#d85a86}.bc.junk{--k1:#453c48;--k2:#756a6c}
+.bc.playful{--k1:#245a3a;--k2:#458f4c}.bc.sweet{--k1:#8f2a56;--k2:#d85a86}.bc.junk{--k1:#453c48;--k2:#756a6c}.bc.quest{--k1:#1c4a66;--k2:#3a8aa4}
 #below .bc .cface{--k:var(--s);position:absolute;left:calc(var(--u)*-6);top:calc(var(--u)*-13);pointer-events:none;max-width:none}
 .bc .cost{position:absolute;z-index:2;left:calc(var(--u)*-8);top:calc(var(--u)*-8)}#below .bc .cost .px{--k:var(--s)}.bc .cost i{position:absolute;inset:calc(var(--u)*5) 0 0;font-style:normal;font-size:calc(var(--u)*20);line-height:calc(var(--u)*21);color:#4a2010}
 .bc>b{position:absolute;left:calc(var(--u)*19);right:max(calc(var(--u)*1),var(--ov));top:calc(var(--u)*2);height:calc(var(--u)*14);overflow:hidden;white-space:nowrap;font-weight:400;font-size:clamp(calc(var(--u)*8.7),calc((var(--u)*75 - var(--ov))/var(--len)),calc(var(--u)*16.5));line-height:calc(var(--u)*14.5);color:#fff;text-shadow:calc(var(--u)*1) calc(var(--u)*1) 0 #1d0c24,0 calc(var(--u)*1) 0 #1d0c24,calc(var(--u)*-.5) 0 0 #1d0c24,0 calc(var(--u)*-.5) 0 #1d0c24}.bc>b.better{color:#fff07a}
@@ -109,3 +109,9 @@ b.devious{color:#7a4fc0}b.playful{color:#2f7a35}b.sweet{color:#c23a6b}
 .hint{padding:2px 8px;font-size:16px;line-height:17px;color:#fff;background:#2f7a35;margin-top:4px}.hint.no{background:#a8263a}
 .words{display:grid;gap:9px}.words p{margin:0;padding:6px 9px 8px;font-size:17px;line-height:1.08;color:var(--ink);background:var(--paper);box-shadow:inset 0 -3px 0 #b8702c40,0 0 0 3px var(--frame)}.words b{display:block;font-weight:400;font-size:19px;color:#8a4a08}
 @keyframes peek{from{transform:translateY(16px)}}@media(prefers-reduced-motion:reduce){.peek.new{animation:none}}
+
+/* quests: the card and what it turns into, and the moment it turns */
+.pair{flex-wrap:nowrap;align-items:center}.pair .into{animation:bob 1.2s steps(3) infinite}.pair .into{flex:none;width:32px;height:28px;background:#e0a02a;clip-path:polygon(0 28%,50% 28%,50% 0,100% 50%,50% 100%,50% 72%,0 72%)}
+.turned{position:absolute;z-index:54;left:50%;top:42%;pointer-events:none;perspective:700px;animation:turnin 2.3s both}.flip{position:absolute;transform-style:preserve-3d;animation:turnover .5s .45s ease-in-out both}.flip>div{position:absolute;left:-54px;top:-80px;backface-visibility:hidden}.flip .px{display:block;--k:1}.flip .is{transform:rotateY(180deg)}.flip .is b{position:absolute;left:6px;right:6px;top:15px;text-align:center;font-weight:400;font-size:15px;line-height:15px;white-space:nowrap;color:#fff;text-shadow:1px 1px 0 #1d0c24}
+@keyframes turnin{0%{transform:scale(.4);opacity:0}10%{transform:scale(1.7);opacity:1}88%{transform:scale(1.6);opacity:1}100%{transform:translateY(120px) scale(.3);opacity:0}}@keyframes turnover{to{transform:rotateY(180deg)}}.calm,.calm .flip{animation-duration:0s,0s}.calm{transform:scale(1.6)}
+.souvenir{padding:6px 10px;background:#ffe9b0;box-shadow:0 0 0 2px #c98a1f}#below .souvenir .px{--k:2}

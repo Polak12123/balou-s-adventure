@@ -277,3 +277,6 @@ textarea{display:block;width:calc(100% - 6px);height:74px;margin:3px 3px 10px;pa
 .pick{display:flex;gap:12px;margin:3px 3px 14px}
 .pick label{flex:1;font-weight:400}
 .pick select{display:block;width:100%;height:44px;margin-top:6px;padding:0 10px;border:0;border-radius:0;background:#fff8e6;box-shadow:0 0 0 3px var(--frame);color:var(--ink);font:inherit}
+
+/* souvenirs from the bosses */
+.trinkets{display:grid;gap:8px}.trinkets>div{display:flex;align-items:center;gap:14px;padding:8px 12px;background:#fff6e0;box-shadow:0 0 0 2px #c9a26a;opacity:.8}.trinkets>.has{background:#ffe9b0;box-shadow:0 0 0 2px var(--frame);opacity:1}.trinkets .px{--k:2;flex:none}.trinkets small{display:block}
