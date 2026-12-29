@@ -124,7 +124,7 @@ function rollRarity(row, luck = 0, min = 0, gate = true) {
 }
 // Which item to give a piece of. Items that are already started come up more often, so pieces add up. home is the save.
 function pickItem(r, home, bag = []) {
-  const all = FINDS.filter(i => i.r === r && isLead(i.id)), open = all.filter(i => i.slot === 'food' || !home.have[i.id] && (home.pieces[i.id] || 0) < RARITY[r].pieces), begun = open.filter(i => home.pieces[i.id] || bag.includes(i.id));
+  const all = FINDS.filter(i => i.r === r && isLead(i.id) && (r < 5 || i.slot !== 'food')), open = all.filter(i => i.slot === 'food' || !home.have[i.id] && (home.pieces[i.id] || 0) < RARITY[r].pieces), begun = open.filter(i => home.pieces[i.id] || bag.includes(i.id));
   const stuck = r > 0 ? open.filter(i => home.lv?.[i.slot] === r * LEVELS) : []; if (stuck.length && Math.random() < .5) return pickOne(stuck).id;   // items that wait for pieces come first
   if (r > 0 && begun.length && Math.random() < .6) return pickOne(begun).id;
   return pickOne(open.length && (r > 0 || Math.random() < .5) ? open : all).id;
@@ -234,7 +234,7 @@ function winFight(t, home) {
   const d = { kind, fish: gainFish(t, kind === 'boss' ? 40 : kind === 'elite' ? between(16, 22) : between(7, 11)), finds: [], cards: rollCards(t), charms: kind === 'elite' ? rollCharms(t, 1) : [] };
   if (kind === 'boss') { const f = rollFind(t, home, 0, 3); d.finds.push(f, f, f); } else if (kind === 'elite') d.finds.push(rollFind(t, home, 2, 1)); else if (Math.random() < .7) d.finds.push(rollFind(t, home));
   if (kind !== 'fight' && t.bonus.plunder) d.finds.push(rollFind(t, home, 2, 1));
-  if (kind === 'boss' && t.depth >= DEPTH.godlike) { const begun = FINDS.filter(i => i.r === 5 && home.pieces[i.id] && !home.have[i.id]); d.finds.push(begun.length && Math.random() < .7 ? begun[0].id : pickItem(5, home)); }
+  if (kind === 'boss' && t.depth >= DEPTH.godlike) { const begun = FINDS.filter(i => i.r === 5 && i.slot !== 'food' && home.pieces[i.id] && !home.have[i.id]); d.finds.push(begun.length && Math.random() < .7 ? begun[0].id : pickItem(5, home)); if (Math.random() < DEPTH.salmon) d.finds.push('stardust'); }
   t.bag.push(...d.finds); d.charms.forEach(c => addCharm(t, c)); t.data = d; t.phase = 'reward';
 }
 // how: 'home' and 'boss' keep everything. 'sleepy' loses everything found on this run, or half with the zipped bag.

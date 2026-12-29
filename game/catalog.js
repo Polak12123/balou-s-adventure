@@ -29,7 +29,7 @@ const ITEMS = [
   ['collar', 'oldcollar', 'Old collar', 0], ['collar', 'bellcollar', 'Bell collar', 1], ['collar', 'fishbone', 'Fishbone collar', 2], ['collar', 'starcollar', 'Star collar', 3], ['collar', 'heartcollar', 'Heart of gold', 4],
   ['cape', 'bandana', 'Red bandana', 0], ['cape', 'strawhat', 'Straw hat', 1], ['cape', 'wizard', 'Wizard hat', 2], ['cape', 'mooncape', 'Moonlight cape', 3], ['cape', 'crown', 'Crown of Nine Lives', 4], ['cape', 'halo', 'Halo of the First Cat', 5],
   ['boots', 'socks', 'Woolly socks', 0], ['boots', 'rainboots', 'Rain boots', 1], ['boots', 'booties', 'Leather booties', 2], ['boots', 'moonboots', 'Moon boots', 3], ['boots', 'thunder', 'Thunder paws', 4], ['boots', 'cloudboots', 'Cloud steps', 5],
-  ['food', 'kibble', 'Kibble', -1], ['food', 'sardine', 'Sardine', 0], ['food', 'tuna', 'Tuna steak', 1], ['food', 'chicken', 'Roast chicken', 2], ['food', 'shrimp', 'Shrimp feast', 3], ['food', 'cake', 'Golden fish cake', 4],
+  ['food', 'kibble', 'Kibble', -1], ['food', 'sardine', 'Sardine', 0], ['food', 'tuna', 'Tuna steak', 1], ['food', 'chicken', 'Roast chicken', 2], ['food', 'shrimp', 'Shrimp feast', 3], ['food', 'cake', 'Golden fish cake', 4], ['food', 'stardust', 'Stardust salmon', 5],
 ].map(([slot, id, name, r]) => ({ slot, id, name, r }));
 // Furniture and toys: a passive bonus in Nine Lives Below, for as long as it is in use at home.
 const BONUS = {
@@ -53,7 +53,7 @@ const POWERS = {
   moonboots: { name: 'Moon jump', text: '12 fluff', wait: 3, block: 12 }, thunder: { name: 'Thunder', text: 'Calm everyone by 2 per card in your hand', wait: 3, all: 1, storm: 2 }, cloudboots: { name: 'Walk on air', text: 'Nothing can hit Balou until his next turn', wait: 4, air: 1 },
 };
 // Legendary and godlike items each have a power that nothing else in the game has. These are the names of the furniture ones.
-const SPECIAL = { palace: 'Thick walls', lifetree: 'Full bloom', sunrug: 'Sunbeam', ship: 'Treasure hunt', tower: 'High ground', golden: 'Golden touch', star: 'Wish', galaxy: 'Time stands still', cloudbed: 'Nine lives', cake: 'Birthday feast' };
+const SPECIAL = { palace: 'Thick walls', lifetree: 'Full bloom', sunrug: 'Sunbeam', ship: 'Treasure hunt', tower: 'High ground', golden: 'Golden touch', star: 'Wish', galaxy: 'Time stands still', cloudbed: 'Nine lives', cake: 'Birthday feast', stardust: 'Perfect day' };
 const BONUS_TEXT = {
   keep: () => 'Half of the fluff stays for the next turn', bloom: () => 'Healing counts double', fluffUp: n => `+${n}% fluff`, hitUp: n => `+${n}% calm`, powUp: n => `+${n}% gear powers and healing`,
   sun: n => `Heal ${n} at the start of every turn`, plunder: () => 'Big trouble and bosses give 1 more find', perch: n => `Draw ${n} more card every turn`, gold: () => 'Double coins', wish: () => 'Everyone starts charmed',
@@ -64,7 +64,7 @@ const BONUS_TEXT = {
 };
 const bonusText = b => Object.entries(b || {}).filter(([, n]) => n).map(([k, n]) => BONUS_TEXT[k](n)).join(', ');
 // What an item does, in words.
-const effectText = id => SPECIAL[id] ? `${SPECIAL[id]}: ${id === 'cake' ? 'eat it for 15 courage on the next trip below' : bonusText(BONUS[id])}` : POWERS[id] ? `${POWERS[id].name}: ${POWERS[id].text[0].toLowerCase()}${POWERS[id].text.slice(1)}` : bonusText(BONUS[id]);
+const effectText = id => SPECIAL[id] ? `${SPECIAL[id]}: ${id === 'cake' ? 'eat it for 15 courage on the next trip below' : id === 'stardust' ? 'play, cuddles and sleep stay up as long as he is full' : bonusText(BONUS[id])}` : POWERS[id] ? `${POWERS[id].name}: ${POWERS[id].text[0].toLowerCase()}${POWERS[id].text.slice(1)}` : bonusText(BONUS[id]);
 // The same text with the strength it has now. up: how many percent stronger.
 const powerText = (id, up = 0) => { const k = POWERS[id], n = k.hit || k.heal || k.block || k.storm || k.befriend; return n && up ? k.text.replace(n, Math.round(n * (1 + up / 100))) : k.text; };
 const waitText = id => POWERS[id].wait ? `Again after ${POWERS[id].wait} turns` : 'Once per fight';
@@ -82,6 +82,9 @@ const levelCost = n => { const [a, b] = RARITY[Math.floor(n / LEVELS)].cost; ret
 // What the levels give in Nine Lives Below. Furniture: courage, one for every 10 levels. Gear: percent, one for every level.
 const LEVEL_BONUS = { collar: ['fluffUp', 1], cape: ['powUp', 1], boots: ['hitUp', 1] };
 const levelBonus = (slot, n) => LEVEL_BONUS[slot] ? { [LEVEL_BONUS[slot][0]]: n * LEVEL_BONUS[slot][1] } : { hp: Math.floor(n / 10) };
+// How many hours Balou stays full after a meal, from kibble (r: -1) up to godlike. His food does not go down in that time.
+const FULL_HOURS = [.5, 1, 2, 4, 8, 16, 24];
+const fullHours = i => FULL_HOURS[i.r + 1];
 const foodPower = i => ({ food: 25 + (i.r + 1) * 15, love: (i.r + 1) * 6 });
 
 // Points lost per hour at home. Needs stop at FLOOR: Balou can get grumpy but never sick.
@@ -110,14 +113,14 @@ const FLY = {
   snack: [8, 20, 40, 80, 160],                    // price of food, by rarity
 };
 // Every boss Balou has calmed makes Nine Lives Below one level deeper: tougher animals and more coins.
-const DEPTH = { max: 199, luck: .4, hp: .15, hit: .1, coins: .15, godlike: 2 };   // godlike: from this many bosses on, every boss gives a godlike piece
+const DEPTH = { max: 199, luck: .4, hp: .15, hit: .1, coins: .15, godlike: 2, salmon: .35 };   // godlike: from this many bosses on, every boss gives a godlike piece. salmon: the chance that the boss also has godlike food
 const entryFee = depth => 30 + 10 * depth;   // fish market coins
 
 // Advice. Mickey is the wise eldest: dry, sensible, and secretly a big cuddler. Felix is bouncy and brave (placeholder). {b} is filled in by the game.
 const ADVISORS = { mickey: 'Mickey', felix: 'Felix' };
 const TIPS = {
   sleeping: { felix: ["Shh. Can I curl up next to him?"], mickey: ["Let him sleep. I'll lie down next to him. For warmth, of course."] },
-  food: { felix: ["His tummy is louder than a dog! Fill that bowl, then we play."], mickey: ["Feed him, or we'll never hear the end of it. Above 60 food he gets 5 extra courage below."] },
+  food: { felix: ["His tummy is louder than a dog! Fill that bowl, then we play."], mickey: ["Feed him, or we'll never hear the end of it. Above 60 food he gets 5 extra courage below.", "Better food keeps him full for longer. Kibble lasts half an hour. If that."] },
   tired: { felix: ["Nap time! I'll keep his spot warm."], mickey: ["A nap helps too. Above 60 sleep he gets 5 extra courage below."] },
   love: { felix: ["Cuddle time! Behind the ears, that's the best spot. Then do me!"], mickey: ["A cuddle helps. Above 60 love he gets 5 extra courage below. I'm next, by the way."] },
   fun: { felix: ["Play play play! Wave a toy, hold it still, then BAM!"], mickey: ["Play with him. Above 60 play he gets 5 extra courage below, and I get some peace."] },

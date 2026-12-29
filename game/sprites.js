@@ -246,6 +246,7 @@ const ART = {
   tuna: [28, 16, p => p.ell(14, 9, 12, 6, '#ee8f86', '#cc6a66', '#ffc0b5').line([[6, 9], [11, 6], [15, 9], [20, 6]], '#ffd9d0')],
   chicken: [30, 20, p => p.rect(20, 5, 7, 3, '#fff1dc').ell(27, 4, 2, 2, '#fff1dc').ell(27, 8, 2, 2, '#fff1dc').ell(12, 11, 11, 7.5, '#dc9440', '#a8622a', '#f8c47c')],
   shrimp: [30, 20, p => { p.ell(15, 15, 13.5, 3.5, '#fff', '#c9d3dc'); for (const x of [8, 15, 22]) p.line([[x - 3, 12], [x - 3, 7], [x, 4], [x + 3, 6]], '#ff8a5c', 3).set(x + 3, 5, INK).set(x - 2, 9, '#ffd0b8'); }],
+  stardust: [32, 24, p => { p.ell(16, 19, 15, 4, '#fff', '#e3cfe6'); fishShape(p, 15, 11, '#ff8fcb', '#c65aa6', '#ffd6ee'); p.rect(4, 3, 1, 5, '#ffe28a').rect(2, 5, 5, 1, '#ffe28a').rect(27, 2, 1, 5, '#b48cff').rect(25, 4, 5, 1, '#b48cff').dots([[14, 2], [20, 5], [9, 16], [23, 17]], '#ffe28a'); }],
   cake: [30, 26, p => { p.rect(3, 12, 24, 12, '#ffc93c').rect(3, 20, 24, 4, '#d39a22').rect(3, 10, 24, 4, '#fff6dc').rect(6, 14, 2, 2, '#fff6dc').rect(14, 14, 2, 3, '#fff6dc').rect(22, 14, 2, 2, '#fff6dc'); fishShape(p, 13, 6, '#ffb52e', '#d3801a', '#ffe79a'); }],
 };
 function itemSprite(id) { return catCache['i' + id] ??= WALLPAPER[id] ? make(16, 16, WALLPAPER[id], null) : make(...ART[id]); }
