@@ -1,91 +1,16 @@
-// The rules of Nine Lives Below: cards, animals, the map and the turns. No drawing in here, so it can be tested on its own.
+// The rules of Nine Lives Below: the map, the fights, the loot. No drawing in here, so it can be tested on its own.
+// The cards, opponents, charms, treats and surprises are in below-data.js.
 const pickOne = a => a[Math.floor(Math.random() * a.length)];
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const between = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const chance = n => Math.floor(n || 0) + (Math.random() < (n || 0) % 1 ? 1 : 0);   // 1.3 is 1, and in 30% of the cases 2
+const addBonus = (sum, b) => { for (const k in b) sum[k] = (sum[k] || 0) + b[k]; return sum; };
 
-// Balou has three sides: devious (tricks and theft), playful (speed and extra cards) and sweet (fluff, charm and healing).
-// hit: lowers grump. fish: coins, goes in the bag. block: fluff. charm: takes 50% more. dizzy: hits 25% softer. bold: +1 per hit. once: gone for this encounter.
-// up holds the values after practising the card at a sunny spot.
-const CARDS = {
-  swat:     { name: 'Swat', kind: 'devious', r: -1, cost: 1, hit: 6, up: { hit: 9 } },
-  puff:     { name: 'Puff up', kind: 'sweet', r: -1, cost: 1, block: 5, up: { block: 8 } },
-  blink:    { name: 'Slow blink', kind: 'sweet', r: -1, cost: 1, hit: 5, charm: 2, up: { hit: 7, charm: 3 } },
-  pounce:   { name: 'Pounce', kind: 'playful', r: 0, cost: 2, hit: 15, up: { hit: 20 } },
-  double:   { name: 'Double swat', kind: 'playful', r: 0, cost: 1, hit: 4, times: 2, up: { hit: 6 } },
-  hiss:     { name: 'Hiss', kind: 'devious', r: 0, cost: 1, hit: 6, dizzy: 1, up: { hit: 8, dizzy: 2 } },
-  hide:     { name: 'In the box', kind: 'devious', r: 0, cost: 2, block: 13, up: { block: 17 } },
-  zoomies:  { name: 'Zoomies', kind: 'playful', r: 0, cost: 0, draw: 2, up: { draw: 3 } },
-  bump:     { name: 'Head bump', kind: 'sweet', r: 0, cost: 1, hit: 5, block: 5, up: { hit: 7, block: 7 } },
-  knock:    { name: 'Knock it over', kind: 'devious', r: 0, cost: 1, hit: 6, all: true, up: { hit: 9 } },
-  purr:     { name: 'Purr', kind: 'sweet', r: 1, cost: 1, block: 6, heal: 3, once: true, up: { block: 9, heal: 5 } },
-  catnip:   { name: 'Catnip', kind: 'playful', r: 1, cost: 1, bold: 2, once: true, up: { bold: 3 } },
-  yowl:     { name: 'Yowl', kind: 'playful', r: 1, cost: 2, hit: 10, all: true, dizzy: 1, up: { hit: 14 } },
-  nap:      { name: 'Cat nap', kind: 'sweet', r: 1, cost: 1, block: 8, draw: 1, up: { block: 11 } },
-  stretch:  { name: 'Big stretch', kind: 'playful', r: 1, cost: 0, energy: 2, once: true, up: { draw: 1 } },
-  stare:    { name: 'Long stare', kind: 'devious', r: 1, cost: 1, charm: 2, dizzy: 2, draw: 1, up: { cost: 0 } },
-  theft:    { name: 'Snack theft', kind: 'devious', r: 1, cost: 1, hit: 6, fish: 3, draw: 1, up: { hit: 9, fish: 5 } },
-  treat:    { name: 'Treat time', kind: 'sweet', r: 0, cost: 0, heal: 3, draw: 1, once: true, up: { heal: 6 } },
-  innocent: { name: 'Innocent face', kind: 'devious', r: 2, cost: 1, block: 9, charm: 2, up: { block: 13 } },
-  kicks:    { name: 'Bunny kicks', kind: 'playful', r: 2, cost: 2, hit: 5, times: 4, up: { hit: 7 } },
-  loaf:     { name: 'Loaf mode', kind: 'sweet', r: 2, cost: 2, block: 20, up: { block: 27 } },
-  midnight: { name: 'Midnight run', kind: 'playful', r: 2, cost: 1, draw: 3, energy: 1, up: { cost: 0 } },
-  lion:     { name: 'Inner lion', kind: 'playful', r: 3, cost: 2, bold: 3, block: 8, once: true, up: { bold: 4, block: 12 } },
-  nine:     { name: 'Nine lives', kind: 'sweet', r: 3, cost: 2, heal: 9, block: 9, once: true, up: { heal: 13, block: 12 } },
-  storm:    { name: 'Zoomie storm', kind: 'playful', r: 3, cost: 2, hit: 7, times: 2, all: true, up: { hit: 10 } },
-  king:     { name: 'King of the block', kind: 'devious', r: 4, cost: 3, hit: 42, once: true, up: { hit: 56 } },
-  sunbeam:  { name: 'Sunbeam', kind: 'sweet', r: 4, cost: 0, energy: 2, draw: 2, up: { draw: 3 } },
-};
-const CARD_POOL = Object.keys(CARDS).filter(k => CARDS[k].r >= 0);
-const STARTER = ['swat', 'swat', 'swat', 'swat', 'puff', 'puff', 'puff', 'puff', 'blink'];
 const cardOf = c => c.up ? { ...CARDS[c.id], ...CARDS[c.id].up, name: CARDS[c.id].name + '+' } : CARDS[c.id];
+const charmText = id => CHARMS[id].text || ({ hp: '8 more Health', dizzy: 'Opponents start dizzy', fluff: 'Start every fight with 5 Defense', luck: 'More luck with finds', heal: 'Heal 4 after a fight', energy: '1 more energy on turn 1', bold: 'Start every fight with 1 Strength', draw: 'Draw 2 more cards on turn 1', fishy: '40% more coins' })[Object.keys(CHARMS[id].b)[0]];
 
-// Each animal repeats its moves in order. from: where the list starts again.
-const FOES = {
-  goose:    { name: 'Goose', hp: [20, 24], moves: [{ hit: 6 }, { hit: 3, times: 2 }, { hit: 5, guard: 4 }] },
-  squirrel: { name: 'Squirrel', hp: [11, 14], moves: [{ hit: 4 }, { hit: 2, times: 2 }, { guard: 5 }] },
-  magpie:   { name: 'Magpie', hp: [18, 21], moves: [{ hit: 3, steal: 4 }, { hit: 7 }] },
-  sleeper:  { name: 'Sleepy dog', hp: [32, 36], moves: [{ sleep: 1 }, { sleep: 1 }, { hit: 13 }, { hit: 8, dizzy: 1 }], from: 2 },
-  hedgehog: { name: 'Hedgehog', hp: [24, 28], spikes: 2, moves: [{ guard: 8 }, { hit: 8 }, { hit: 6, guard: 5 }] },
-  dog:      { name: 'Barky dog', hp: [34, 38], moves: [{ hit: 6, dizzy: 1 }, { hit: 10 }, { hit: 5, times: 2 }] },
-  cloud:    { name: 'Steam cloud', hp: [28, 32], moves: [{ wet: 2, hit: 4 }, { hit: 9 }, { hit: 3, times: 3 }] },
-  raccoon:  { name: 'Raccoon', hp: [62, 68], big: true, moves: [{ hit: 9, steal: 5 }, { bold: 2, guard: 8 }, { hit: 5, times: 3 }] },
-  robovac:  { name: 'Robot vacuum', hp: [54, 60], big: true, moves: [{ hit: 8 }, { guard: 10, bold: 1 }, { hit: 4, times: 3 }] },
-  gander:   { name: 'Angry gander', hp: [56, 62], big: true, moves: [{ bold: 2 }, { hit: 12 }, { hit: 4, times: 3 }] },
-  bulldog:  { name: 'Old bulldog', hp: [110, 110], big: true, moves: [{ hit: 10, dizzy: 1 }, { guard: 14, bold: 2 }, { hit: 6, times: 3 }, { hit: 20 }] },
-  vacuum:   { name: 'The vacuum cleaner', hp: [118, 118], big: true, moves: [{ wet: 2, hit: 6 }, { hit: 4, times: 4 }, { sleep: 1, guard: 10 }, { hit: 24 }] },
-};
-const GROUPS = [
-  [['goose'], ['squirrel', 'squirrel'], ['magpie']],
-  [['sleeper'], ['hedgehog'], ['dog'], ['magpie', 'squirrel'], ['goose', 'squirrel']],
-  [['dog', 'magpie'], ['cloud', 'goose'], ['hedgehog', 'squirrel'], ['sleeper', 'goose'], ['squirrel', 'squirrel', 'magpie']],
-];
-
-const CHARMS = {
-  scarf: { name: 'Red scarf', b: { hp: 8 } }, bell: { name: 'Shiny bell', b: { dizzy: 1 } }, sock: { name: 'Lost sock', b: { fluff: 5 } },
-  button: { name: 'Lucky button', b: { luck: 2 } }, stone: { name: 'Warm stone', b: { heal: 4 } }, tin: { name: 'Tuna tin', b: { energy: 1 } },
-  ribbon: { name: 'Gold ribbon', b: { bold: 1 } }, marble: { name: 'Glass marble', b: { draw: 2 } }, zip: { name: 'Zipped bag', b: {}, text: 'Keep half of the loot if Balou fails' },
-};
-const charmText = id => CHARMS[id].text || bonusText(CHARMS[id].b);
-
-const EVENTS = [
-  { title: 'A leaking pipe', text: 'Something shiny lies on the other side of the spray.', options: [
-    { label: 'Dash through the water', note: 'Lose 5 courage, get a find', hp: -5, find: 1 }, { label: 'Wait on a dry ledge', note: 'Get 6 courage back', hp: 6 }] },
-  { title: 'A hidden market', text: 'A stall full of odd little things. The owner likes cats.', options: [
-    { label: 'Pay 15 coins', note: 'Get a find, with extra luck', fish: -15, find: 3 }, { label: 'Look cute', note: 'Get 8 coins', fish: 8 }] },
-  { title: 'A cardboard box', text: 'It is empty. It is perfect.', options: [
-    { label: 'Climb in', note: 'Learn In the box', card: 'hide' }, { label: 'Nap in it', note: 'Get 8 courage back', hp: 8 }] },
-  { title: 'The night guard', text: 'On a break, with a sandwich and a free hand.', options: [
-    { label: 'Accept the pats', note: 'Get 10 courage back', hp: 10 }, { label: 'Take the sandwich', note: 'Get 18 coins, lose 4 courage', fish: 18, hp: -4 }] },
-  { title: 'An open lunchbox', text: 'It smells of chicken. Balou is already drooling.', options: [
-    { label: 'Eat all of it', note: 'Get 14 courage back', hp: 14 }, { label: 'Sell it', note: 'Get 16 coins. Balou sighs.', fish: 16 }] },
-  { title: 'A cat in the puddle', text: 'It looks just like Balou. It copies everything he does!', options: [
-    { label: 'Practise together', note: 'Improve a random card', improve: 1 }, { label: 'Swat it', note: 'Forget one Swat', forget: 'swat' }] },
-];
-
-const ROWS = 8, COLS = 4;   // the last row is the boss
-const areaOf = row => row < 2 ? 0 : row < 4 ? 1 : row < 6 ? 2 : 3;
-const AREA_NAMES = ['The cellar', 'The tunnels', 'The old baths', 'The boiler room'];
-
+/* ---------- the map ---------- */
+const ROWS = 9, COLS = 4;   // the last row is the boss
 function makeMap() {
   const rows = Array.from({ length: ROWS }, () => Array(COLS).fill(null)), starts = shuffle([0, 1, 2, 3]).slice(0, 3);
   const node = (r, c) => rows[r][c] ??= { type: 'fight', next: [] };
@@ -99,28 +24,65 @@ function makeMap() {
     }
   }
   rows[ROWS - 1][0] = { type: 'boss', next: [] };
-  rows.forEach((row, r) => row.forEach(n => {
+  rows.forEach((row, r) => row.forEach((n, c) => {
     if (!n || n.type === 'boss') return;
-    if (r === 0) n.type = 'fight'; else if (r === 3) n.type = 'stash'; else if (r === ROWS - 2) { n.type = 'rest'; n.next = [0]; }
-    else { const x = Math.random(); n.type = x < .42 ? 'fight' : x < .64 ? 'event' : x < .78 ? (r > 1 ? 'elite' : 'fight') : x < .89 ? 'shop' : r > 1 ? 'rest' : 'event'; }
+    if (r === 0) n.type = 'fight'; else if (r === 4) n.type = 'stash'; else if (r === ROWS - 2) { n.type = 'rest'; n.next = [0]; }
+    else {
+      const before = r ? rows[r - 1].filter(p => p?.next.includes(c)).map(p => p.type) : [];
+      for (let i = 0; i < 12; i++) { const x = Math.random(); n.type = x < .43 ? 'fight' : x < .66 ? 'event' : x < .81 ? (r > 2 ? 'elite' : 'fight') : x < .92 ? 'shop' : r > 1 && r < ROWS - 3 ? 'rest' : 'event'; if (n.type === 'fight' || !before.includes(n.type)) break; }   // no two shops, rests or elites in a row
+    }
   }));
   return rows;
 }
-
-const chance = n => Math.floor(n || 0) + (Math.random() < (n || 0) % 1 ? 1 : 0);   // 1.3 is 1, and in 30% of the cases 2
-const addBonus = (sum, b) => { for (const k in b) sum[k] = (sum[k] || 0) + b[k]; return sum; };
-function newTrip(bonus, gear = [], depth = 0) {
-  const max = 40 + (bonus.hp || 0);
-  const deck = STARTER.map(id => ({ id, up: 0 })); for (const c of shuffle([...deck]).slice(0, bonus.train || 0)) c.up = 1;
-  return { v: 3, row: -1, col: 0, map: makeMap(), hp: max, max, bonus: { ...bonus }, charms: [], gear, depth: Math.min(DEPTH.max, depth), deck, fish: 0, bag: [], phase: 'map', fight: null, data: null };
-}
 const reachable = t => t.row < 0 ? t.map[0].flatMap((n, c) => n ? [c] : []) : t.map[t.row][t.col].next;
+
+/* ---------- the run ---------- */
+const BASE_HP = 50, TREAT_ROOM = 3, NAP = .35, STAIRS_HEAL = .4;
+function newTrip(bonus, gear = [], depth = 0) {
+  const max = BASE_HP + (bonus.hp || 0), d = Math.min(DEPTH.max, depth);
+  const t = { v: 4, floor: 0, row: -1, col: 0, map: makeMap(), hp: max, max, bonus: { ...bonus }, charms: [], treats: [], gear, depth: d, rules: rulesAt(d).map(r => r.id), deck: STARTER.map(id => ({ id, up: 0 })), fish: 0, bag: [], seen: [], count: 0, won: 0, phase: 'pack', fight: null, data: null };
+  for (const c of shuffle([...t.deck]).slice(0, bonus.train || 0)) c.up = 1;
+  t.data = { packs: ['mickey', 'felix', 'balou'].map(who => ({ who, i: between(0, PACKS[who].length - 1) })) }; return t;
+}
+const has = (t, id) => t.charms.includes(id), rule = (t, id) => !!t.rules?.includes(id);
 const healTrip = (t, n) => { const old = t.hp; t.hp = Math.max(0, Math.min(t.max, t.hp + n)); return t.hp - old; };
-function addCharm(t, id) { t.charms.push(id); addBonus(t.bonus, CHARMS[id].b); if (CHARMS[id].b.hp) { t.max += CHARMS[id].b.hp; t.hp += CHARMS[id].b.hp; } }
+const growMax = (t, n) => { t.max = Math.max(10, t.max + n); t.hp = Math.max(1, Math.min(t.max, t.hp + n)); };
+const treatRoom = t => TREAT_ROOM + (has(t, 'lunchbox') ? 2 : 0) - t.treats.length;
+const rollTreat = () => pickOne(Object.keys(TREATS).filter(k => !TREATS[k].rare || Math.random() < .3));
+function addTreats(t, list) { const got = list.slice(0, Math.max(0, treatRoom(t))); t.treats.push(...got); return got; }
+function addCharm(t, id) {
+  t.charms.push(id); const b = CHARMS[id].b; if (b) { addBonus(t.bonus, b); if (b.hp) growMax(t, b.hp); }
+  if (id === 'lunchbox') addTreats(t, [rollTreat(), rollTreat()]); if (id === 'sack') growMax(t, -10); if (id === 'biscuit') { growMax(t, 20); t.hp = t.max; }
+}
+const rollCharms = (t, n, boss = false) => shuffle(Object.keys(CHARMS).filter(k => !!CHARMS[k].boss === boss && !t.charms.includes(k))).slice(0, n);
+function improve(t, n = 1) { const l = shuffle(t.deck.filter(c => !c.up && CARDS[c.id].up)).slice(0, n); l.forEach(c => { c.up = 1; }); return l; }
+function forget(t, id) { const i = t.deck.findIndex(c => c.id === id); if (i >= 0) t.deck.splice(i, 1); return i >= 0; }
+const goodCard = t => pickOne(CARD_POOL.filter(k => CARDS[k].r === (Math.random() < .3 ? 3 : 2)));
+
+// Everything a surprise, a pack or a friend can give. Returns what happened, in words, and the find if there is one.
+function gain(t, o, home) {
+  const out = [], learn = id => { t.deck.push({ id, up: 0 }); out.push(`Learned ${CARDS[id].name}`); };
+  if (o.max) { growMax(t, o.max); out.push(`${o.max > 0 ? '+' : ''}${o.max} Health for this run`); }
+  if (o.hp) { const n = healTrip(t, Math.max(o.hp, 1 - t.hp)); if (n) out.push(n > 0 ? `Healed ${n}` : `Lost ${-n} Health`); }
+  if (o.fish) { t.fish = Math.max(0, t.fish + o.fish); out.push(`${o.fish > 0 ? '+' : ''}${o.fish} coins`); }
+  if (o.card) learn(o.card); if (o.rare) learn(goodCard(t));
+  if (o.learn) for (const id of shuffle(CARD_POOL.filter(k => CARDS[k].kind === o.learn[0] && CARDS[k].r < 2)).slice(0, o.learn[1])) learn(id);
+  if (o.junk) { t.deck.push({ id: o.junk, up: 0 }); out.push(`A ${CARDS[o.junk].name.toLowerCase()} is in his cards now`); }
+  if (o.improve) { const l = improve(t, o.improve); if (l.length) out.push(`Better now: ${l.map(c => CARDS[c.id].name).join(' and ')}`); }
+  for (const id of [].concat(o.forget || [])) if (forget(t, id)) out.push(`Forgot ${CARDS[id].name}`);
+  const treats = [...(o.treats || []), ...Array.from({ length: o.treat || 0 }, rollTreat)]; if (treats.length) { const l = addTreats(t, treats); out.push(l.length ? `Got ${l.map(x => TREATS[x].name).join(', ')}` : 'No room for more treats'); }
+  if (o.charm) { const id = o.charm === 1 ? rollCharms(t, 1)[0] : o.charm; if (id && !has(t, id)) { addCharm(t, id); out.push(`${CHARMS[id].name}: ${charmText(id)}`); } }
+  let find = null; if (o.find) { find = rollFind(t, home, o.find); t.bag.push(find); }
+  return { text: out.join('. '), find };
+}
+function takePack(t, i, home) { const p = t.data.packs[i], o = PACKS[p.who][p.i], r = gain(t, o, home); t.data = null; t.phase = 'map'; return { who: p.who, say: o.say, text: r.text }; }
+function chooseEvent(t, i, home) { const o = EVENTS[t.data.id].options[i], bad = !!o.risk && Math.random() < o.risk, r = gain(t, bad ? o.lose : o, home), then = bad ? o.lose.then : o.then; Object.assign(t.data, { done: [then, r.text && r.text + '.'].filter(Boolean).join(' ') || 'Balou walks on.', find: r.find, bad }); return bad; }
 
 /* ---------- finds and rewards ---------- */
-function rollRarity(row, luck = 0, min = 0, gate = true) {
-  const odds = ODDS[Math.max(0, Math.min(4, Math.floor(row * .65)))].map((w, i) => i < min || gate && row < RARITY[i].from ? 0 : w * (1 + luck * .12 * i));
+// How far Balou is, from 0 to 8: three steps on every floor.
+const progressOf = t => t.floor * 3 + Math.floor(Math.max(0, t.row) / 3), ODDS_AT = [0, 1, 1, 2, 2, 3, 3, 4, 4];
+function rollRarity(far, luck = 0, min = 0, gate = true) {
+  const odds = ODDS[ODDS_AT[far]].map((w, i) => i < min || gate && far < RARITY[i].from ? 0 : w * (1 + luck * .12 * i));
   let x = Math.random() * odds.reduce((a, b) => a + b); for (let i = 0; i < odds.length; i++) if ((x -= odds[i]) < 0) return i; return min;
 }
 // Which item to give a piece of. Items that are already started come up more often, so pieces add up. home is the save.
@@ -130,117 +92,227 @@ function pickItem(r, home, bag = []) {
   if (r > 0 && begun.length && Math.random() < .6) return pickOne(begun).id;
   return pickOne(open.length && (r > 0 || Math.random() < .5) ? open : all).id;
 }
-const rollFind = (t, home, luck = 0, min = 0) => pickItem(rollRarity(t.row, (t.bonus.luck || 0) + (t.bonus.luckUp || 0) * .015 + luck + (t.depth || 0) * DEPTH.luck, min), home, t.bag);
-function rollCards(t, n = 3) {
+const luckOf = t => (t.bonus.luck || 0) + (t.bonus.luckUp || 0) * .015 + (rule(t, 'dust') ? 2 : 0);
+const rollFind = (t, home, luck = 0, min = 0) => pickItem(rollRarity(progressOf(t), luckOf(t) + luck + t.depth * DEPTH.luck, min), home, t.bag);
+function rollCards(t, n = 3, min = 0) {
   const out = []; let guard = 0;
-  while (out.length < n && guard++ < 200) { const r = rollRarity(t.row, ((t.bonus.luck || 0) + (t.bonus.luckUp || 0) * .015) * .5, 0, false), pool = CARD_POOL.filter(k => CARDS[k].r === r && !out.includes(k)); if (pool.length) out.push(pickOne(pool)); }
+  while (out.length < n && guard++ < 300) { const r = rollRarity(progressOf(t), luckOf(t) * .5, min, false), pool = CARD_POOL.filter(k => CARDS[k].r === r && !out.includes(k)); if (pool.length) out.push(pickOne(pool)); }
   return out.map(id => ({ id, up: 0 }));
 }
-const rollCharms = (t, n) => shuffle(Object.keys(CHARMS).filter(k => !t.charms.includes(k))).slice(0, n);
-const gainFish = (t, n) => { const g = Math.round(n * (1 + (t.bonus.fishy || 0) / 100) * (1 + DEPTH.coins * (t.depth || 0)) * (1 + (t.bonus.gold || 0) / 100)); t.fish += g; return g; };
+const gainFish = (t, n) => { const g = Math.round(n * (1 + (t.bonus.fishy || 0) / 100) * (1 + DEPTH.coins * t.depth) * (1 + (t.bonus.gold || 0) / 100) * (rule(t, 'leaks') ? 1.2 : 1)); t.fish += g; return g; };
 
 function enterNode(t, col, home) {
   t.row++; t.col = col; const type = t.map[t.row][col].type; t.data = null;
   if (['fight', 'elite', 'boss'].includes(type)) return startFight(t, type);
   t.phase = type;
+  if (type === 'rest' && has(t, 'postcard')) improve(t);
   if (type === 'stash') t.data = { find: rollFind(t, home, 1), charms: rollCharms(t, 3) };
-  if (type === 'event') { t.data = { id: between(0, EVENTS.length - 1) }; if (!t.met && Math.random() < .6) { t.met = 1; t.data.meet = 'shadow'; } }
-  if (type === 'shop') { const f = rollFind(t, home, 2); t.data = { cards: rollCards(t).map(c => ({ ...c, price: 10 + CARDS[c.id].r * 7 })), find: { id: f, price: [10, 20, 45, 90, 180, 400][ITEM[f].r] }, forget: 12 }; }
+  if (type === 'event') { let l = EVENTS.map((_, i) => i).filter(i => !t.seen.includes(i)); if (!l.length) { t.seen = []; l = EVENTS.map((_, i) => i); } const id = pickOne(l); if (!t.met && Math.random() < .45) { t.met = 1; t.data = { id, meet: 'shadow' }; } else { t.seen.push(id); t.data = { id }; } }
+  if (type === 'shop') {
+    const f = rollFind(t, home, 2), cut = (has(t, 'coupon') ? .7 : 1) * (rule(t, 'market') ? .7 : 1), p = n => Math.max(1, Math.round(n * cut * (1 + DEPTH.coins * t.depth)));   // prices follow what he earns
+    t.data = { cards: rollCards(t, 4).map(c => ({ ...c, price: p(12 + CARDS[c.id].r * 9) })), charms: rollCharms(t, 2).map(id => ({ id, price: p(45) })), treats: [rollTreat(), rollTreat()].map(id => ({ id, price: p(TREATS[id].rare ? 24 : 13) })), find: { id: f, price: p([10, 20, 45, 90, 180, 400][ITEM[f].r]) }, forget: p(18) };
+  }
 }
+function nextFloor(t) { t.floor++; t.row = -1; t.col = 0; t.map = makeMap(); healTrip(t, Math.ceil(t.max * STAIRS_HEAL)); t.data = null; t.phase = 'map'; }
 
-/* ---------- encounters ---------- */
+/* ---------- fights ---------- */
+const hpScale = d => 1 + DEPTH.hp * d, hitScale = d => 1 + DEPTH.hit * d;
+function makeFoe(t, id, first) {
+  const F = FOES[id], b = t.bonus, big = F.big, hp = F.pop ? F.hp[0] : Math.round(between(...F.hp) * hpScale(t.depth) * (rule(t, 'party') ? 1.1 : 1) * (rule(t, 'crowd') && big && t.map[t.row]?.[t.col]?.type === 'elite' ? 1.2 : 1));
+  return { id, hp, max: hp, block: rule(t, 'echo') && first ? Math.round(5 * hpScale(t.depth)) : 0, bold: (rule(t, 'moon') ? 1 : 0) + (has(t, 'capcrown') ? 2 : 0), charm: first && b.wish || 0, dizzy: first && b.dizzy || 0, tangle: 0, took: 0, dodge: F.flutter || 0, step: F.from || big || F.pop || !first || F.moves.some(m => m.wind || m.flee) ? 0 : between(0, F.moves.length - 1) };
+}
 function startFight(t, kind) {
-  const ids = kind === 'boss' ? [pickOne(['bulldog', 'vacuum'])] : kind === 'elite' ? [pickOne(['raccoon', 'gander', 'robovac'])] : pickOne(GROUPS[t.row < 2 ? 0 : t.row < 4 ? 1 : 2]);
-  const b = t.bonus;
-  t.fight = { kind, depth: t.depth || 0, foes: ids.map(id => { const hp = Math.round(between(...FOES[id].hp) * (1 + DEPTH.hp * (t.depth || 0))); return { id, hp, max: hp, block: 0, bold: 0, charm: b.wish || 0, dizzy: b.dizzy || 0, step: FOES[id].from || FOES[id].big ? 0 : between(0, FOES[id].moves.length - 1) }; }),
-    draw: shuffle(t.deck.map(c => ({ ...c }))), hand: [], disc: [], energy: 0, block: 0, bold: b.bold || 0, dizzy: 0, wet: 0, dodge: b.dodge || 0, turn: 0, stolen: 0, wait: {}, still: chance(b.still) };
+  const F = FLOORS[t.floor], b = t.bonus, pool = kind === 'fight' ? (t.row < 3 ? F.easy : F.hard) : F[kind], fresh = pool.filter(x => String(x) !== t.last);
+  const one = pickOne(fresh.length ? fresh : pool), ids = kind === 'boss' && one === 'mother' ? ['gosling', 'mother', 'gosling'] : [].concat(one); t.last = String(one);
+  t.fight = { kind, foes: ids.map(id => makeFoe(t, id, true)), draw: shuffle(t.deck.map(c => ({ ...c }))), hand: [], disc: [], energy: 0, block: 0, bold: b.bold || 0, dizzy: 0, wet: 0, dodge: b.dodge || 0, purr: has(t, 'pebble') ? 3 : 0, sneak: 0, habits: {}, turn: 0, n: 0, count: 0, sides: {}, wait: {}, still: chance(b.still) };
+  if (rule(t, 'leaks')) addWet(t, 1); if (rule(t, 'dust')) giveCard(t.fight, 'hairball', 1); if (kind !== 'fight' && has(t, 'blanket')) healTrip(t, 12);
   t.phase = 'fight'; beginTurn(t);
 }
-function drawCards(f, n) {
-  while (n-- > 0 && f.hand.length < 9) { if (!f.draw.length) { if (!f.disc.length) return; f.draw = shuffle(f.disc); f.disc = []; } f.hand.push(f.draw.pop()); }
+const addWet = (t, n) => { if (!has(t, 'umbrella')) t.fight.wet += n; };
+const giveCard = (f, id, n) => { while (n-- > 0) f.draw.splice(between(0, f.draw.length), 0, { id, up: 0 }); };
+const HAND = 10;
+function drawCards(t, n) {
+  const f = t.fight;
+  while (n-- > 0 && f.hand.length < HAND) {
+    if (!f.draw.length) { if (!f.disc.length) return; f.draw = shuffle(f.disc); f.disc = []; }
+    const c = f.draw.pop(); if (CARDS[c.id].kind === 'junk' && has(t, 'brush')) { f.block += upBy(t, 'fluffUp', 5); n++; continue; } f.hand.push(c);
+  }
 }
 function beginTurn(t) {
-  const f = t.fight, first = f.turn++ === 0; for (const id in f.wait) if (f.wait[id] > 0) f.wait[id]--; f.energy = 3 + (first ? t.bonus.energy || 0 : 0); f.block = first ? t.bonus.fluff || 0 : Math.floor(f.block * (t.bonus.keep || 0) / 100); f.air = 0; if (!first && t.bonus.sun) healTrip(t, Math.ceil(t.max * t.bonus.sun / 100)); drawCards(f, 5 + chance(t.bonus.perch) + (first ? t.bonus.draw || 0 : 0));
+  const f = t.fight, b = t.bonus, first = f.turn++ === 0;
+  for (const id in f.wait) if (f.wait[id] > 0) f.wait[id]--;
+  Object.assign(f, { energy: 3 + (first ? b.energy || 0 : 0) + (has(t, 'capcrown') ? 1 : 0), block: first ? b.fluff || 0 : f.stay ? f.block : Math.floor(f.block * (b.keep || 0) / 100), air: 0, stay: 0, free: 0, n: 0, sides: {}, full: 0, plotted: 0, rung: 0 });
+  for (const e of f.foes) { e.took = 0; e.dodge = FOES[e.id].flutter || 0; }
+  if (!first && b.sun) healTrip(t, Math.ceil(t.max * b.sun / 100));
+  if (f.habits.motor) f.purr += f.habits.motor; if (f.habits.yarns) for (const e of alive(f)) e.tangle += knot(t, f.habits.yarns);
+  drawCards(t, 5 + chance(b.perch) + (first ? b.draw || 0 : 0) + (has(t, 'velvet') ? 1 : 0) + (f.habits.threeam || 0));
 }
 const alive = f => f.foes.filter(e => e.hp > 0);
-const moveOf = e => { const { moves, from = 0 } = FOES[e.id]; return moves[e.step < moves.length ? e.step : from + (e.step - from) % (moves.length - from)]; };
-const foeHit = (f, e) => Math.floor(((moveOf(e).hit || 0) * (1 + DEPTH.hit * (f.depth || 0)) + e.bold) * (e.dizzy > 0 ? .75 : 1));
-const incoming = f => alive(f).reduce((s, e) => { const m = moveOf(e); return s + (m.hit ? foeHit(f, e) * (m.times || 1) : 0); }, 0);
-// Upgraded gear makes cards, powers and healing stronger, in percent.
+const movesOf = e => e.raged && FOES[e.id].rage || FOES[e.id].moves;
+const moveOf = e => { if (e.stun) return { stun: 1 }; const l = movesOf(e), from = e.raged ? 0 : FOES[e.id].from || 0; return l[e.step < l.length ? e.step : from + (e.step - from) % (l.length - from)]; };
+const foeHit = (t, e, m = moveOf(e)) => Math.floor(((m.hit || 0) + e.bold) * hitScale(t.depth) * (e.dizzy > 0 ? .75 : 1));
+const windAt = (t, e) => Math.round((moveOf(e).wind || 0) * hpScale(t.depth));
+const incoming = t => alive(t.fight).reduce((s, e) => { const m = moveOf(e); return s + (m.hit ? foeHit(t, e) * (m.times || 1) : 0); }, 0);
+// Things at home make cards and healing stronger, in percent.
 const upBy = (t, k, n) => Math.round(n * (1 + (t.bonus[k] || 0) / 100));
 const healing = (t, n) => Math.round(upBy(t, 'healUp', n) * (1 + (t.bonus.bloom || 0) / 100));
-const cardHit = (t, c, e) => { const k = cardOf(c), f = t.fight; return Math.floor(upBy(t, 'hitUp', k.hit + f.bold + (t.bonus[c.id] || 0)) * (e?.charm > 0 ? 1.5 : 1) * (f.dizzy > 0 ? .75 : 1)); };
-const cardBlock = (t, k) => Math.floor((k.power ? k.block : upBy(t, 'fluffUp', k.block)) * (t.fight.wet > 0 ? .75 : 1));
-const needsTarget = k => !k.all && !!(k.hit || k.charm || k.dizzy);
+const knot = (t, n) => n + (has(t, 'needle') ? 1 : 0);
+const tangleHurt = (t, e) => upBy(t, 'hitUp', e.tangle);
+function cardHit(t, c, e) {
+  const k = cardOf(c), f = t.fight, soft = (e?.charm > 0 ? 1.5 : 1) * (f.dizzy > 0 ? .75 : 1) * (f.sneak ? 2 : 1); if (k.flop) return Math.floor(f.block * soft);
+  return Math.floor(upBy(t, 'hitUp', k.hit + (k.zoom || 0) * f.n + (k.knots && e ? e.tangle : 0) + f.bold + (has(t, 'plume') && k.kind === 'playful' ? 2 : 0) + (t.bonus[c.id] || 0)) * soft);
+}
+const cardTimes = (t, k) => (k.each ? t.fight.n + 1 : k.times || 1) + (has(t, 'twin') && !t.fight.rung ? 1 : 0);
+const cardBlock = (t, k) => Math.floor((k.power ? k.block : upBy(t, 'fluffUp', k.block + (has(t, 'thimble') && k.kind === 'sweet' ? 2 : 0))) * (t.fight.wet > 0 ? .75 : 1));
+const needsTarget = k => !k.all && !k.rnd && !!(k.hit || k.flop || k.charm || k.dizzy || k.tangle || k.after?.[1].tangle);
+function costOf(t, c) {
+  const k = cardOf(c), f = t.fight; if (k.stuck) return 99; if (!f) return k.cost; if (f.free || rule(t, 'moon') && !f.count) return 0;
+  if (k.kind === 'devious' && f.habits.plot && !f.plotted) return 0; return Math.max(0, k.cost - (k.count ? f.count : 0));
+}
+const canPlay = (t, c) => costOf(t, c) <= t.fight.energy;
 
-// A cloud bed: once per run, Balou gets up again.
-function getUp(t, log) { if (t.hp <= 0 && t.bonus.revive > 0) { const up = t.bonus.revive; t.bonus.revive = 0; t.hp = Math.ceil(t.max * up / 100); log.add({ k: 'heal', n: t.hp }); } }
-// Both turn functions return a list of things that happened, each with a copy of the state, so the screen can play them one by one.
+// Once per run, Balou gets up again: a cloud bed at home, or the spare life.
+function getUp(t, log) { if (t.hp > 0) return; let up = t.bonus.revive || 0; if (up) t.bonus.revive = 0; else if (has(t, 'spare') && !t.spent) { up = 50; t.spent = 1; } if (up) { t.hp = Math.ceil(t.max * up / 100); log.add({ k: 'up', n: t.hp }); } }
+// Every function below returns a list of things that happened, each with a copy of the state, so the screen can play them one by one.
 const logger = t => { const list = []; return { list, add: e => list.push({ ...e, fight: JSON.parse(JSON.stringify(t.fight)), hp: t.hp }) }; };
 function playCard(t, i, target) {
-  const f = t.fight, c = f.hand[i], k = c && cardOf(c); if (!k || k.cost > f.energy || t.phase !== 'fight') return null;
-  let e = f.foes[target]; if (needsTarget(k) && !(e?.hp > 0)) e = alive(f)[0];
-  const log = logger(t);
-  f.energy -= k.cost; f.hand.splice(i, 1); const pile = k.once ? null : c;
-  doMove(t, k, k.all ? alive(f) : needsTarget(k) ? [e] : [], a => cardHit(t, c, a), log, pile);
-  return log.list;
+  const f = t.fight, c = f?.hand[i], k = c && cardOf(c); if (!k || t.phase !== 'fight' || !canPlay(t, c)) return null;
+  let e = f.foes[target]; if (!(e?.hp > 0)) e = alive(f)[0];
+  const log = logger(t), sneaky = f.sneak && (k.hit || k.flop); if (k.kind === 'devious' && f.habits.plot && !f.plotted && k.cost) f.plotted = 1;
+  f.energy -= costOf(t, c); f.hand.splice(i, 1); f.count++; t.count++;
+  const twice = has(t, 'number') && t.count % 9 === 0; if (twice) log.add({ k: 'charm', id: 'number' });
+  for (let n = twice ? 2 : 1; n > 0; n--) {
+    if (k.hab) f.habits[c.id] = (f.habits[c.id] || 0) + k.hab;
+    const now = k.after && f.sides[k.after[0]] ? Object.entries(k.after[1]).reduce((o, [x, v]) => ({ ...o, [x]: (o[x] || 0) + v }), { ...k }) : { ...k };
+    doMove(t, now, k.all ? alive(f) : needsTarget(k) ? [e] : [], a => cardHit(t, c, a), log);
+  }
+  if (sneaky) f.sneak = Math.max(0, f.sneak - 1); if (k.hit || k.flop) f.rung = 1;
+  f.n++; f.sides[k.kind] = 1; if (!k.once && !k.hab) f.disc.push(c);
+  if (f.habits.whirl && c.id !== 'whirl' && alive(f).length) { strike(t, pickOne(alive(f)), upBy(t, 'hitUp', f.habits.whirl), log); }
+  if (!f.full && f.sides.devious && f.sides.playful && f.sides.sweet && alive(f).length) fullBalou(t, log);
+  log.add({ k: 'end' }); return log.list;
 }
-// Gear powers. t.gear is a list of what gearPower() in catalog.js makes. A fight from an older save has no wait list yet.
+// All three sides in one turn.
+function fullBalou(t, log) {
+  const f = t.fight; f.full = 1; f.energy += 1 + (has(t, 'lantern') ? 1 : 0); drawCards(t, 1 + (has(t, 'candle') ? 1 : 0) + (rule(t, 'echo') ? 1 : 0));
+  const b = (has(t, 'mirror') ? 6 : 0) + (f.habits.puddle || 0); if (b) f.block += upBy(t, 'fluffUp', b); if (f.habits.puddle) healTrip(t, healing(t, 2));
+  log.add({ k: 'full' }); if (has(t, 'whistle')) for (const e of alive(f)) strike(t, e, upBy(t, 'hitUp', 6), log);
+}
+function useTreat(t, i) {
+  const id = t.treats[i], k = TREATS[id], f = t.fight; if (!k) return null;
+  if (!f) { if (!k.heal) return null; t.treats.splice(i, 1); healTrip(t, healing(t, k.heal + (has(t, 'gravy') ? 6 : 0))); return []; }
+  if (t.phase !== 'fight') return null; const log = logger(t); t.treats.splice(i, 1);
+  doMove(t, { ...k, heal: (k.heal || 0) + (has(t, 'gravy') ? 6 : 0) }, alive(f), a => Math.floor(upBy(t, 'hitUp', k.hit) * (a.charm > 0 ? 1.5 : 1)), log); return log.list;
+}
+// Gear powers. t.gear is a list of what gearPower() in catalog.js makes.
 const powerReady = (t, slot) => !(t.fight.wait?.[slot] > 0);
 function usePower(t, slot, target) {
   const f = t.fight, k = t.gear?.find(g => g.slot === slot); if (!k || t.phase !== 'fight' || !powerReady(t, slot)) return null;
   let e = f.foes[target]; if (!(e?.hp > 0)) e = alive(f)[0]; const log = logger(t); (f.wait ??= {})[slot] = k.wait;
   doMove(t, { ...k, to: e }, alive(f), a => Math.floor(k.hit * (a.charm > 0 ? 1.5 : 1)), log); return log.list;
 }
-// Everything a card or a piece of gear can do. hitOn gives the strength of one hit on someone.
-function doMove(t, k, aims, hitOn, log, pile) {
-  const f = t.fight;
-  if (k.befriend && k.to) { const a = k.to, n = FOES[a.id].big ? Math.min(a.hp, k.befriend) : a.hp; a.hp -= n; log.add({ k: 'hit', foe: f.foes.indexOf(a), n }); }
-  if (k.storm) for (const a of aims) { const n = Math.min(a.hp, k.storm * f.hand.length); a.hp -= n; log.add({ k: 'hit', foe: f.foes.indexOf(a), n }); }
-  if (k.royal) drawCards(f, k.royal);
-  if (k.royal) f.energy += f.hand.reduce((s, c) => s + cardOf(c).cost, 0);
-  if (k.copy) f.hand.push(...f.hand.slice(0, 9 - f.hand.length).map(c => ({ ...c })));
-  if (k.air) f.air = 1;
-  if (k.hit) for (let n = 0; n < (k.times || 1); n++) for (const a of aims) {
-    if (a.hp <= 0 || t.hp <= 0) continue;
-    const d = hitOn(a), stop = Math.min(a.block, d); a.block -= stop; a.hp = Math.max(0, a.hp - (d - stop));
-    log.add({ k: 'hit', foe: f.foes.indexOf(a), n: d - stop });
-    const sp = FOES[a.id].spikes; if (sp && !k.all) { const s = Math.min(f.block, sp); f.block -= s; if (sp > s) { t.hp = Math.max(0, t.hp - sp + s); log.add({ k: 'ouch', n: sp - s }); getUp(t, log); } }
+
+// Damage to one opponent, and everything that follows from it. touch: a hit by Balou himself, not yarn or tricks.
+function strike(t, e, d, log, touch = false) {
+  const f = t.fight, F = FOES[e.id], foe = f.foes.indexOf(e); if (e.hp <= 0) return 0;
+  if (touch && e.dodge > 0) { e.dodge--; log.add({ k: 'hit', foe, n: 0, miss: 1 }); return 0; }
+  const stop = Math.min(e.block, d); e.block -= stop; let n = d - stop; if (F.pop) n = Math.min(1, n); hurt(t, e, n, log, { k: 'hit', foe, n });
+  if (e.hp > 0) {
+    if (F.wakes && moveOf(e).sleep) e.step = F.from;
+    if (F.bounce && touch) e.block += Math.round(F.bounce * hpScale(t.depth));
   }
-  for (const a of aims) if (a.hp > 0) { a.charm += k.charm || 0; a.dizzy += k.dizzy || 0; }
-  if (k.block) { f.block += cardBlock(t, k); log.add({ k: 'fluff', n: cardBlock(t, k) }); }
-  if (k.heal) { const n = healing(t, k.heal); healTrip(t, n); log.add({ k: 'heal', n }); }
-  if (k.fish) t.fish += k.fish;
-  if (k.dodge) f.dodge += k.dodge;
-  if (k.bold) { f.bold += k.bold; log.add({ k: 'bold', n: k.bold }); }
-  f.energy += k.energy || 0; if (pile) f.disc.push(pile); drawCards(f, k.draw || 0); log.add({ k: 'end' });
+  if (F.spikes && touch) { const sp = Math.round(F.spikes * hitScale(t.depth)), s = Math.min(f.block, sp); f.block -= s; if (sp > s) { t.hp = Math.max(0, t.hp - sp + s); log.add({ k: 'ouch', n: sp - s }); getUp(t, log); } }
+  return n;
 }
-function endTurn(t) {
-  const f = t.fight, log = logger(t); f.disc.push(...f.hand); f.hand = []; f.wet = Math.max(0, f.wet - 1); f.dizzy = Math.max(0, f.dizzy - 1); log.add({ k: 'end' });
-  if (f.still > 0) { f.still--; beginTurn(t); log.add({ k: 'end' }); return log.list; }
-  for (const e of alive(f)) e.block = 0;
-  for (const e of alive(f)) {
-    const m = moveOf(e), i = f.foes.indexOf(e);
-    if (m.hit) for (let n = 0; n < (m.times || 1) && t.hp > 0; n++) { if (f.air || f.dodge > 0) { if (!f.air) f.dodge--; log.add({ k: 'attack', foe: i, n: 0 }); continue; } const d = foeHit(f, e), s = Math.min(f.block, d); f.block -= s; t.hp = Math.max(0, t.hp - (d - s)); log.add({ k: 'attack', foe: i, n: d - s }); getUp(t, log); }
-    if (t.hp <= 0) return log.list;
-    if (m.steal) { const s = Math.min(m.steal, t.fish); t.fish -= s; f.stolen += s; }
-    e.block += m.guard || 0; e.bold += m.bold || 0; f.wet += m.wet || 0; f.dizzy += m.dizzy || 0;
-    if (!m.hit) log.add({ k: 'act', foe: i }); e.step++; e.dizzy = Math.max(0, e.dizzy - 1); e.charm = Math.max(0, e.charm - 1);
+function hurt(t, e, n, log, event) {
+  const f = t.fight, F = FOES[e.id], foe = f.foes.indexOf(e); e.hp = Math.max(0, e.hp - n); e.took += n;
+  if (e.hp <= 0 && F.again && !e.used) { e.used = 1; e.hp = Math.ceil(e.max * .5); e.tangle = 0; log.add(event); log.add({ k: 'again', foe }); return; }
+  log.add(event);
+  if (e.hp > 0) {
+    const m = moveOf(e); if (m.wind && e.took >= windAt(t, e)) { e.stun = 1; log.add({ k: 'stun', foe }); }
+    if (F.rage && !e.raged && e.hp <= e.max / 2) { e.raged = 1; e.step = 0; e.stun = 0; log.add({ k: 'rage', foe }); }
+    return;
   }
+  if (e.belly) { f.disc.push(...e.belly); e.belly = null; } if (e.stole) { t.fish += e.stole; e.stole = 0; }
+  if (has(t, 'hook')) t.fish += 3; if (f.habits.hungry) { healTrip(t, healing(t, f.habits.hungry)); f.energy++; }
+  log.add({ k: 'bye', foe });
+}
+// Everything a card, a treat or a piece of gear can do. hitOn gives the strength of one hit on someone.
+function doMove(t, k, aims, hitOn, log) {
+  const f = t.fight;
+  if (k.befriend && k.to) { const a = k.to, n = FOES[a.id].big ? Math.min(a.hp, k.befriend) : a.hp; if (!FOES[a.id].big) a.used = 1; hurt(t, a, n, log, { k: 'hit', foe: f.foes.indexOf(a), n }); }
+  if (k.storm) for (const a of aims) strike(t, a, k.storm * f.hand.length, log);
+  if (k.royal) { drawCards(t, k.royal); f.energy += f.hand.reduce((s, c) => s + Math.min(3, cardOf(c).stuck ? 0 : cardOf(c).cost), 0); }
+  if (k.copy) f.hand.push(...f.hand.filter(c => CARDS[c.id].kind !== 'junk').slice(0, HAND - f.hand.length).map(c => ({ ...c })));
+  if (k.air) f.air = 1; if (k.free) f.free = 1;
+  if (k.hit || k.flop) for (let n = k.power || !k.kind ? k.times || 1 : cardTimes(t, k); n > 0; n--) {
+    const l = k.rnd ? alive(f).length ? [pickOne(alive(f))] : [] : aims;
+    for (const a of l) if (a.hp > 0 && t.hp > 0) strike(t, a, hitOn(a), log, !k.all);
+  }
+  if (t.hp <= 0) return;
+  for (const a of aims) if (a.hp > 0) { a.charm += k.charm || 0; a.dizzy += k.dizzy || 0; if (k.tangle) a.tangle += knot(t, k.tangle); if (k.knot) a.tangle *= k.knot; if (k.tangle) log.add({ k: 'tangle', foe: f.foes.indexOf(a), n: a.tangle }); }
+  if (k.block) { const n = cardBlock(t, k); f.block += n; log.add({ k: 'fluff', n }); }
+  if (k.heal) { const n = healTrip(t, healing(t, k.heal)); log.add({ k: 'heal', n }); }
+  if (k.fish) { t.fish += k.fish; log.add({ k: 'coins', n: k.fish }); }
+  if (k.dodge) f.dodge += k.dodge; if (k.stay) f.stay = 1; if (k.sneak) f.sneak += k.sneak; if (k.purr) { f.purr += k.purr; log.add({ k: 'purr', n: k.purr }); }
+  if (k.bold) { f.bold += k.bold; log.add({ k: 'bold', n: k.bold }); }
+  for (let i = k.beans || 0; i > 0 && f.hand.length < HAND; i--) f.hand.push({ id: 'bean', up: 0 });
+  f.energy += k.energy || 0; if (k.draw) drawCards(t, k.draw);
+}
+
+/* ---------- the opponents' turn ---------- */
+function endTurn(t) {
+  const f = t.fight, log = logger(t), fleas = f.hand.filter(c => c.id === 'flea').length;
+  f.disc.push(...f.hand.filter(c => !CARDS[c.id].fades)); f.hand = [];
+  if (f.purr) { const n = upBy(t, 'fluffUp', f.purr); f.block += n; log.add({ k: 'fluff', n }); }
+  if (!f.block && has(t, 'slipper')) { f.block = upBy(t, 'fluffUp', 6); log.add({ k: 'fluff', n: f.block }); }
+  if (fleas) { t.hp = Math.max(0, t.hp - fleas * 2); log.add({ k: 'ouch', n: fleas * 2 }); getUp(t, log); if (t.hp <= 0) return log.list; }
+  f.wet = Math.max(0, f.wet - 1); f.dizzy = Math.max(0, f.dizzy - 1); log.add({ k: 'end' });
+  const still = f.still > 0; if (still) f.still--;
+  for (const e of alive(f)) e.block = 0;
+  for (const e of alive(f)) if (e.tangle > 0) { const n = tangleHurt(t, e); e.tangle--; hurt(t, e, n, log, { k: 'yarn', foe: f.foes.indexOf(e), n }); }
+  for (const e of [...alive(f)]) { if (!still && e.hp > 0) foeTurn(t, e, log); if (t.hp <= 0) return log.list; e.dizzy = Math.max(0, e.dizzy - 1); e.charm = Math.max(0, e.charm - 1); }
+  if (!alive(f).length) return log.list;
   beginTurn(t); log.add({ k: 'end' }); return log.list;
 }
-// Call when nobody is grumpy any more. Stolen coins come back.
+function foeTurn(t, e, log) {
+  const f = t.fight, F = FOES[e.id], m = moveOf(e), foe = f.foes.indexOf(e), hp = hpScale(t.depth);
+  if (m.stun) { e.stun = 0; e.step += 2; return log.add({ k: 'act', foe }); }
+  if (m.hit) for (let n = 0; n < (m.times || 1) && t.hp > 0; n++) {
+    if (f.air || f.dodge > 0) { if (!f.air) f.dodge--; log.add({ k: 'attack', foe, n: 0, miss: 1 }); continue; }
+    const d = foeHit(t, e, m), s = Math.min(f.block, d), n2 = d - s; f.block -= s; t.hp = Math.max(0, t.hp - n2);
+    if (n2) { if (f.purr) f.purr--; if (has(t, 'acorn') && !f.cracked) { f.cracked = 1; f.late = 2; } }
+    log.add({ k: 'attack', foe, n: n2 }); getUp(t, log);
+  }
+  if (t.hp <= 0) return;
+  if (f.late) { drawCards(t, f.late); f.late = 0; }
+  if (m.steal) { const s = Math.min(m.steal, t.fish); t.fish -= s; e.stole = (e.stole || 0) + s; }
+  if (m.guard) for (const a of m.all ? alive(f) : [e]) a.block += Math.round(m.guard * hp);
+  if (m.drain) e.hp = Math.min(e.max, e.hp + Math.round(m.drain * hp));
+  e.bold += (m.bold || 0) + (F.grow || 0); if (m.wet) addWet(t, m.wet + 1); if (m.dizzy) f.dizzy += m.dizzy + 1;   // one more, because one goes away at the end of this turn
+  if (m.give) giveCard(f, ...m.give);
+  if (m.eat) { const from = f.draw.length >= m.eat ? f.draw : f.disc; (e.belly ??= []).push(...from.splice(-m.eat, m.eat)); }
+  if (m.call && alive(f).length < 3) { const n = makeFoe(t, m.call, false), dead = f.foes.findIndex(x => x.hp <= 0); if (dead >= 0) f.foes[dead] = n; else f.foes.push(n); }
+  e.step++; if (m.flee) { e.hp = 0; e.fled = 1; log.add({ k: 'flee', foe }); } else if (!m.hit) log.add({ k: 'act', foe });
+}
+
+/* ---------- after a fight, and the way home ---------- */
+const BOSS_FINDS = [[3, 0, 2], [3, 1, 3], [4, 4, 3]];   // for every floor: how many pieces of one item, luck, lowest rarity
 function winFight(t, home) {
-  const { kind, stolen } = t.fight; t.fight = null; t.fish += stolen; healTrip(t, healing(t, t.bonus.heal || 0));
-  const d = { kind, fish: gainFish(t, kind === 'boss' ? 40 : kind === 'elite' ? between(16, 22) : between(7, 11)), finds: [], cards: rollCards(t), charms: kind === 'elite' ? rollCharms(t, 1) : [] };
-  if (kind === 'boss') { const f = rollFind(t, home, 0, 3); d.finds.push(f, f, f); } else if (kind === 'elite') d.finds.push(rollFind(t, home, 2, 1)); else if (Math.random() < .7) d.finds.push(rollFind(t, home));
+  const { kind } = t.fight, last = t.floor === FLOORS.length - 1; t.fight = null; t.won++; healTrip(t, healing(t, t.bonus.heal || 0));
+  const boss = kind === 'boss', elite = kind === 'elite', d = { kind, last: boss && last, fish: gainFish(t, boss ? [36, 48, 64][t.floor] : elite ? between(17, 24) : between(7, 12)), finds: [], cards: boss && last ? [] : rollCards(t, 3, boss ? 2 : 0), charms: elite ? rollCharms(t, 1) : [], pick: boss && !last ? rollCharms(t, 3, true) : null };
+  if (boss) { const [n, luck, min] = BOSS_FINDS[t.floor], f = rollFind(t, home, luck, min); for (let i = 0; i < n; i++) d.finds.push(f); } else if (elite) d.finds.push(rollFind(t, home, 2, 1)); else if (Math.random() < .6) d.finds.push(rollFind(t, home));
   if (kind !== 'fight') for (let i = chance(t.bonus.plunder); i > 0; i--) d.finds.push(rollFind(t, home, 2, 1));
-  if (kind === 'boss' && t.depth >= DEPTH.godlike) { const begun = FINDS.filter(i => i.r === 5 && i.slot !== 'food' && home.pieces[i.id] && !home.have[i.id]); d.finds.push(begun.length && Math.random() < .7 ? begun[0].id : pickItem(5, home)); if (Math.random() < DEPTH.salmon) d.finds.push('stardust'); }
+  if (has(t, 'sack')) d.finds.push(rollFind(t, home)); if (elite && rule(t, 'crowd')) d.finds.push(rollFind(t, home, 2, 1));
+  if (d.last && t.depth >= DEPTH.godlike) { const begun = FINDS.filter(i => i.r === 5 && i.slot !== 'food' && home.pieces[i.id] && !home.have[i.id]); d.finds.push(begun.length && Math.random() < .7 ? begun[0].id : pickItem(5, home)); if (Math.random() < DEPTH.salmon) d.finds.push('stardust'); }
+  if (rule(t, 'party') || Math.random() < (elite ? .6 : .35)) d.treat = addTreats(t, [rollTreat()])[0];
   t.bag.push(...d.finds); d.charms.forEach(c => addCharm(t, c)); t.data = d; t.phase = 'reward';
 }
-// how: 'home' and 'boss' keep everything. 'sleepy' loses everything found on this run, or half with the zipped bag.
+// At a sunny spot and after a boss there is a cat flap: everything comes home. Before the first room there is nothing to lose.
+const atFlap = t => t.row < 0 || ['rest', 'boss'].includes(t.map[t.row]?.[t.col]?.type) || has(t, 'zip');
+// how: 'home' and 'boss' keep everything. 'slip' drops half on the way. 'sleepy' loses everything found on this run, or half with the zipped bag.
 function endTrip(t, how) {
-  let lost = []; const before = t.fish;
-  if (how === 'sleepy') { const keep = t.charms.includes('zip'); shuffle(t.bag); lost = t.bag.splice(0, keep ? Math.floor(t.bag.length / 2) : t.bag.length); t.fish = keep ? Math.ceil(t.fish / 2) : 0; }
+  let lost = []; const before = t.fish, half = how === 'slip' || how === 'sleepy' && has(t, 'zip');
+  if (how === 'slip' || how === 'sleepy') { shuffle(t.bag); lost = t.bag.splice(0, half ? Math.floor(t.bag.length / 2) : t.bag.length); t.fish = half ? Math.ceil(t.fish / 2) : 0; }
   t.fight = null; t.phase = 'end'; t.data = { how, lost, fishLost: before - t.fish };
 }
