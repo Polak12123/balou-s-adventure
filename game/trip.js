@@ -142,7 +142,7 @@ function enterNode(t, col, home) {
   if (['fight', 'elite', 'boss'].includes(type)) return startFight(t, type);
   t.phase = type;
   if (type === 'stash') t.data = { find: rollFind(t, home, 1), charms: rollCharms(t, 3) };
-  if (type === 'event') t.data = { id: between(0, EVENTS.length - 1) };
+  if (type === 'event') { t.data = { id: between(0, EVENTS.length - 1) }; if (!t.met && Math.random() < .6) { t.met = 1; t.data.meet = 'shadow'; } }
   if (type === 'shop') { const f = rollFind(t, home, 2); t.data = { cards: rollCards(t).map(c => ({ ...c, price: 10 + CARDS[c.id].r * 7 })), find: { id: f, price: 10 + ITEM[f].r * 7 }, forget: 12 }; }
 }
 

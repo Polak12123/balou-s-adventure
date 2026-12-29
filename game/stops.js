@@ -57,6 +57,16 @@ const Stops = {
 };
 
 const GAMES = {
+  /* Someone comes walking up. The talking happens in a sheet, see game.js. */
+  friend: {
+    hint: 'Someone is coming your way!',
+    start(st) { st.who = Walk.s.meet; Walk.s.meet = ''; st.phase = 'play'; },
+    update(st) { if (st.t > 1.5 && !st.open) { st.open = true; Walk.onEvent('meet', st.who); } },
+    draw(st, t, g) {
+      const k = Math.min(1, st.t / 1.2), x = V.w * .68 + (1 - k) * V.w * .5, sp = friendSprite(st.who, Math.floor(t * (k < 1 ? 7 : 2)) % 2);
+      Stops.cat(st.at, g + 6, 'sit', st.open ? 'happy' : 'open', Math.floor(t * 2.5) % 4); shadow(x, g + 2, sp.width / 3); stand(sp, x, g + 6 - (k < 1 ? Math.floor(t * 7) % 2 * 3 : 0));
+    },
+  },
   /* Tap when the float goes under. Small wobbles are only nibbles. */
   fish: {
     name: 'Fishing spot', text: 'Hook a fish at the right moment', hint: 'Tap when the float goes under. Not at a little nibble!',

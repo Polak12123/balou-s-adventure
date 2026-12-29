@@ -125,3 +125,11 @@ h2{font-size:29px;font-weight:400;line-height:1.1}
 .sign+.sign{justify-self:end}
 .sign b,.sign small{display:block}.sign b{font-size:24px;line-height:1.05}.sign small{font-size:18px;line-height:1.1}
 .sign .px{--k:1.2}
+
+/* Meeting someone, and the friends page */
+.meet{display:flex;justify-content:space-around;align-items:flex-end;height:112px;margin:0 -14px 10px;padding:0 14px 8px;background:linear-gradient(#bfe5f7 0 72%,#e6cf9c 72%);overflow:hidden}
+.meet.dark{background:linear-gradient(#4a4460 0 72%,#37324a 72%)}
+.meet .px{--k:1.6}
+.hearts{display:flex;gap:1px;--k:1}.hearts .px{--k:1}
+.friend{cursor:default}.friend:active{transform:none}.friend>i{width:74px;display:grid;place-items:center}.friend .px{--k:1.1}.friend .hearts .px{--k:.9}
+.friend.un>i{filter:brightness(0);opacity:.3}

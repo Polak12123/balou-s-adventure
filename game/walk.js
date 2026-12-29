@@ -2,7 +2,7 @@
 // It goes on until the hearts are gone, and everything he found is his to keep.
 const Walk = {
   s: null, onEvent: () => {},
-  start(place, luck, home) { this.s = { place, luck, home, bonus: {}, bag: [], stop: null, route: '', time: 0, forkAt: WALK.fork, eventAt: 0, event: '', forks: 0, games: Math.random() < .5 ? 1 : 0, baseLuck: luck, row: 0, px: 0, hearts: WALK.hearts, fish: 0, objs: [], next: 60, sinceBlock: 0, hop: -1, slide: 0, dry: 0, early: 0, land: 0, safe: 0, blocks: 0, pops: [] }; },
+  start(place, luck, home) { this.s = { place, luck, home, bonus: {}, bag: [], stop: null, route: '', time: 0, forkAt: WALK.fork, meet: '', meetAt: 0, eventAt: 0, event: '', forks: 0, games: Math.random() < .5 ? 1 : 0, baseLuck: luck, row: 0, px: 0, hearts: WALK.hearts, fish: 0, objs: [], next: 60, sinceBlock: 0, hop: -1, slide: 0, dry: 0, early: 0, land: 0, safe: 0, blocks: 0, pops: [] }; },
   metres() { return Math.floor(this.s.px / 12); },
   ground: () => Math.round(V.top + (V.bot - V.top) * .8),
   catX: () => Math.round(V.w * .24),
@@ -37,9 +37,10 @@ const Walk = {
     if (o.move === 'leap') return Math.abs(Math.sin(o.t * 2.6)) * 62;
     return o.move === 'scurry' ? 2 : 0;
   },
+  goOn() { const s = this.s; s.stop = null; s.route = ''; s.luck = s.baseLuck; s.eventAt = 0; s.forkAt = s.time + WALK.fork; s.next = 70; s.sinceBlock = 0; s.safe = Math.max(s.safe, .8); },
   // Balou has reached the end of a game: hand out the reward and stroll on.
   finish(score) {
-    const s = this.s, x = this.catX(), y = this.ground() - 70, id = s.stop.id; s.stop = null; s.route = ''; s.luck = s.baseLuck; s.eventAt = 0; s.forkAt = s.time + WALK.fork; s.next = 70; s.sinceBlock = 0; s.safe = Math.max(s.safe, .8);
+    const s = this.s, x = this.catX(), y = this.ground() - 70, id = s.stop.id; this.goOn();
     if (score >= 2) { const f = rollFind(s, s.home, s.luck + (score > 2 ? 1 : 0), score > 2 ? 1 : 0); s.bag.push(f); s.pops.push({ x, y, t: 0, item: f }); this.onEvent('find', f); }
     if (score) { const n = score * 2 + between(0, 2); s.fish += n; this.onEvent('fish', n); } else if (id === 'sneak') { s.hearts--; s.safe = 1.3; this.onEvent('hurt'); if (s.hearts <= 0) { s.over = true; this.onEvent('over'); } }
     this.onEvent('stopped', [id, score]);
@@ -49,7 +50,7 @@ const Walk = {
     for (const p of s.pops) p.t += dt; s.pops = s.pops.filter(p => p.t < 1.5);
     if (s.stop) return Stops.update(dt);
     // Before a stop nothing new appears, and Balou first gets past what is still ahead.
-    s.time += dt; const due = s.eventAt && s.time >= s.eventAt ? s.event : s.time >= s.forkAt ? 'fork' : '';
+    s.time += dt; const due = s.eventAt && s.time >= s.eventAt ? s.event : s.time >= s.forkAt ? s.meet && s.forks >= s.meetAt ? 'friend' : 'fork' : '';
     if (due && s.hop < 0 && s.slide <= 0 && !s.objs.some(o => (o.kind === 'block' || o.kind === 'over') && o.x > this.catX() - 30)) { s.objs = []; return Stops.begin(due); }
     const m = this.metres(), dx = this.speed() * dt;
     s.px += dx; s.next -= dx; s.sinceBlock += dx; s.safe = Math.max(0, s.safe - dt); s.row = Math.min(7, m / 70);

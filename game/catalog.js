@@ -99,6 +99,7 @@ const TIPS = {
   walkHurt: { felix: ["One heart left! Look for a floating one, you can do it!"], mickey: ["Last heart. Forget the loot and watch the path."] },
   fork: { felix: ["Ooh, a signpost! Take the exciting one!", "My way! My way is never boring!"], mickey: ["Two roads. I marked the sensible one.", "Think first. Then ignore Felix."] },
   game: { felix: ["You've got this, Balou! Go go go!", "Ooh, can I have a turn after?"], mickey: ["Take your time. Not too much of it.", "Watch first, then act."] },
+  friend: { felix: ["Ooh, who is that? Say hi! SAY HI!"], mickey: ["Somebody is coming. Be polite. Both of you."] },
   sneak: { felix: ["Shhh! Tiny steps. Teeny tiny steps!"], mickey: ["Quietly. If the dog looks up, don't move a whisker."] },
   map: { felix: ["That way! It has the best loot.", "Big trouble means big loot. My favourite."], mickey: ["I marked the path I would take.", "A sunny spot heals Balou. Plan for one."] },
   mapHurt: { felix: ["Ouch. Come here, Balou. Let's find a sunny spot first."], mickey: ["Balou is low on courage. If he fails, this loot is gone. Go home or rest."] },
