@@ -40,7 +40,6 @@ function load(raw) {
   if (Array.isArray(raw.fresh)) s.fresh = raw.fresh.filter(x => ITEM[x]);
   for (const p in PLACES) if ('flights' in raw && num(raw.best?.[p])) s.best[p] = raw.best[p];   // older saves have metres here
   if (num(raw.open)) s.open = clamp(Math.floor(raw.open), 1, ORDER.length);
-  while (s.open < ORDER.length && (s.best[ORDER[s.open - 1]] || 0) >= UNLOCK[s.open][0]) s.open++;
   if (ORDER.slice(0, s.open).includes(raw.hot)) s.hot = raw.hot;
   if (raw.walk && Array.isArray(raw.walk.bag)) { s.fish += raw.walk.fish || 0; s.left = raw.walk.bag.filter(x => ITEM[x]); }   // a walk from an older version: keep what he found
   if (raw.trip?.v === 4 && Array.isArray(raw.trip.map)) s.trip = raw.trip;
@@ -110,13 +109,16 @@ const rank = place => ORDER.indexOf(place), isOpen = place => rank(place) < S.op
 const ingTag = (r, n) => `<span class="price">${ic('ing-' + ORDER[r])}${n}</span>`;
 const canCook = r => recipes(r).some(([k, n]) => ing(k) >= n);
 const DINNERS = ITEMS.filter(i => i.slot === 'food' && i.r >= 0);
-function openNext(why) {
-  const p = ORDER[S.open]; S.open++; Sound.good(); addXp(10); toast(`${why} New place: ${PLACES[p].name}! Fly there for ${INGREDIENT[p][1]}.`, 4500);
-}
 function unlock() {
-  const n = UNLOCK[S.open][1], from = ORDER[S.open - 1]; if (ing(S.open - 1) < n) return toast(`You need ${n - ing(S.open - 1)} more ${INGREDIENT[from][1]}.`);
-  S.ing[from] -= n; openNext('Unlocked!'); ui(); drawSheet(); save();
+  if (S.open >= ORDER.length) return; const n = UNLOCK[S.open], from = ORDER[S.open - 1], p = ORDER[S.open]; if (ing(S.open - 1) < n) return toast(`You need ${n - ing(S.open - 1)} more ${INGREDIENT[from][1]}.`);
+  S.ing[from] -= n; S.open++; Sound.good(); addXp(10); toast(`New place: ${PLACES[p].name}! Fly there for ${INGREDIENT[p][1]}.`, 4500); ui(); drawSheet(); save();
 }
+// Many ingredients of one place become one of the next, as long as that place is open.
+function tradeUp(k) {
+  if (ing(k) < TRADE_UP || k + 1 >= S.open) { Sound.tap(); return toast(`You need ${TRADE_UP - ing(k)} more ${INGREDIENT[ORDER[k]][1]} to trade.`); }
+  S.ing[ORDER[k]] -= TRADE_UP; S.ing[ORDER[k + 1]] = ing(k + 1) + 1; Sound.coin(); toast(`${TRADE_UP} ${INGREDIENT[ORDER[k]][1]} traded for 1 ${INGREDIENT[ORDER[k + 1]][1]}.`); drawSheet(); save();
+}
+const tradeRows = () => `<div class="shead"><b>Trade up ingredients</b></div>${S.open < 2 ? `<p>Open the rooftops first. Then ${TRADE_UP} catnip can become 1 ${INGREDIENT.roofs[1]}.</p>` : ORDER.slice(0, S.open - 1).map((p, k) => `<button class="btn wide trade ${ing(k) < TRADE_UP ? 'short' : ''}" ${rar(k + 1)} data-trade="${k}" aria-label="Trade ${TRADE_UP} ${INGREDIENT[p][1]} for 1 ${INGREDIENT[ORDER[k + 1]][1]}">${ingTag(k, TRADE_UP)}<span>for</span>${ingTag(k + 1, 1)}<small>You have ${ing(k)}</small></button>`).join('')}`;
 function cook(id, k) {
   const i = ITEM[id], n = recipes(i.r).find(x => x[0] === k)[1]; if (ing(k) < n) { Sound.tap(); return toast(`You need ${n - ing(k)} more ${INGREDIENT[ORDER[k]][1]}. Fly at the ${PLACES[ORDER[k]].name.toLowerCase()} to find them.`, 3500); }
   S.ing[ORDER[k]] -= n; const old = S.pieces[id]; complete(id); if (old) S.pieces[id] = old; addXp(2 + i.r * 2); Sound.good(); toast(`${i.name} is ready!`); hud(); drawSheet(); save();
@@ -128,8 +130,8 @@ function dinnerRow(i) {
 const pantry = () => `<div class="purse">${ORDER.slice(0, S.open).map((p, r) => `<span title="${INGREDIENT[p][0]}">${ic('ing-' + p)}${ing(r)}</span>`).join('')}</div>`;
 // What still has to be done to open the next place.
 function goalText() {
-  if (S.open >= ORDER.length) return ''; const from = ORDER[S.open - 1], [g, n] = UNLOCK[S.open];
-  return `Fly through <b>${g} gates</b> in one flight at the ${PLACES[from].name.toLowerCase()} (best: ${S.best[from] || 0}), or use <b>${n} ${INGREDIENT[from][1]}</b> (you have ${ing(S.open - 1)}).`;
+  if (S.open >= ORDER.length) return ''; const from = ORDER[S.open - 1], n = UNLOCK[S.open];
+  return `It costs <b>${n} ${INGREDIENT[from][1]}</b> (you have ${ing(S.open - 1)}).`;
 }
 function putAway(bag) {
   const made = [...new Set(bag.filter(addPiece))].filter(i => ITEM[i].r > 0); if (!made.length) return; Sound.good();
@@ -355,7 +357,7 @@ const SHEETS = {
       <details><summary>Everything that helps him</summary><p>${cap(bonusText(runBonus())) || 'Nothing yet. Feed and cuddle Balou, or upgrade furniture.'}</p>${gear.map(g => `<p><b>${g.name}:</b> ${addsText(g)}</p>`).join('')}</details>
       <button class="btn go wide" data-do="startrun">Go in for ${priceTag(entryFee(d))}</button><p class="small">You have ${allCoins()} coins in all. Any coins will do: fish market coins go first, gold goes last.</p>`];
   },
-  feed: () => ["Balou's kitchen", `<div class="stove">${ic('pot')}<p>${S.full > Date.now() ? `<b>Balou is full for ${hours((S.full - Date.now()) / HOUR)} more.</b> ` : ''}Cook with what he finds while flying. Better dinners last longer and make him stronger in Nine Lives Below.</p></div>${pantry()}${[ITEM.kibble, ...DINNERS.filter(i => i.r <= S.open || S.have[i.id])].map(dinnerRow).join('')}${S.open < ORDER.length ? `<p>Better ingredients: open the <b>${PLACES[ORDER[S.open]].name.toLowerCase()}</b>. ${goalText()}</p>` : ''}`],
+  feed: () => ["Balou's kitchen", `<div class="stove">${ic('pot')}<p>${S.full > Date.now() ? `<b>Balou is full for ${hours((S.full - Date.now()) / HOUR)} more.</b> ` : ''}Cook with what he finds while flying. Better dinners last longer and make him stronger in Nine Lives Below.</p></div>${pantry()}${[ITEM.kibble, ...DINNERS.filter(i => i.r <= S.open || S.have[i.id])].map(dinnerRow).join('')}${S.open < ORDER.length ? `<p>Better ingredients: open the <b>${PLACES[ORDER[S.open]].name.toLowerCase()}</b>. ${goalText()}</p>` : ''}${tradeRows()}`],
   room: () => [GEAR.includes(tab) ? "Balou's gear" : "Balou's room", `<div class="tabs">${SLOTS.filter(s => s[0] !== 'food').map(([id, n]) => `<button class="btn" data-tab="${id}" aria-pressed="${id === tab}">${n}</button>`).join('')}</div>${upgradeRow(tab)}${bonusBox(tab)}<p>Pick any look you have unlocked:</p><div class="grid">${(CAN_BE_EMPTY.includes(tab) ? [`<button class="box" data-put="" aria-pressed="${!S.decor[tab]}"><span class="im"></span>Nothing</button>`] : []).concat(ITEMS.filter(i => i.slot === tab && S.have[i.id]).map(i => `<button class="box" ${rar(i.r)} data-put="${i.id}" aria-pressed="${S.decor[tab] === i.id}"><span class="im">${itemPic(i.id)}</span>${i.name}${i.friend ? '<small>A gift</small>' : i.r >= 0 ? `<small>${RARITY[i.r].name}</small>` : ''}</button>`)).join('')}</div>`],
   store: () => ['Shop', `<p>Every place has its own coins. Gold coins from Nine Lives Below pay for anything, also for missing pieces.</p>${timesRow()}${Object.keys(PLACES).filter(p => PLACES[p].pays && p !== 'market').sort((a, b) => rank(a) - rank(b)).sort((a, b) => (b === placeId) - (a === placeId)).map(p => `<div class="shead"><b>${PLACES[p].name}</b>${purseRow([p, ''])}</div>${PLACES[p].pays.map(upgradeRow).join('')}`).join('')}${testRow()}`],
   book: () => { const n = FINDS.filter(i => S.seen[i.id]).length; return ['Scrapbook', `<p>${n} of ${FINDS.length} complete. Every item has 100 levels in each rarity. After level 100 it needs pieces for the next rarity: find them in Nine Lives Below, or buy them with gold in the shop. A full page gives 500 gold coins, and godlike finds do not count for that.</p><button class="btn go wide" data-do="trade" style="margin-bottom:14px">Trade up pieces</button>${SLOTS.map(([id, name]) => { const l = FINDS.filter(i => i.slot === id); return `<p><b>${name}</b>, ${l.filter(i => S.seen[i.id]).length} of ${l.length}</p><div class="grid">${l.map(i => S.seen[i.id] ? `<div class="box" ${rar(i.r)}><span class="im">${itemPic(i.id)}</span>${i.name}<small>${RARITY[i.r].name}</small>${effectHtml(i.id)}</div>` : `<div class="box ${i.r ? '' : 'un'}" ${rar(i.r)}>${progress(i)}${S.pieces[i.id] ? i.name : '?'}<small>${RARITY[i.r].name}</small>${countText(i)}</div>`).join('')}</div>`; }).join('')}`]; },
@@ -368,13 +370,13 @@ const SHEETS = {
   advisor: () => ['Who gives advice?', `<div class="grid">${[['mickey', 'Mickey', 'Wise, dry, cuddly'], ['felix', 'Felix', 'Bouncy and brave'], ['both', 'Both', 'They take turns']].map(([id, n, t]) => `<button class="box" data-advisor="${id}" aria-pressed="${S.advisor === id}"><span class="im">${id === 'both' ? `<span style="display:flex;--k:.9">${pic(portrait('mickey'))}${pic(portrait('felix'))}</span>` : pic(portrait(id))}</span>${n}<small>${t}</small></button>`).join('')}</div>`],
   place: () => {
     const p = PLACES[placeId], r = rank(placeId), l = p.pays.map(slotName), what = `<div class="stove">${ic('ing-' + placeId)}<p><b ${rar(r)} class="rare">${RARITY[r].name}</b> ingredient: ${INGREDIENT[placeId][1]}. ${r < 5 ? `Cooks ${RARITY[r].name.toLowerCase()} dinners, or ${RARITY[r + 1].name.toLowerCase()} ones if you use more.` : 'Cooks the best dinner there is.'}</p></div>`;
-    if (!isOpen(placeId)) return [p.name, `${what}${r === S.open ? `<p>${goalText()}</p><button class="btn go wide" data-do="unlock" ${ing(r - 1) < UNLOCK[r][1] ? 'disabled' : ''}>Unlock ${ingTag(r - 1, UNLOCK[r][1])}</button>` : `<p>Locked. First open the ${PLACES[ORDER[S.open]].name.toLowerCase()}.</p>`}`];
+    if (!isOpen(placeId)) return [p.name, `${what}${r === S.open ? `<p>${goalText()}</p><button class="btn go wide" data-do="unlock" ${ing(r - 1) < UNLOCK[r] ? 'disabled' : ''}>Unlock ${ingTag(r - 1, UNLOCK[r])}</button>` : `<p>Locked. First open the ${PLACES[ORDER[S.open]].name.toLowerCase()}.</p>`}`];
     const coins = placeId === 'market' ? 'The coins here buy ingredients at the stall, and pay for the way into <b>Nine Lives Below</b>' : `The coins here pay for <b>${l[0].toLowerCase()}</b> and <b>${l[1].toLowerCase()}</b>`;
     return [p.name, `${what}<p>${placeId === S.hot ? '<b>Lucky place: coins and ingredients count double here!</b> ' : ''}${coins}. One bump and the flight is over, but he keeps everything.</p><div class="purse"><span>${ic('ing-' + placeId)}${ing(r)}</span><span>${ic('coin-' + placeId)}${S.purse[placeId] || 0}</span>${S.best[placeId] ? `<span>Best: ${S.best[placeId]} gates</span>` : ''}</div><button class="btn go wide" data-do="fly">Fly!</button>${placeId === 'market' ? `<div class="shead"><b>Stall</b></div><div class="grid">${ORDER.slice(0, S.open).map((q, k) => `<button class="box" ${rar(k)} data-stall="${k}"><span class="im">${ic('ing-' + q)}</span>${INGREDIENT[q][0]}<small>You have ${ing(k)}</small>${priceTag(STALL[k], 'market')}</button>`).join('')}</div>` : ''}`];
   },
   flown: () => {
     const w = Fly.s, up = PLACES[w.place].pays.filter(k => k !== 'food'), can = up.filter(k => S.lv[k] < topLevel(k) && !lacks(k) && levelCost(S.lv[k]) <= (S.purse[w.place] || 0)).map(slotName), dish = DINNERS.filter(i => canCook(i.r)).pop();
-    return [w.n === 1 ? '1 gate' : `${w.n} gates`, `<p>${w.record ? '<b>New record!</b> ' : `Best: ${S.best[w.place] || 0}. `}Balou brought home:</p><div class="purse"><span>${ic('ing-' + w.place)}+${w.food}<small>of ${S.ing[w.place]}</small></span><span>${ic('coin-' + w.place)}+${w.got}<small>of ${S.purse[w.place]}</small></span></div>${w.opened ? `<p><b>New place unlocked: ${PLACES[ORDER[S.open - 1]].name}!</b></p>` : rank(w.place) === S.open - 1 && S.open < ORDER.length ? `<p>To open the ${PLACES[ORDER[S.open]].name.toLowerCase()}: ${goalText()}</p>` : ''}${dish ? `<p>He has enough to cook <b>${dish.name.toLowerCase()}</b>.</p>` : ''}${can.length ? `<p>You can upgrade ${can.join(' and ').toLowerCase()}.</p>` : ''}<button class="btn go wide" data-do="fly">Fly again</button><div class="row"><button class="btn" data-do="kitchen">Kitchen</button><button class="btn" data-do="shop">Shop</button><button class="btn" data-do="town">Map</button></div>`];
+    return [w.n === 1 ? '1 gate' : `${w.n} gates`, `<p>${w.record ? '<b>New record!</b> ' : `Best: ${S.best[w.place] || 0}. `}Balou brought home:</p><div class="purse"><span>${ic('ing-' + w.place)}+${w.food}<small>of ${S.ing[w.place]}</small></span><span>${ic('coin-' + w.place)}+${w.got}<small>of ${S.purse[w.place]}</small></span></div>${rank(w.place) === S.open - 1 && S.open < ORDER.length ? ing(S.open - 1) >= UNLOCK[S.open] ? `<button class="btn wide" data-do="unlock">Open the ${PLACES[ORDER[S.open]].name.toLowerCase()} for ${ingTag(S.open - 1, UNLOCK[S.open])}</button>` : `<p><b>Next place: ${PLACES[ORDER[S.open]].name.toLowerCase()}.</b> ${goalText()}</p>` : ''}${dish ? `<p>He has enough to cook <b>${dish.name.toLowerCase()}</b>.</p>` : ''}${can.length ? `<p>You can upgrade ${can.join(' and ').toLowerCase()}.</p>` : ''}<button class="btn go wide" data-do="fly">Fly again</button><div class="row"><button class="btn" data-do="kitchen">Kitchen</button><button class="btn" data-do="shop">Shop</button><button class="btn" data-do="town">Map</button></div>`];
   },
 };
 /* ================= meeting someone ================= */
@@ -452,6 +454,7 @@ $('stage').addEventListener('click', e => {
   if (d.unoffer) { offer.splice(d.unoffer, 1); Sound.tap(); return drawSheet(); }
   if ('put' in d) { S.decor[tab] = d.put; wear(); toast('Looks good! All his bonuses stay on.'); Sound.tap(); drawSheet(); return save(); }
   if (d.cook) return cook(d.cook, +d.from);
+  if (d.trade) return tradeUp(+d.trade);
   if (d.stall) { const r = +d.stall, n = STALL[r]; if ((S.purse.market || 0) < n) return toast(`You need ${n - (S.purse.market || 0)} more fish market coins.`); S.purse.market -= n; S.ing[ORDER[r]] = ing(r) + 1; Sound.coin(); drawSheet(); marks(); return save(); }
   if (d.boost) return buyBoost(d.boost);
   if (d.lunch) { const i = S.lunch.indexOf(d.lunch); if (d.out) S.lunch.splice(i, 1); else S.lunch.push(d.lunch); Sound.tap(); drawSheet(); return save(); }
@@ -484,7 +487,7 @@ Fly.onEvent = (k, v) => {
   if (k === 'flap') Sound.flap(); if (k === 'coin') Sound.coin(); if (k === 'food') Sound.munch(); if (k === 'gate') { Sound.tap(); if (w.n % FLY.step === 0) { toast(`${w.n} gates! Now ${Fly.worth()} coins each.`, 1300); Sound.good(); } } if (k === 'bump') { Sound.hurt(); Sound.meow(); }
   if (k !== 'over') return k !== 'flap' && hud();
   S.purse[w.place] = (S.purse[w.place] || 0) + w.got; S.flights++; w.record = w.n > (S.best[w.place] || 0); if (w.record) S.best[w.place] = w.n; addXp(1 + Math.floor(w.n / 5));
-  S.ing[w.place] = (S.ing[w.place] || 0) + w.food; w.opened = S.open < ORDER.length && rank(w.place) === S.open - 1 && w.n >= UNLOCK[S.open][0]; if (w.opened) openNext(`${w.n} gates!`);
+  S.ing[w.place] = (S.ing[w.place] || 0) + w.food;
   const others = ORDER.slice(0, S.open).filter(p => p !== S.hot); if (S.flights % 5 === 0 && others.length) S.hot = pickOne(others);
   save(); openSheet('flown', true); $('stage').classList.remove('fly'); tipKey = ''; autoTip(true); measure();
 };

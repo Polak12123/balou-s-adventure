@@ -121,8 +121,8 @@ const PLACES = {
 // The order in which places unlock. The first is common, the last godlike, and each has its own ingredient: [name, one of it].
 const ORDER = ['garden', 'roofs', 'market', 'alley', 'park', 'harbour'];
 const INGREDIENT = { garden: ['Catnip', 'catnip'], roofs: ['Nest eggs', 'nest eggs'], market: ['Little fish', 'little fish'], alley: ['Sweet cream', 'sweet cream'], park: ['Golden mushrooms', 'golden mushrooms'], harbour: ['Star shrimp', 'star shrimp'] };
-// A place opens when Balou flies through this many gates in one flight at the place before it, or for this many of that place's ingredients.
-const UNLOCK = [null, [20, 30], [30, 80], [40, 160], [50, 300], [60, 500]];
+const UNLOCK = [null, 30, 80, 160, 300, 500];   // how many ingredients of the place before it opens a place
+const TRADE_UP = 100;   // this many ingredients can be traded for one of the next rarity
 const STALL = [8, 14, 22, 34, 50, 75];   // what one ingredient costs at the fish market, in fish market coins, by rarity
 // Which place has the coins for a kind of item. The way into Nine Lives Below costs coins of any place.
 const placeOf = slot => Object.keys(PLACES).find(p => PLACES[p].pays?.includes(slot));
@@ -161,7 +161,7 @@ const TIPS = {
   fresh: { felix: ["New stuff! Put it up, I want to climb on it!"], mickey: ["There is something new to place. Have a look under Room."] },
   ready: { felix: ["Balou looks ready. Race you to Nine Lives Below!", "Let's go outside! We need ingredients!", "Legendary things exist. I chased one once!"],
     mickey: ["Everything looks good. Fly for dinner, or try the cave.", "Below, he can go home from any sunny spot. No shame in that.", "Furniture always helps below. Gear only helps if you tap it.", "Every level counts. Even the small ones."] },
-  town: { felix: ["Pick a place and FLY! The sparkly one pays double!", "Further means more coins and more dinner. Go go go!", "New place, new ingredient! Unlock them ALL!"], mickey: ["The sparkle marks a lucky place. Coins and ingredients count double there.", "Every 25 gates, a gate is worth one coin more.", "Every place has its own ingredient. Rarer ones make better dinners.", "To unlock the next place, fly far in the one before it. Or save up its coins."] },
+  town: { felix: ["Pick a place and FLY! The sparkly one pays double!", "Further means more coins and more dinner. Go go go!", "New place, new ingredient! Unlock them ALL!"], mickey: ["The sparkle marks a lucky place. Coins and ingredients count double there.", "Every 25 gates, a gate is worth one coin more.", "Every place has its own ingredient. Rarer ones make better dinners.", "Save up ingredients to open the next place. Then stop eating them."] },
   camp: { felix: ["Welcome to our stall! Everything is great! I tasted some of it!", "Claw polish! So shiny! So slashy!", "Is it scary in there? It is. Go go go!"], mickey: ["We sell help. No refunds.", "More dinner, more floors. Pack a good lunch.", "After a boss he can go home with everything. Think about it.", "I will be right here. Felix too, unfortunately."] },
   fly: { felix: ["Flap!"], mickey: ["Small taps."] },
   flown: { felix: ["AGAIN! AGAIN!", "You were so close! Closer than last time! Probably!", "I would have flown into the first one. On purpose."], mickey: ["Calm taps. It is not a race.", "Look at the next gate, not at Balou.", "Gear first, wallpaper later. That is my advice.", "Missing a piece? Find it in Nine Lives Below, or buy it with gold."] },
