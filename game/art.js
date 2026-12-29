@@ -103,7 +103,7 @@ const shadow = (x, y, r) => { box(x - r, y - 2, r * 2, 3, '#24123f38'); box(x - 
 // Draws something once and keeps it. Inside fn, box and put draw on the kept picture. Anything that does not move belongs in one.
 const layers = new Map();
 function layer(key, w, h, fn) {
-  let c = layers.get(key); if (c) return c; if (layers.size > 90) layers.clear();
+  key = String(key); let c = layers.get(key); if (c) return c; if (layers.size > 160) layers.clear();
   c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); const old = V.g; V.g = c.getContext('2d'); V.g.imageSmoothingEnabled = false; try { fn(c); } finally { V.g = old; } layers.set(key, c); return c;
 }
 // A soft run of colours from top to bottom, mixed with a fine 4x4 pattern.

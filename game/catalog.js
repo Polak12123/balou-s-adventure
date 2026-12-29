@@ -44,8 +44,8 @@ const GEAR_POWER = {
   boots: { base: { hit: 4 }, adds: [{}, { charm: 1 }, { block: 3 }, { draw: 1 }, { storm: 2 }, { air: 1 }] },
 };
 const GEAR_STR = .012, GEAR_WAIT = [6, 5, 5, 4, 4, 4];
-const ADD_TEXT = { block: n => `${n} fluff`, heal: n => `heal ${n}`, hit: n => `calm everyone by ${n}`, dizzy: () => 'everyone gets dizzy', charm: () => 'everyone gets charmed', draw: n => `draw ${n}`, energy: n => `${n} energy`, bold: n => `${n} bold`, dodge: () => 'the next hit misses',
-  befriend: n => `one animal leaves as a friend, a big one calms by ${n}`, royal: n => `draw ${n} and get energy for your whole hand`, storm: n => `calm everyone by ${n} for each card in your hand`, copy: () => 'copy your whole hand', air: () => 'nothing can hit Balou until his next turn' };
+const ADD_TEXT = { block: n => `${n} defense`, heal: n => `heal ${n}`, hit: n => `attack everyone for ${n}`, dizzy: () => 'everyone gets dizzy (25% less damage)', charm: () => 'everyone is exposed (takes 50% more damage)', draw: n => `draw ${n}`, energy: n => `${n} energy`, bold: n => `${n} strength`, dodge: () => 'the next hit misses',
+  befriend: n => `one ordinary opponent leaves, a big one takes ${n} damage`, royal: n => `draw ${n} and get energy for your whole hand`, storm: n => `attack everyone for ${n} per card in your hand`, copy: () => 'copy your whole hand', air: () => 'nothing can hit Balou until his next turn' };
 const addsText = k => Object.keys(ADD_TEXT).filter(x => k[x]).map(x => ADD_TEXT[x](k[x])).join(', ');
 // Legendary and godlike items each have a power that nothing else in the game has, and it grows too. p goes from 0 at level 1 to 1 at level 100.
 const SPECIAL = {
@@ -56,17 +56,17 @@ const SPECIAL = {
 const BONUS = {};   // gifts from friends, see friends.js
 const round = n => Math.round(n * 10) / 10, orMore = (n, one, two) => n % 1 > .004 ? `${one} (${Math.round(n % 1 * 100)}% chance of ${two})` : one;
 const BONUS_TEXT = {
-  hp: n => `+${n} courage`, hitUp: n => `cards calm ${n}% more`, fluffUp: n => `cards give ${n}% more fluff`, healUp: n => `+${n}% healing`, heal: n => `heal ${n} after a win`, fishy: n => `+${n}% gold`, luckUp: n => `+${n} luck`, luck: n => `+${n * 65} luck`,
-  keep: n => `${Math.round(n)}% of the fluff stays for the next turn`, sun: n => `heal ${round(n)}% at the start of every turn`, plunder: n => orMore(n, 'big trouble and bosses give 1 more piece', 'another one'), perch: n => orMore(n, 'draw 1 more card every turn', 'another one'), bloom: n => `all healing works ${Math.round(n)}% better`,
-  gold: n => `${Math.round(n)}% extra gold on top`, wish: n => `everyone starts charmed for ${n} turns`, still: n => orMore(n, 'animals skip their first turn', 'another one'), revive: n => `get up once after failing, with ${Math.round(n)}% courage`,
-  feast: n => `+${n} courage`, swat: n => `Swat +${n}`, pounce: n => `Pounce +${n}`, draw: n => `+${n} card on turn 1`, fluff: n => `start with ${n} fluff`, bold: n => `start with ${n} bold`, dizzy: () => 'others start dizzy', energy: n => `+${n} energy on turn 1`, train: n => `${n} card starts better`, dodge: () => 'first hit misses',
+  hp: n => `+${n} health`, hitUp: n => `+${n}% attack`, fluffUp: n => `+${n}% defense`, healUp: n => `+${n}% healing`, heal: n => `heal ${n} after a win`, fishy: n => `+${n}% gold`, luckUp: n => `+${n} luck`, luck: n => `+${n * 65} luck`,
+  keep: n => `${Math.round(n)}% of his defense stays for the next turn`, sun: n => `heal ${round(n)}% at the start of every turn`, plunder: n => orMore(n, 'big trouble and bosses give 1 more piece', 'another one'), perch: n => orMore(n, 'draw 1 more card every turn', 'another one'), bloom: n => `all healing works ${Math.round(n)}% better`,
+  gold: n => `${Math.round(n)}% extra gold on top`, wish: n => `everyone starts exposed for ${n} turns`, still: n => orMore(n, 'opponents skip their first turn', 'another one'), revive: n => `get up once after failing, with ${Math.round(n)}% health`,
+  feast: n => `+${n} health`, swat: n => `Swat +${n}`, pounce: n => `Pounce +${n}`, draw: n => `+${n} card on turn 1`, fluff: n => `start with ${n} defense`, bold: n => `start with ${n} strength`, dizzy: () => 'opponents start dizzy', energy: n => `+${n} energy on turn 1`, train: n => `${n} card starts better`, dodge: () => 'first hit misses',
 };
 const bonusList = b => Object.entries(b || {}).filter(([k, n]) => n && BONUS_TEXT[k]).map(([k, n]) => BONUS_TEXT[k](n)), bonusText = b => bonusList(b).join(', ');
 const isSpecial = id => !!SPECIAL[id];
 // What an item brings when it is unlocked, in words.
 const effectText = id => {
   const i = ITEM[id], g = GEAR_POWER[i.slot], sp = SPECIAL[id];
-  const t = id === 'cake' ? 'eat it for 15 courage on the next trip below' : id === 'stardust' ? 'play, cuddles and sleep stay up as long as he is full' : g && i.r >= 0 ? addsText(i.r ? g.adds[i.r] : g.base) : sp ? bonusText(sp[1](0)) : bonusText(BONUS[id]);
+  const t = id === 'cake' ? 'eat it for 15 health on the next trip below' : id === 'stardust' ? 'play, cuddles and sleep stay up as long as he is full' : g && i.r >= 0 ? addsText(i.r ? g.adds[i.r] : g.base) : sp ? bonusText(sp[1](0)) : bonusText(BONUS[id]);
   return sp ? `${sp[0]}: ${t}` : t && t[0].toUpperCase() + t.slice(1);
 };
 const ITEM = Object.fromEntries(ITEMS.map(i => [i.id, i]));
@@ -128,10 +128,10 @@ const entryFee = depth => 30 + 10 * depth;   // fish market coins
 const ADVISORS = { mickey: 'Mickey', felix: 'Felix' };
 const TIPS = {
   sleeping: { felix: ["Shh. Can I curl up next to him?"], mickey: ["Let him sleep. I'll lie down next to him. For warmth, of course."] },
-  food: { felix: ["His tummy is louder than a dog! Fill that bowl, then we play."], mickey: ["Feed him, or we'll never hear the end of it. Above 60 food he gets 5 extra courage below.", "Better food keeps him full for longer. Kibble lasts half an hour. If that."] },
-  tired: { felix: ["Nap time! I'll keep his spot warm."], mickey: ["A nap helps too. Above 60 sleep he gets 5 extra courage below."] },
-  love: { felix: ["Cuddle time! Behind the ears, that's the best spot. Then do me!"], mickey: ["A cuddle helps. Above 60 love he gets 5 extra courage below. I'm next, by the way."] },
-  fun: { felix: ["Play play play! Wave a toy, hold it still, then BAM!"], mickey: ["Play with him. Above 60 play he gets 5 extra courage below, and I get some peace."] },
+  food: { felix: ["His tummy is louder than a dog! Fill that bowl, then we play."], mickey: ["Feed him, or we'll never hear the end of it. Above 60 food he gets 5 extra health below.", "Better food keeps him full for longer. Kibble lasts half an hour. If that."] },
+  tired: { felix: ["Nap time! I'll keep his spot warm."], mickey: ["A nap helps too. Above 60 sleep he gets 5 extra health below."] },
+  love: { felix: ["Cuddle time! Behind the ears, that's the best spot. Then do me!"], mickey: ["A cuddle helps. Above 60 love he gets 5 extra health below. I'm next, by the way."] },
+  fun: { felix: ["Play play play! Wave a toy, hold it still, then BAM!"], mickey: ["Play with him. Above 60 play he gets 5 extra health below, and I get some peace."] },
   fresh: { felix: ["New stuff! Put it up, I want to climb on it!"], mickey: ["There is something new to place. Have a look under Room."] },
   ready: { felix: ["Balou looks ready. Race you to Nine Lives Below!", "Let's go outside! Last one there is a goose!", "Legendary things exist. I chased one once!"],
     mickey: ["Everything looks good. You could go outside now.", "Below, you can go home between rooms. No shame in that.", "Furniture always helps below. Gear only helps if you tap it.", "Every level counts. Even the small ones."] },
@@ -139,20 +139,20 @@ const TIPS = {
   fly: { felix: ["Flap!"], mickey: ["Small taps."] },
   flown: { felix: ["AGAIN! AGAIN!", "You were so close! Closer than last time! Probably!", "I would have flown into the first one. On purpose."], mickey: ["Calm taps. It is not a race.", "Look at the next gate, not at Balou.", "Gear first, wallpaper later. That is my advice.", "Missing a piece? Find it in Nine Lives Below, or buy it with gold."] },
   map: { felix: ["That way! It has the best loot.", "Big trouble means big loot. My favourite."], mickey: ["I marked the path I would take.", "A sunny spot heals Balou. Plan for one."] },
-  mapHurt: { felix: ["Ouch. Come here, Balou. Let's find a sunny spot first."], mickey: ["Balou is low on courage. If he fails, this loot is gone. Go home or rest."] },
+  mapHurt: { felix: ["Ouch. Come here, Balou. Let's find a sunny spot first."], mickey: ["Balou is low on health. If he fails, this loot is gone. Go home or rest."] },
   risk: { felix: ["Go deeper! {b} finds is nice, but the good stuff is below!"], mickey: ["Go home. If he fails, all {b} finds are gone."] },
   won: { felix: ["Look at that pile! I'm going to roll in it."], mickey: ["Safe and sound. Everything is yours to keep now."] },
   lost: { felix: ["Aw, come here. Cuddle first, then we try again!"], mickey: ["It happens to the best of us. What was at home is still safe. Come here, sit with me."] },
-  attack: { felix: ["They're not even looking! Give them everything!"], mickey: ["No attack is coming. Use this turn to calm them down."] },
-  block: { felix: ["Big one coming! Puff up a bit, then swat."], mickey: ["{b} is coming at Balou. Get some fluff first."] },
+  attack: { felix: ["They're not even looking! Give them everything!"], mickey: ["No attack is coming. Use this turn to attack."] },
+  block: { felix: ["Big one coming! Puff up a bit, then swat."], mickey: ["{b} is coming at Balou. Get some defense first."] },
   power: { felix: ["Your gear is ready! Press it! PRESS IT!"], mickey: ["Your gear is ready. It costs no energy, so use it."] },
-  finish: { felix: ["Almost calm. Finish it!"], mickey: ["One is nearly calm. Do that first, then it can't act."] },
-  tutorial: { felix: ["Tap a card, then tap who gets it. Bring their grump to zero!"], mickey: ["Cards cost energy. The mark above them shows what they do next."] },
+  finish: { felix: ["Almost there. Finish it!"], mickey: ["One is nearly beaten. Do that first, then it can't act."] },
+  tutorial: { felix: ["Tap a card, then tap who gets it. Bring their health to zero!"], mickey: ["Cards cost energy. The mark above them shows what they do next."] },
   card: { felix: ["Take the one with my face on it. It looks the most fun!"], mickey: ["I marked my pick. Skipping is fine too, a small deck is a good deck."] },
   rest: { felix: ["Practise! It's basically playing."], mickey: ["Rest if he is below half. Otherwise, practise."] },
   stash: { felix: ["Ooh, a stash! Finders keepers."], mickey: ["A lucky charm works until you go home. Choose well."] },
   shop: { felix: ["Ooh, shiny! Can we keep it?"], mickey: ["Forgetting a Swat makes the rest of your cards come up more."] },
-  event: { felix: ["Do the risky one. Do it!"], mickey: ["Think about how much courage he has left."] },
+  event: { felix: ["Do the risky one. Do it!"], mickey: ["Think about how much health he has left."] },
 };
 
 // Little conversations. One is picked at random when something happens: [who, text], and {x} is filled in by the game.
