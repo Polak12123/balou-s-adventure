@@ -188,7 +188,7 @@ function upgradeRow(slot) {
   const { n, full, id, miss, r, show, cost, gain, done } = offerOf(slot), now = n ? GEAR.includes(slot) ? mainPower(slot, n) : bonusText(levelBonus(slot, n)) : '';
   return `<button class="btn opt up" ${rar(r)} data-up="${slot}" ${full ? 'disabled' : ''}><i class="im">${warePic(slot, { id, miss, show })}</i><span><b>${slotName(slot)}</b>${n || slot !== 'weapon' ? ` ${levelName(n)}` : ''}<i class="lvl"><i style="width:${done}%"></i></i><small>${id ? `${n || slot !== 'weapon' ? `${n ? 'Next' : 'First'}: ${ITEM[id].name}, ` : 'One of every kind, '}<em>${RARITY[ITEM[id].r].name.toLowerCase()} 1</em>${miss ? `. ${need(id) - miss} of ${need(id)} pieces` : ''}` : now}</small></span><span class="pay">${full ? 'Best!' : cost ? `${priceTag(cost)}<small>+${gain}</small>` : '<small>Find the pieces</small>'}</span></button>`;
 }
-// The shop looks like a corner of his room: his own wallpaper, his curtains, and everything on wooden shelves. Tap a thing to put it on the counter, and pay there.
+// The shop: a calm, plain wall so that everything is easy to read, his curtains, and wooden shelves. Tap a thing to put it on the counter, and pay there.
 let picked = 'collar';
 function offerOf(slot) {
   const n = S.lv[slot], full = n >= topLevel(slot), id = nextLead(slot), miss = lacks(slot), price = miss && PIECE_PRICE[ITEM[id].r], p = full || miss ? null : plan(slot), k = price ? pieceCount(id, miss) : 0;
@@ -197,19 +197,41 @@ function offerOf(slot) {
 const warePic = (slot, o) => o.miss ? pic(pieceSprite(o.id, need(o.id) - o.miss)) : itemPic(o.show);
 function shopItem(slot) {
   const o = offerOf(slot), name = slotName(slot);
-  return `<button class="ware ${S.fish < o.cost ? 'dear' : ''}" ${rar(o.r)} data-pick="${slot}" aria-pressed="${picked === slot}" aria-label="${slotName(slot)}, ${levelName(o.n)}${o.cost ? `, ${o.cost} gold` : ''}"><i class="im">${warePic(slot, o)}</i><span class="tag2"><b>${name}</b>${o.cost ? priceTag(o.cost) : `<span class="price">${o.full ? 'Best!' : 'Find it'}</span>`}</span></button>`;
+  return `<button class="ware ${S.fish < o.cost ? 'dear' : ''}" ${rar(o.r)} data-pick="${slot}" aria-pressed="${picked === slot}" aria-label="${slotName(slot)}, ${levelName(o.n)}${o.cost ? `, ${o.cost} gold` : ''}"><i class="im">${warePic(slot, o)}</i><span class="tag2"><b>${name}</b><em>${o.n ? levelName(o.n) : 'New'}</em>${o.cost ? priceTag(o.cost) : `<span class="price">${o.full ? 'Best!' : 'Find it'}</span>`}</span></button>`;
+}
+// The weapons in the shop: only the common one of every kind. Better ones are earned in Nine Lives Below.
+const shopArms = () => Object.keys(KINDS).map(k => ITEMS.find(i => i.kind === k && !i.r));
+function armWare(i) {
+  const o = offerOf('weapon'), on = carries() === i.id, has = S.lv.weapon && S.have[i.id], name = KINDS[i.kind].name;
+  return `<button class="ware ${on ? 'with' : ''} ${!has && S.fish < o.cost ? 'dear' : ''}" ${rar(i.r)} data-pick="${i.id}" aria-pressed="${picked === i.id}" aria-label="${name}, ${i.name}${on ? ', with Balou' : has ? ', yours' : `, ${o.cost} gold`}"><i class="im">${itemPic(i.id)}</i><span class="tag2"><b>${name}</b><em>${i.name}</em><span class="price">${on ? 'With him' : has ? 'Yours' : ic('coin') + o.cost}</span></span></button>`;
+}
+function armCounter(i) {
+  const o = offerOf('weapon'), has = S.lv.weapon && S.have[i.id], k = has && gearPower('weapon', S.lv.weapon, [], i.id), on = carries() === i.id;
+  const about = has ? `${cap(weaponText(k))}. Every ${k.wait > 1 ? `${k.wait} turns` : 'turn'}.` : `${TRICK_TEXT[i.id]}. You get all five kinds at once.`;
+  const next = !has ? '' : o.miss ? `Next: ${RARITY[ITEM[o.id].r].name.toLowerCase()} 1. ${ITEM[o.id].name}, ${need(o.id) - o.miss} of ${need(o.id)} pieces` : 'Levels count for all weapons';
+  return `<div class="counter"><div class="onit" ${rar(o.r)}><i class="im">${itemPic(i.id)}</i><div><b>${i.name}</b> <em>${levelName(o.n)}</em>${has ? `<i class="lvl"><i style="width:${o.done}%"></i></i>` : ''}<small>${about}</small>${next ? `<small>${next}</small>` : ''}</div></div>
+    <div class="till">${has ? `<button class="btn along" data-arm="${i.id}" aria-pressed="${on}" ${on ? 'disabled' : ''}>${on ? 'With him' : 'Take along'}</button>` : ''}${has && !o.miss && !o.full ? [[1, 'x1'], [10, 'x10'], [0, 'Max']].map(([n, t]) => `<button class="btn" data-times="${n}" aria-pressed="${times === n}">${t}</button>`).join('') : ''}<button class="btn go" data-up="weapon" ${o.cost ? '' : 'disabled'}>${o.cost ? `<span>${!has ? 'Get all five' : `${o.miss ? 'Buy ' : ''}${o.gain}`}</span>${priceTag(o.cost)}` : o.full ? 'Best there is!' : 'Only found below'}</button></div></div>`;
 }
 function counter() {
+  if (ITEM[picked]?.slot === 'weapon') return armCounter(ITEM[picked]);
   const slot = picked, o = offerOf(slot), now = o.n ? GEAR.includes(slot) ? mainPower(slot, o.n) : bonusText(levelBonus(slot, o.n)) : '', it = o.id && ITEM[o.id];
   return `<div class="counter"><div class="onit" ${rar(o.r)}><i class="im">${warePic(slot, o)}</i><div><b>${slotName(slot)}</b> <em>${levelName(o.n)}</em><i class="lvl"><i style="width:${o.done}%"></i></i>${now ? `<small>Now: ${now}</small>` : ''}${it ? `<small>${o.n ? 'Next' : 'First'}: ${it.name}, ${RARITY[it.r].name.toLowerCase()} 1${o.miss ? `. ${need(o.id) - o.miss} of ${need(o.id)} pieces` : ''}</small>` : ''}</div></div>
     <div class="till">${[[1, 'x1'], [10, 'x10'], [0, 'Max']].map(([n, t]) => `<button class="btn" data-times="${n}" aria-pressed="${times === n}">${t}</button>`).join('')}<button class="btn go" data-up="${slot}" ${o.cost ? '' : 'disabled'}>${o.cost ? `<span>${o.miss ? 'Buy' : 'Get'} ${o.gain}</span>${priceTag(o.cost)}` : o.full ? 'Best there is!' : 'Only found below'}</button></div></div>`;
 }
 const keeper = who => `<span class="keeper" aria-hidden="true">${pic(catSprite(who, 'sit'))}</span>`;
-const shelf = (name, note, html, more = '') => `<div class="sign"><b>${name}</b><small>${note}</small></div><div class="shelf ${more}">${html}</div>`;
+// Three kinds of things, each on a tab of its own.
+const AISLES = {
+  gear: { name: 'Gear', text: 'Balou wears it. Powers to use in a fight.', has: () => GEAR.filter(k => k !== 'weapon'), ware: shopItem, cols: 'two' },
+  weapons: { name: 'Weapons', text: 'Better ones are earned in Nine Lives Below.', has: () => shopArms().map(i => i.id), ware: id => armWare(ITEM[id]), cols: 'three', cats: ['balou'] },
+  furniture: { name: 'Furniture', text: 'For his room. Always helps, all by itself.', has: () => Object.keys(PATH).filter(k => !GEAR.includes(k)), ware: shopItem, cols: 'three low', cats: ['mickey', 'felix'] }
+};
+const aisleOf = x => Object.keys(AISLES).find(k => AISLES[k].has().includes(x)) || 'gear', lastPick = {};
+const aisleTabs = on => `<div class="aisles">${Object.entries(AISLES).map(([k, a]) => { const l = a.has(), x = lastPick[k] || (l.includes(carries()) ? carries() : l[0]); return `<button data-pick="${x}" aria-pressed="${k === on}"><i class="im">${ITEM[x] ? itemPic(x) : warePic(x, offerOf(x))}</i>${a.name}</button>`; }).join('')}</div>`;
 function shopPage() {
-  const list = Object.keys(PATH).filter(k => !GEAR.includes(k)), st = $('sheet').style;
-  st.setProperty('--wall', `url(${url(itemSprite(S.decor.wall))})`); st.setProperty('--plank', `url(${url(plankSprite())})`); st.setProperty('--drape', `url(${url(drapeSprite())})`); st.setProperty('--p', V.css);
-  return `<div class="shelves">${shelf('Gear', 'Powers to use in a fight', GEAR.map(shopItem).join(''), 'five')}${shelf('Furniture', 'Always helps', list.slice(0, 4).map(shopItem).join(''))}<div class="shelf">${list.slice(4).map(shopItem).join('') + keeper('balou')}</div></div>${counter()}`;
+  const on = aisleOf(picked), a = AISLES[on], st = $('sheet').style;
+  st.setProperty('--plank', `url(${url(plankSprite())})`); st.setProperty('--drape', `url(${url(drapeSprite())})`); st.setProperty('--p', V.css);
+  const n = a.cols === 'two' ? 2 : 3, all = [...a.has().map(a.ware), ...(a.cats || []).map(keeper)], rows = []; while (all.length) rows.push(all.splice(0, n));
+  return `${aisleTabs(on)}<div class="shelves"><p class="note">${a.text}</p>${rows.map(l => `<div class="shelf ${a.cols}">${l.join('')}</div>`).join('')}</div>${counter()}`;
 }
 // For testing only: remove testRow and the DO.test buttons before the game is released. The real save is put aside first.
 const ASIDE = 'balou.before', aside = () => { try { return localStorage.getItem(ASIDE); } catch { return null; } };
@@ -643,7 +665,7 @@ $('stage').addEventListener('click', e => {
   if (d.trade) return tradeUp(+d.trade);
   if (d.boost) return buyBoost(d.boost);
   if (d.lunch) { const i = S.lunch.indexOf(d.lunch); if (d.out) S.lunch.splice(i, 1); else S.lunch.push(d.lunch); Sound.tap(); drawSheet(); return save(); }
-  if (d.pick) { picked = d.pick; Sound.tap(); drawSheet(); return $('body').querySelector(`[data-pick=${picked}]`).focus({ preventScroll: true }); }
+  if (d.pick) { const was = aisleOf(picked), to = aisleOf(d.pick); picked = lastPick[to] = d.pick; Sound.tap(); drawSheet(); if (to !== was) $('body').querySelector('.shelves').scrollTop = 0; return $('body').querySelector(`${to === was ? '.ware' : '.aisles '}[data-pick=${picked}]`).focus({ preventScroll: true }); }
   if (d.up) return upgrade(d.up);
   if (d.times) { times = +d.times; Sound.tap(); return drawSheet(); }
 });
