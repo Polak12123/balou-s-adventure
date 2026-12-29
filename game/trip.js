@@ -88,10 +88,10 @@ function rollRarity(far, luck = 0, min = 0, gate = true) {
 }
 // Which item to give a piece of. Items that are already started come up more often, so pieces add up. home is the save.
 function pickItem(r, home, bag = []) {
-  const all = FINDS.filter(i => i.r === r && isLead(i.id) && (r < 5 || i.slot !== 'food')), open = all.filter(i => i.slot === 'food' || !home.have[i.id] && (home.pieces[i.id] || 0) < RARITY[r].pieces), begun = open.filter(i => home.pieces[i.id] || bag.includes(i.id));
-  const stuck = r > 0 ? open.filter(i => home.lv?.[i.slot] === r * LEVELS) : []; if (stuck.length && Math.random() < .5) return pickOne(stuck).id;   // items that wait for pieces come first
+  const all = FINDS.filter(i => i.r === r && isLead(i.id) && (r < 5 || i.slot !== 'food')), open = all.filter(i => i.slot === 'food' || !home.have[i.id] && (home.pieces[i.id] || 0) < RARITY[r].pieces), begun = open.filter(i => home.pieces[i.id] || bag.includes(i.id)), ready = all.some(i => i.slot === 'weapon' && (home.have[i.id] || (home.pieces[i.id] || 0) >= RARITY[r].pieces));   // one weapon of the next rarity is enough to go on
+  const stuck = r > 0 ? open.filter(i => home.lv?.[i.slot] === r * LEVELS && !(i.slot === 'weapon' && (ready || begun.some(b => b.slot === 'weapon') && !begun.includes(i)))) : []; if (stuck.length && Math.random() < .5) return pickOne(stuck).id;   // items that wait for pieces come first
   if (r > 0 && begun.length && Math.random() < .6) return pickOne(begun).id;
-  const things = open.filter(i => i.slot !== 'food'); if (things.length && Math.random() < .9) return pickOne(things).id;   // dinner comes from flying and cooking, so food is a rare find here
+  const things = open.filter(i => i.slot !== 'food'); if (things.length && Math.random() < .9) { const slot = pickOne([...new Set(things.map(i => i.slot))]); return pickOne(things.filter(i => i.slot === slot)).id; }   // dinner comes from flying and cooking, so food is a rare find here
   return pickOne(open.length && (r > 0 || Math.random() < .5) ? open : all).id;
 }
 const luckOf = t => (t.bonus.luck || 0) + (t.bonus.luckUp || 0) * .015 + (rule(t, 'dust') ? 2 : 0);
@@ -214,15 +214,17 @@ function usePower(t, slot, target) {
   const f = t.fight, k = t.gear?.find(g => g.slot === slot); if (!k || t.phase !== 'fight' || !powerReady(t, slot)) return null;
   let e = f.foes[target]; if (!(e?.hp > 0)) e = alive(f)[0]; const log = logger(t); (f.wait ??= {})[slot] = k.wait;
   const n = alive(f).length, aims = slot === 'weapon' && !k.sweep ? [e] : alive(f);
-  doMove(t, { ...k, to: e }, aims, a => Math.floor(k.hit * (a.charm > 0 ? 1.5 : 1) * (k.finish && a.hp < a.max / 2 ? 2 : 1)), log); if (k.finish && alive(f).length < n) f.wait[slot] = 0;
+  doMove(t, { ...k, to: e }, aims, a => Math.floor(k.hit * (a.charm > 0 ? 1.5 : 1) * (k.finish && a.hp < a.max / 2 || k.fresh && a.hp > a.max / 2 ? 2 : 1)), log);
+  if (k.splash) for (const a of alive(f)) if (a !== e) strike(t, a, Math.floor(k.hit * k.splash), log);
+  if (k.finish && alive(f).length < n) f.wait[slot] = 0;
   return log.list;
 }
 
 // Damage to one opponent, and everything that follows from it. touch: a hit by Balou himself, not yarn or tricks.
-function strike(t, e, d, log, touch = false) {
+function strike(t, e, d, log, touch = false, pierce = 0) {
   const f = t.fight, F = FOES[e.id], foe = f.foes.indexOf(e); if (e.hp <= 0) return 0;
   if (touch && e.dodge > 0) { e.dodge--; log.add({ k: 'hit', foe, n: 0, miss: 1 }); return 0; }
-  const stop = Math.min(e.block, d); e.block -= stop; let n = d - stop; if (F.pop) n = Math.min(1, n); hurt(t, e, n, log, { k: 'hit', foe, n });
+  const stop = pierce ? 0 : Math.min(e.block, d); e.block -= stop; let n = d - stop; if (F.pop) n = Math.min(1, n); hurt(t, e, n, log, { k: 'hit', foe, n });
   if (e.hp > 0) {
     if (F.wakes && moveOf(e).sleep) e.step = F.from;
     if (F.bounce && touch) e.block += Math.round(F.bounce * hpScale(t));
@@ -255,7 +257,7 @@ function doMove(t, k, aims, hitOn, log) {
   if (k.air) f.air = 1; if (k.free) f.free = 1;
   if (k.hit || k.flop) for (let n = k.power || !k.kind ? k.times || 1 : cardTimes(t, k); n > 0; n--) {
     const l = k.rnd ? alive(f).length ? [pickOne(alive(f))] : [] : aims;
-    for (const a of l) if (a.hp > 0 && t.hp > 0) strike(t, a, hitOn(a), log, !k.all);
+    for (const a of l) if (a.hp > 0 && t.hp > 0) strike(t, a, hitOn(a), log, !k.all, k.pierce);
   }
   if (t.hp <= 0) return;
   for (const a of aims) if (a.hp > 0) { a.charm += k.charm || 0; a.dizzy += k.dizzy || 0; if (k.tangle) a.tangle += knot(t, k.tangle); if (k.knot) a.tangle *= k.knot; if (k.tangle) log.add({ k: 'tangle', foe: f.foes.indexOf(a), n: a.tangle }); }

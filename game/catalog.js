@@ -32,9 +32,14 @@ const ITEMS = [
   ['cape', 'partyhat', 'Party hat', 0], ['cape', 'strawhat', 'Straw hat', 1], ['cape', 'wizard', 'Wizard hat', 2], ['cape', 'piratehat', 'Pirate hat', 3], ['cape', 'crown', 'Crown of Nine Lives', 4], ['cape', 'halo', 'Halo of the First Cat', 5],
   ['wear', 'bandana', 'Red bandana', 0], ['wear', 'sweater', 'Christmas sweater', 1], ['wear', 'raincoat', 'Yellow raincoat', 2], ['wear', 'mooncape', 'Moonlight cape', 3], ['wear', 'armour', "Knight's armour", 4], ['wear', 'wings', 'Wings of the First Cat', 5],
   ['boots', 'socks', 'Woolly socks', 0], ['boots', 'rainboots', 'Rain boots', 1], ['boots', 'booties', 'Leather booties', 2], ['boots', 'moonboots', 'Moon boots', 3], ['boots', 'thunder', 'Thunder paws', 4], ['boots', 'cloudboots', 'Cloud steps', 5],
-  ['weapon', 'woodsword', 'Wooden sword', 0], ['weapon', 'rod', 'Fishing rod', 1], ['weapon', 'pan', 'Frying pan', 2], ['weapon', 'rapier', 'Silver rapier', 3], ['weapon', 'trident', 'Storm trident', 4], ['weapon', 'fang', 'Blade of the First Cat', 5],
+  // Weapons: five kinds, each from common to godlike. The kind is the last word.
+  ['weapon', 'woodsword', 'Wooden sword', 0, 'sword'], ['weapon', 'cutlass', 'Pirate cutlass', 1, 'sword'], ['weapon', 'knight', "Knight's sword", 2, 'sword'], ['weapon', 'rapier', 'Silver rapier', 3, 'sword'], ['weapon', 'flame', 'Flaming sword', 4, 'sword'], ['weapon', 'fang', 'Blade of the First Cat', 5, 'sword'],
+  ['weapon', 'opener', 'Letter opener', 0, 'dagger'], ['weapon', 'claw', 'Claw knife', 1, 'dagger'], ['weapon', 'shade', 'Shadow dagger', 2, 'dagger'], ['weapon', 'twins', 'Twin daggers', 3, 'dagger'], ['weapon', 'viper', 'Viper tooth', 4, 'dagger'], ['weapon', 'midnight', 'Midnight claw', 5, 'dagger'],
+  ['weapon', 'toybow', 'Toy bow', 0, 'bow'], ['weapon', 'huntbow', 'Hunting bow', 1, 'bow'], ['weapon', 'yarnbow', 'Yarn bow', 2, 'bow'], ['weapon', 'moonbow', 'Moon bow', 3, 'bow'], ['weapon', 'stormbow', 'Storm bow', 4, 'bow'], ['weapon', 'starbow', 'Bow of the First Star', 5, 'bow'],
+  ['weapon', 'popgun', 'Popgun', 0, 'gun'], ['weapon', 'squirt', 'Water pistol', 1, 'gun'], ['weapon', 'flintlock', 'Flintlock pistol', 2, 'gun'], ['weapon', 'blunder', 'Blunderbuss', 3, 'gun'], ['weapon', 'sixer', 'Golden six-shooter', 4, 'gun'], ['weapon', 'blaster', 'Star blaster', 5, 'gun'],
+  ['weapon', 'duster', 'Feather duster', 0, 'odd'], ['weapon', 'rod', 'Fishing rod', 1, 'odd'], ['weapon', 'pan', 'Frying pan', 2, 'odd'], ['weapon', 'umbrella', 'Umbrella', 3, 'odd'], ['weapon', 'trident', 'Storm trident', 4, 'odd'], ['weapon', 'wand', 'Rainbow wand', 5, 'odd'],
   ['food', 'kibble', 'Kibble', -1], ['food', 'sardine', 'Sardine', 0], ['food', 'tuna', 'Tuna steak', 1], ['food', 'chicken', 'Roast chicken', 2], ['food', 'shrimp', 'Shrimp feast', 3], ['food', 'cake', 'Golden fish cake', 4], ['food', 'stardust', 'Stardust salmon', 5],
-].map(([slot, id, name, r]) => ({ slot, id, name, r }));
+].map(([slot, id, name, r, kind]) => ({ slot, id, name, r, kind }));
 // ---------- What upgrades do in Nine Lives Below. The numbers grow with every level, and nothing is ever lost on the way up. ----------
 // Furniture is passive. Every kind has one bonus: [name, how much per level]. Every new rarity makes all of it LEAP stronger.
 const LEAP = .1;
@@ -48,21 +53,44 @@ const GEAR_POWER = {
   boots: { base: { hit: 4 }, adds: [{}, { charm: 1 }, { block: 3 }, { draw: 1 }, { storm: 2 }, { air: 1 }] },
 };
 // The weapon hits one opponent, harder with every level of the slot. Any weapon he has can be picked, and every one does its own thing on top:
-// quick: ready that many turns sooner. tangle, block, dizzy, energy: as on the cards. times: hits that often, each for a part of the damage. sweep: hits everyone.
-// finish: double damage below half health, and ready again at once if it defeats somebody.
-const WEAPON = { hit: 9, wait: [5, 4, 4, 3, 3, 3], woodsword: { quick: 1 }, rod: { tangle: 4 }, pan: { block: 5, dizzy: 1 }, rapier: { times: 3, part: .5 }, trident: { sweep: 1, energy: 1 }, fang: { finish: 1 } };
+// part: how much of the damage each hit does. quick: ready that many turns sooner, or later when below 0. times: hits that often. sweep: hits everyone. pierce: goes past defense.
+// splash: the others get that part of it too. finish: double damage below half health, and ready again at once if it defeats somebody. fresh: double damage above half health.
+// block, tangle, dizzy, charm, draw, energy, bold: as on the cards. better: what every rarity of the weapon itself adds to its damage.
+const WEAPON = {
+  hit: 9, wait: [5, 4, 4, 3, 3, 3], better: .1,
+  woodsword: { block: 3 }, cutlass: { sweep: 1, part: .9, block: 2 }, knight: { block: 6 }, rapier: { times: 3, part: .45, block: 2 }, flame: { bold: 1, block: 3 }, fang: { finish: 1, block: 3 },
+  opener: { quick: 2, part: .7 }, claw: { quick: 2, part: .5, charm: 1 }, shade: { quick: 2, part: .5, dizzy: 1 }, twins: { quick: 1, times: 2, part: .45 }, viper: { quick: 1, part: .5, tangle: 3 }, midnight: { quick: 2, part: .65, draw: 1 },
+  toybow: { pierce: 1 }, huntbow: { pierce: 1, charm: 1 }, yarnbow: { pierce: 1, tangle: 3 }, moonbow: { pierce: 1, times: 2, part: .6 }, stormbow: { pierce: 1, sweep: 1, times: 2, part: .55 }, starbow: { pierce: 1, fresh: 1 },
+  popgun: { quick: -1, part: 1.6 }, squirt: { quick: -1, part: 1.35, dizzy: 1 }, flintlock: { quick: -1, part: 1.6, charm: 1 }, blunder: { quick: -1, part: 1.4, sweep: 1 }, sixer: { quick: -1, times: 6, part: .38 }, blaster: { quick: -1, part: 1.6, splash: .5, energy: 1 },
+  duster: { part: .7, dizzy: 1 }, rod: { tangle: 4 }, pan: { part: .9, block: 4, dizzy: 1 }, umbrella: { part: .8, block: 10 }, trident: { sweep: 1, energy: 1 }, wand: { part: .8, sweep: 1, charm: 1, draw: 2 },
+};
+// The kinds, with what they are good at. far: he shoots from where he stands.
+const KINDS = {
+  sword: { name: 'Swords', text: 'A good hit, and some defense with it.' }, dagger: { name: 'Daggers', text: 'Small and quick: ready again sooner.' }, bow: { name: 'Bows', text: 'Arrows fly past all defense.', far: 1 },
+  gun: { name: 'Guns', text: 'One big bang, but slow to load.', far: 1 }, odd: { name: 'Others', text: 'Not made for fighting, so nobody expects it.' },
+};
 const GEAR_STR = .017, GEAR_WAIT = [6, 5, 5, 4, 4, 4];
 const ADD_TEXT = { tangle: n => `tangle everyone for ${n}`, block: n => `${n} defense`, heal: n => `heal ${n}`, hit: n => `attack everyone for ${n}`, dizzy: () => 'everyone gets dizzy (25% less damage)', charm: () => 'everyone is exposed (takes 50% more damage)', draw: n => `draw ${n}`, energy: n => `${n} energy`, bold: n => `${n} strength`, dodge: () => 'the next hit misses', purr: n => `${n} purr`, disarm: n => `take all their defense, and ${n} on top`, again: () => 'all his other gear is ready again',
   befriend: n => `one ordinary opponent leaves, a big one takes ${n} damage`, royal: n => `draw ${n} and get energy for your whole hand`, storm: n => `attack everyone for ${n} per card in your hand`, copy: () => 'copy your whole hand', air: () => 'nothing can hit Balou until his next turn' };
-const weaponText = k => `attack ${k.sweep ? 'everyone' : 'one opponent'} for ${k.hit}${k.times ? `, ${k.times} times` : ''}${k.trick.tangle ? ` and tangle it for ${k.tangle}` : ''}${k.trick.block ? `, get ${k.block} defense and make it dizzy` : ''}${k.energy ? ', and get 1 energy' : ''}${k.finish ? '. Double below half health, and ready again if it defeats somebody' : ''}`;
+const andList = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] || '';
+function weaponText(k) {
+  const it = k.sweep ? 'them' : 'it', does = [k.dizzy && `make ${it} dizzy`, k.charm && `expose ${it}`, k.tangle && `tangle ${it} for ${k.tangle}`].filter(Boolean), gets = [k.block && `${k.block} defense`, k.bold && `${k.bold} strength`, k.energy && `${k.energy} energy`, k.draw && `draw ${k.draw}`].filter(Boolean);
+  return `attack ${k.sweep ? 'everyone' : 'one opponent'} for ${k.hit}${k.times ? `, ${k.times} times` : ''}${k.pierce ? ', past defense' : ''}${does.length ? `. ${does[0][0].toUpperCase() + andList(does).slice(1)}` : ''}${gets.length ? `. Also ${andList(gets)}` : ''}${k.splash ? '. The others take half' : ''}${k.finish ? '. Double below half health, and ready again if it defeats somebody' : ''}${k.fresh ? '. Double above half health' : ''}`;
+}
 // What makes a weapon different from the others, in words.
-const TRICK_TEXT = { woodsword: 'Light: ready again 1 turn sooner', rod: 'Also tangles the opponent', pan: 'Also gives defense and makes the opponent dizzy', rapier: 'Hits 3 times, each for half the damage', trident: 'Storm: hits everyone and gives 1 energy', fang: 'Last pounce: double damage below half health, and ready again at once if it defeats somebody' };
+const TRICK_TEXT = {
+  woodsword: 'Attacks and gives defense', cutlass: 'Swings at everyone', knight: 'Attacks and gives a lot of defense', rapier: 'Hits 3 times', flame: 'Fire: gives strength for the whole fight', fang: 'Last pounce: double damage below half health, and ready again at once if it defeats somebody',
+  opener: 'Ready again 2 turns sooner', claw: 'Quick, and exposes the opponent', shade: 'Quick, and makes the opponent dizzy', twins: 'Quick, and hits twice', viper: 'Venom: quick, and tangles the opponent', midnight: 'Midnight: ready again almost at once, and draws a card',
+  toybow: 'Shoots past defense', huntbow: 'Shoots past defense and exposes the opponent', yarnbow: 'Shoots past defense and tangles the opponent', moonbow: 'Shoots 2 arrows past defense', stormbow: 'Rain of arrows: 2 for everyone, past defense', starbow: 'First star: past defense, with double damage above half health',
+  popgun: 'A big hit, but slow to load', squirt: 'A big splash that makes the opponent dizzy', flintlock: 'A big hit that exposes the opponent', blunder: 'A big hit for everyone', sixer: 'Six shots: hits 6 times', blaster: 'Supernova: a big hit, half of it for the others, and 1 energy',
+  duster: 'Tickles the opponent until it is dizzy', rod: 'Tangles the opponent', pan: 'Gives defense and makes the opponent dizzy', umbrella: 'Attacks and gives very much defense', trident: 'Storm: hits everyone and gives 1 energy', wand: 'Rainbow: hits and exposes everyone, and draws 2 cards',
+};
 const addsText = k => k.slot === 'weapon' ? weaponText(k) : Object.keys(ADD_TEXT).filter(x => k[x]).map(x => ADD_TEXT[x](k[x])).join(', ');
 // Legendary and godlike items each have a power that nothing else in the game has, and it grows too. p goes from 0 at level 1 to 1 at level 100.
 const SPECIAL = {
   palace: ['Thick walls', p => ({ keep: 40 + 30 * p })], sunrug: ['Sunbeam', p => ({ sun: 2 + 2 * p })], ship: ['Treasure hunt', p => ({ plunder: 1 + p })], tower: ['High ground', p => ({ perch: 1 + .75 * p })], lifetree: ['Full bloom', p => ({ bloom: 60 + 60 * p })],
   golden: ['Golden touch', p => ({ gold: 60 + 90 * p })], star: ['Wish', p => ({ wish: 2 + Math.floor(p * 2) })], galaxy: ['Time stands still', p => ({ still: 1 + .5 * p })], cloudbed: ['Nine lives', p => ({ revive: 40 + 60 * p })],
-  heartcollar: ['Make a friend'], crown: ['Royal order'], armour: ['Disarm'], wings: ['Second wind'], thunder: ['Thunder'], halo: ['The First Cat'], cloudboots: ['Walk on air'], trident: ['Storm'], fang: ['Last pounce'], stardust: ['Perfect day'],
+  heartcollar: ['Make a friend'], crown: ['Royal order'], armour: ['Disarm'], wings: ['Second wind'], thunder: ['Thunder'], halo: ['The First Cat'], cloudboots: ['Walk on air'], flame: ['Fire'], fang: ['Last pounce'], viper: ['Venom'], midnight: ['Midnight'], stormbow: ['Rain of arrows'], starbow: ['First star'], sixer: ['Six shots'], blaster: ['Supernova'], trident: ['Storm'], wand: ['Rainbow'], stardust: ['Perfect day'],
 };
 const BONUS = {};   // gifts from friends, see friends.js
 const round = n => Math.round(n * 10) / 10, orMore = (n, one, two) => n % 1 > .004 ? `${one} (${Math.round(n % 1 * 100)}% chance of ${two})` : one;
@@ -86,7 +114,8 @@ const FINDS = ITEMS.filter(i => i.r >= 0);
 // PATH[slot][rarity] lists the items of that step. The first one is the one that needs pieces, the others are extra looks.
 const LEVELS = 100;
 const PATH = Object.fromEntries(SLOTS.filter(s => s[0] !== 'food').map(([slot]) => [slot, RARITY.map((_, r) => FINDS.filter(i => i.slot === slot && i.r === r).map(i => i.id)).filter(l => l.length)]));
-const isLead = id => ITEM[id].slot === 'food' || PATH[ITEM[id].slot][ITEM[id].r]?.[0] === id;
+// Every weapon is collected with its own pieces, so each of them is one.
+const isLead = id => ['food', 'weapon'].includes(ITEM[id].slot) || PATH[ITEM[id].slot][ITEM[id].r]?.[0] === id;
 const topLevel = slot => PATH[slot].length * LEVELS;
 const levelName = n => n ? `${RARITY[Math.ceil(n / LEVELS) - 1].name} ${(n - 1) % LEVELS + 1}` : 'Not upgraded yet';
 const levelCost = n => { const [a, b] = RARITY[Math.floor(n / LEVELS)].cost; return Math.round(a + (b - a) * (n % LEVELS) / (LEVELS - 1)); };   // from level n to n + 1
@@ -104,8 +133,8 @@ function gearPower(slot, n, owned = [], pick = '') {
   k.name = ITEM[k.id].name; return k;
 }
 function weaponPower(n, pick) {
-  const tier = tierOf(n), up = 1 + leap(n) * GEAR_STR, id = ITEM[pick]?.slot === 'weapon' ? pick : PATH.weapon[tier][0], trick = WEAPON[id], k = { slot: 'weapon', id, name: ITEM[id].name, power: 1, all: 1, trick, ...trick };
-  k.hit = Math.round(WEAPON.hit * up * (trick.part || 1)); if (k.block) k.block = Math.round(k.block * up); if (k.tangle) k.tangle = Math.round(k.tangle * Math.sqrt(up)); k.wait = Math.max(1, WEAPON.wait[tier] - (trick.quick || 0)); return k;
+  const tier = tierOf(n), up = (1 + leap(n) * GEAR_STR), id = ITEM[pick]?.slot === 'weapon' ? pick : PATH.weapon[tier][0], trick = WEAPON[id], k = { slot: 'weapon', id, name: ITEM[id].name, power: 1, all: 1, trick, ...trick };
+  k.hit = Math.round(WEAPON.hit * up * (trick.part || 1) * (1 + WEAPON.better * ITEM[id].r)); if (k.block) k.block = Math.round(k.block * up); if (k.tangle) k.tangle = Math.round(k.tangle * Math.sqrt(up)); k.wait = Math.max(1, WEAPON.wait[tier] - (trick.quick || 0)); return k;
 }
 // How many hours Balou stays full after a meal, from kibble (r: -1) up to godlike. His food does not go down in that time.
 const FULL_HOURS = [.5, 1, 2, 3, 6, 12, 24];

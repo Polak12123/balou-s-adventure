@@ -1,6 +1,6 @@
 // Plays Nine Lives Below thousands of times with players of different strength, playstyle and choices, and shows how far they get.
 //   node tools/playtest.js [runs per player] [levels:depths ...]     for example: node tools/playtest.js 100 0:0 100:4,8
-// Set anything in DEPTH for a try with D='{"hp":0.2}', numbers of opponents with F='{"boss":1.1}'. SHOW=rooms also lists every opponent.
+// Set anything in DEPTH for a try with D='{"hp":0.2}', numbers of opponents with F='{"boss":1.1}'. SHOW=rooms also lists every opponent, SHOW=weapons every weapon.
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads'), fs = require('fs'), vm = require('vm'), path = require('path'), os = require('os');
 
 // The players. atk, def and yarn: how much they like attacks, defense and tangles. err: how often they just do something. gear: how often they think of their powers.
@@ -24,7 +24,7 @@ if (isMainThread) {
   for (let k = 0; k < n; k++) { const w = new Worker(__filename, { workerData: 1 }); const next = () => i < jobs.length ? w.postMessage(jobs[i++]) : (w.postMessage(null), --open || report(out)); w.on('message', r => { out.push(...r); next(); }); next(); }
 } else {
   const dir = path.join(__dirname, '..', 'game') + '/'; let src = ['catalog', 'below-data', 'boosts', 'trip'].map(f => fs.readFileSync(dir + f + '.js', 'utf8')).join('\n').replace(/const logger = .*/, 'const logger = t => ({ list: [], add() {} });');
-  const box = { STYLES, BUILDS, EXTRAS, Math, JSON, console, D: JSON.parse(process.env.D || '{}'), FF: JSON.parse(process.env.F || '{}') }; vm.createContext(box); vm.runInContext(src + '\n(' + player + ')(this)', box);
+  const box = { ALLARMS: process.env.SHOW === 'weapons', STYLES, BUILDS, EXTRAS, Math, JSON, console, D: JSON.parse(process.env.D || '{}'), FF: JSON.parse(process.env.F || '{}') }; vm.createContext(box); vm.runInContext(src + '\n(' + player + ')(this)', box);
   parentPort.on('message', j => j ? parentPort.postMessage(box.play(j)) : process.exit(0));
 }
 
@@ -47,7 +47,7 @@ function player(self) {
   }
   const over = t => t.hp <= 0 || !alive(t.fight).length;
   function powers(t) {
-    for (const g of t.gear) { if (over(t) || !powerReady(t, g.slot) || Math.random() > S.gear) continue; const l = alive(t.fight), hit = a => g.hit * (g.times || 1) * (g.finish && a.hp < a.max / 2 ? 2 : 1); let e = l.filter(a => g.slot === 'weapon' && hit(a) >= a.hp + a.block).sort((a, b) => b.hp - a.hp)[0] || l.slice().sort((a, b) => dmg(t, b) / b.hp - dmg(t, a) / a.hp)[0]; usePower(t, g.slot, t.fight.foes.indexOf(e)); }
+    for (const g of t.gear) { if (over(t) || !powerReady(t, g.slot) || Math.random() > S.gear) continue; const l = alive(t.fight), hit = a => g.hit * (g.times || 1) * (g.finish && a.hp < a.max / 2 || g.fresh && a.hp > a.max / 2 ? 2 : 1); let e = l.filter(a => g.slot === 'weapon' && hit(a) >= a.hp + a.block).sort((a, b) => b.hp - a.hp)[0] || l.slice().sort((a, b) => dmg(t, b) / b.hp - dmg(t, a) / a.hp)[0]; usePower(t, g.slot, t.fight.foes.indexOf(e)); }
   }
   function fight(t) {
     let n = 0; const hard = t.fight.kind !== 'fight';
@@ -87,9 +87,9 @@ function player(self) {
   self.play = ({ level, depth, style, N }) => {
     S = STYLES[style]; const out = {};
     for (let i = 0; i < N; i++) {
-      const build = level ? Object.keys(BUILDS)[i % 3] : 'even', extra = Object.keys(EXTRAS)[Math.floor(i / 3) % 3], arms = PATH.weapon.flat().filter(id => ITEM[id].r <= Math.max(0, tierOf(Math.max(1, Math.min(600, level * BUILDS[build][0]))))), weapon = pickOne(arms), { b, gear } = strength(level, build, EXTRAS[extra], weapon);
+      const build = level ? Object.keys(BUILDS)[i % 3] : 'even', extra = Object.keys(EXTRAS)[Math.floor(i / 3) % 3], arms = PATH.weapon.flat().filter(id => ALLARMS || ITEM[id].r <= Math.max(0, tierOf(Math.max(1, Math.min(600, level * BUILDS[build][0]))))), weapon = pickOne(arms), { b, gear } = strength(level, build, EXTRAS[extra], weapon);
       const t = newTrip(b, gear, depth); if (EXTRAS[extra].boosts) for (const id of shuffle(Object.keys(BOOSTS)).slice(0, EXTRAS[extra].boosts)) { addBonus(t.bonus, BOOSTS[id].b || {}); if (BOOSTS[id].b?.hp) growMax(t, BOOSTS[id].b.hp); if (BOOSTS[id].charm) addCharm(t, BOOSTS[id].charm === 1 ? rollCharms(t, 1)[0] : BOOSTS[id].charm); }
-      const key = [level, depth, style, build, extra, gear.length ? weapon : '-'].join('|'), rec = out[key] ??= { key, n: 0, floor: [0, 0, 0, 0], fish: [0, 0, 0, 0], bag: [0, 0, 0, 0], fights: 0, turns: { fight: [0, 0], elite: [0, 0], boss: [0, 0] }, stuck: 0, die: {}, rooms: {} }; rec.n++; run(t, rec);
+      const key = [level, depth, style, build, extra, gear.length ? `${ITEM[weapon].kind} ${ITEM[weapon].r} ${weapon}` : '-'].join('|'), rec = out[key] ??= { key, n: 0, floor: [0, 0, 0, 0], fish: [0, 0, 0, 0], bag: [0, 0, 0, 0], fights: 0, turns: { fight: [0, 0], elite: [0, 0], boss: [0, 0] }, stuck: 0, die: {}, rooms: {} }; rec.n++; run(t, rec);
     }
     return Object.values(out);
   };
@@ -98,7 +98,8 @@ function report(all) {
   const add = (a, b) => { for (const k in b) if (typeof b[k] === 'number') a[k] = (a[k] || 0) + b[k]; else if (b[k] && typeof b[k] === 'object') a[k] = add(a[k] || (Array.isArray(b[k]) ? [] : {}), b[k]); return a; };
   const table = (name, at) => { const g = {}; for (const r of all) { const k = at(r.key.split('|')); if (k != null) add(g[k] ??= {}, r); } console.log(`\n${name.padEnd(26)}   runs   floor 1   2    3    4 | turns: fight  trouble  boss | gold after 1 / 3 / 4`); for (const [k, r] of Object.entries(g)) { const p = i => (Math.round(100 * r.floor[i] / r.n) + '%').padStart(5), t = x => r.turns[x][1] ? (r.turns[x][0] / r.turns[x][1]).toFixed(1).padStart(6) : '     -', q = i => r.floor[i] ? Math.round(r.fish[i] / r.floor[i]) : '-'; console.log(k.padEnd(26), String(r.n).padStart(6), '  ', p(0), p(1), p(2), p(3), ' |     ', t('fight'), t('elite'), t('boss'), ' |', q(0), q(2), q(3), r.stuck ? `STUCK ${r.stuck}` : ''); } };
   all.sort((a, b) => { const x = a.key.split('|'), y = b.key.split('|'); return x[0] - y[0] || x[1] - y[1]; });
-  table('average level and depth', k => `level ${k[0]}, depth ${+k[1] + 1}`); if (process.env.SHOW !== 'short') { table('playstyle', k => k[2]); table('build', k => +k[0] ? k[3] : null); table('brings along', k => k[4]); table('weapon (level 500 and up)', k => +k[0] >= 500 ? k[5] : null); }
+  table('average level and depth', k => `level ${k[0]}, depth ${+k[1] + 1}`); if (process.env.SHOW !== 'short') { table('playstyle', k => k[2]); table('build', k => +k[0] ? k[3] : null); table('brings along', k => k[4]); table('kind of weapon', k => k[5] === '-' ? null : k[5].split(' ')[0]); }
+  if (process.env.SHOW === 'weapons') { all.sort((a, b) => a.key.split('|')[5] < b.key.split('|')[5] ? -1 : 1); table('weapon', k => k[5] === '-' ? null : k[5]); }
   if (process.env.SHOW === 'rooms') { const g = {}; for (const r of all) add(g, r.rooms); for (const [k, r] of Object.entries(g).sort()) console.log(k.padEnd(40), String(r.n).padStart(6), 'loses', (100 * r.loss / r.n).toFixed(0) + '%', ' fails', (100 * r.die / r.n).toFixed(0) + '%', ' turns', (r.turns / r.n).toFixed(1)); }
   console.log('\nruns in all:', all.reduce((s, r) => s + r.n, 0));
 }

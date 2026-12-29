@@ -29,6 +29,7 @@ function load(raw) {
     s.lv[slot] = num(n) ? Math.min(topLevel(slot), Math.floor(n)) : own.length ? 1 : 0;   // before there were levels: keep every item, start at common 1
     if (!raw.lv && own.length) for (const id of PATH[slot][0]) { s.have[id] ||= 1; s.seen[id] = 1; }
     if (slot === 'cape') for (let r = 0; r <= tierOf(s.lv.cape); r++) for (const id of PATH.cape[r]) { s.have[id] ||= 1; s.seen[id] = 1; }
+    if (slot === 'weapon') { if (s.lv.weapon) for (const id of PATH.weapon[0]) { s.have[id] ||= 1; s.seen[id] = 1; } continue; }   // the first level brings one of every kind
     for (const l of PATH[slot]) for (const id of l.slice(1)) if (s.pieces[id]) { s.pieces[l[0]] = (s.pieces[l[0]] || 0) + s.pieces[id]; delete s.pieces[id]; }
   }
   for (const p in PLACES) if (num(raw.purse?.[p])) s.fish += raw.purse[p];   // every place used to have its own coins
@@ -67,9 +68,10 @@ function addXp(n) { const a = level().l; S.xp += n; const b = level().l; if (b >
 
 // Pieces wait until the item reaches the end of its rarity. Food is made as soon as it has all its pieces.
 const need = id => id === 'stardust' ? 1 : RARITY[ITEM[id].r]?.pieces || 1;
+const armReady = i => i.slot === 'weapon' && S.lv.weapon > i.r * LEVELS;   // his weapon level is far enough for this one
 const done = id => ITEM[id].slot !== 'food' && (!!S.have[id] || !isLead(id));
 function addPiece(id) {
-  const i = ITEM[id]; S.pieces[id] = (S.pieces[id] || 0) + 1; if (i.slot !== 'food') return S.pieces[id] === need(id) && i.r > 0 && !done(id);
+  const i = ITEM[id]; S.pieces[id] = (S.pieces[id] || 0) + 1; if (armReady(i) && !S.have[id] && S.pieces[id] >= need(id)) { complete(id); return true; } if (i.slot !== 'food') return S.pieces[id] === need(id) && i.r > 0 && !done(id);
   if (S.pieces[id] < need(id)) return false; complete(id); return true;
 }
 function complete(id) {
@@ -77,7 +79,9 @@ function complete(id) {
   if (!S.sets.includes(i.slot) && FINDS.filter(f => f.slot === i.slot && f.r <= TRADE_UP_TO).every(f => S.seen[f.id])) { S.sets.push(i.slot); S.fish += 500; setTimeout(() => toast(`Scrapbook page full: ${SLOTS.find(s => s[0] === i.slot)[1]}! You get 500 gold coins.`, 4000), 4300); }
 }
 /* ---------- upgrades ---------- */
-const nextLead = slot => { const n = S.lv[slot]; return n < topLevel(slot) && n % LEVELS === 0 ? PATH[slot][n / LEVELS][0] : ''; };   // the item at the next step up, when he is at the edge of one
+const nextLead = slot => { const n = S.lv[slot]; return n < topLevel(slot) && n % LEVELS === 0 ? slot === 'weapon' && n ? nextArm(n / LEVELS) : PATH[slot][n / LEVELS][0] : ''; };   // the item at the next step up, when he is at the edge of one
+// Any weapon of the next rarity is good enough to go on: the one that is furthest along, or else the kind he carries now.
+const nextArm = r => { const kind = ITEM[S.decor.weapon]?.kind, far = id => S.have[id] ? 99 : (S.pieces[id] || 0) + (ITEM[id].kind === kind ? .5 : 0); return PATH.weapon[r].slice().sort((a, b) => far(b) - far(a))[0]; };
 const lacks = slot => { const id = nextLead(slot); return id && ITEM[id].r > 0 && !S.have[id] ? Math.max(0, need(id) - (S.pieces[id] || 0)) : 0; };
 function pay(n) { if (S.fish < n) { Sound.tap(); toast(`You need ${n - S.fish} more gold. Gold comes from Nine Lives Below.`, 3500); return false; } S.fish -= n; return true; }
 // The easiest level is free when he can't pay, so there is always a way to earn gold again.
@@ -99,7 +103,7 @@ function upgrade(slot) {
   const n = S.lv[slot]; if (n >= topLevel(slot)) return; const miss = lacks(slot), id = nextLead(slot);
   if (miss) return buyPieces(id, miss);
   const p = plan(slot); if (!pay(p.cost)) return; S.lv[slot] = n + p.levels;
-  if (id) { const tier = PATH[slot][n / LEVELS]; if (S.pieces[id]) { S.pieces[id] -= Math.min(S.pieces[id], need(id)); if (!S.pieces[id]) delete S.pieces[id]; } const left = S.pieces[id]; for (const x of tier) if (!S.have[x]) complete(x); if (left) S.pieces[id] = left; S.fresh = S.fresh.filter(x => !tier.includes(x)); if (!(ITEM[S.decor[slot]]?.r > ITEM[id].r)) S.decor[slot] = id; wear(); addXp(10 + n / 10); Sound.good(); toast(`${ITEM[id].name}! ${RARITY[ITEM[id].r].name} 1.${effectText(id) ? ` ${effectText(id)}.` : ''}`, 4000); }
+  if (id) { const tier = slot === 'weapon' && n ? PATH.weapon[n / LEVELS].filter(x => x === id || !S.have[x] && (S.pieces[x] || 0) >= need(x)) : PATH[slot][n / LEVELS]; if (S.pieces[id]) { S.pieces[id] -= Math.min(S.pieces[id], need(id)); if (!S.pieces[id]) delete S.pieces[id]; } const left = S.pieces[id]; for (const x of tier) if (!S.have[x]) complete(x); if (left) S.pieces[id] = left; S.fresh = S.fresh.filter(x => !tier.includes(x)); if (!(ITEM[S.decor[slot]]?.r > ITEM[id].r)) S.decor[slot] = id; wear(); addXp(10 + n / 10); Sound.good(); toast(`${ITEM[id].name}! ${RARITY[ITEM[id].r].name} 1.${effectText(id) ? ` ${effectText(id)}.` : ''}`, 4000); }
   else { Sound.coin(); if (S.lv[slot] % LEVELS === 0) { Sound.good(); toast(`${levelName(S.lv[slot])}! ${S.lv[slot] < topLevel(slot) ? 'The next step is a new rarity.' : 'This is as good as it gets.'}`, 3500); } }
   hud(); drawSheet(); save();
 }
@@ -182,7 +186,7 @@ const mainPower = (slot, n) => { const k = gearPower(slot, n, [], S.decor[slot])
 // One kind of item in the shop: its level, what the levels give, and the button for more.
 function upgradeRow(slot) {
   const { n, full, id, miss, r, show, cost, gain, done } = offerOf(slot), now = n ? GEAR.includes(slot) ? mainPower(slot, n) : bonusText(levelBonus(slot, n)) : '';
-  return `<button class="btn opt up" ${rar(r)} data-up="${slot}" ${full ? 'disabled' : ''}><i class="im">${warePic(slot, { id, miss, show })}</i><span><b>${slotName(slot)}</b> ${levelName(n)}<i class="lvl"><i style="width:${done}%"></i></i><small>${id ? `${n ? 'Next' : 'First'}: ${ITEM[id].name}, <em>${RARITY[ITEM[id].r].name.toLowerCase()} 1</em>${miss ? `. ${need(id) - miss} of ${need(id)} pieces` : ''}` : now}</small></span><span class="pay">${full ? 'Best!' : cost ? `${priceTag(cost)}<small>+${gain}</small>` : '<small>Find the pieces</small>'}</span></button>`;
+  return `<button class="btn opt up" ${rar(r)} data-up="${slot}" ${full ? 'disabled' : ''}><i class="im">${warePic(slot, { id, miss, show })}</i><span><b>${slotName(slot)}</b>${n || slot !== 'weapon' ? ` ${levelName(n)}` : ''}<i class="lvl"><i style="width:${done}%"></i></i><small>${id ? `${n || slot !== 'weapon' ? `${n ? 'Next' : 'First'}: ${ITEM[id].name}, ` : 'One of every kind, '}<em>${RARITY[ITEM[id].r].name.toLowerCase()} 1</em>${miss ? `. ${need(id) - miss} of ${need(id)} pieces` : ''}` : now}</small></span><span class="pay">${full ? 'Best!' : cost ? `${priceTag(cost)}<small>+${gain}</small>` : '<small>Find the pieces</small>'}</span></button>`;
 }
 // The shop looks like a corner of his room: his own wallpaper, his curtains, and everything on wooden shelves. Tap a thing to put it on the counter, and pay there.
 let picked = 'collar';
@@ -216,7 +220,7 @@ const testDone = text => { Sound.good(); toast(text, 3500); hud(); drawSheet(); 
 function bonusBox(slot) {
   const n = S.lv[slot], gear = GEAR.includes(slot), k = gear && gearPower(slot, n, owned(slot), S.decor[slot]), next = PATH[slot][tierOf(n) + 1]?.[0]; if (!n) return '';
   const list = slot === 'weapon' ? [weaponText(k)] : gear ? Object.keys(ADD_TEXT).filter(x => k[x]).map(x => ADD_TEXT[x](k[x])) : [...bonusList(levelBonus(slot, n)), ...bonusList(specialBonus(slot))];
-  return `<div class="active" ${rar(tierOf(n))}><b>${gear ? 'Power: tap it in a fight' : 'Always helps in Nine Lives Below'}</b><ul>${list.map(t => `<li>${t[0].toUpperCase() + t.slice(1)}</li>`).join('')}</ul><small>${gear ? `Ready again after ${k.wait} turns. ` : ''}Every level makes it stronger, whichever ${slot === 'weapon' ? 'weapon' : 'look'} you pick.</small>${next ? `<small>At <em ${rar(ITEM[next].r)}>${RARITY[ITEM[next].r].name} 1</em>: ${slot === 'weapon' ? `the ${ITEM[next].name.replace(/^The /, '')}, and a 10% leap.` : `${effectText(next) ? effectText(next)[0].toLowerCase() + effectText(next).slice(1) + ', and ' : ''}a 10% leap for the rest.`}</small>` : ''}</div>`;
+  return `<div class="active" ${rar(tierOf(n))}><b>${gear ? 'Power: tap it in a fight' : 'Always helps in Nine Lives Below'}</b><ul>${list.map(t => `<li>${t[0].toUpperCase() + t.slice(1)}</li>`).join('')}</ul><small>${gear ? `Ready again after ${k.wait} turns. ` : ''}Every level makes it stronger, whichever ${slot === 'weapon' ? 'weapon' : 'look'} you pick.</small>${next ? `<small>At <em ${rar(ITEM[next].r)}>${RARITY[ITEM[next].r].name} 1</em>: ${slot === 'weapon' ? 'new weapons of every kind, and a 10% leap.' : `${effectText(next) ? effectText(next)[0].toLowerCase() + effectText(next).slice(1) + ', and ' : ''}a 10% leap for the rest.`}</small>` : ''}</div>`;
 }
 
 /* ================= Mickey and Felix ================= */
@@ -466,7 +470,25 @@ const profileTabs = on => `<div class="row two">${[['look', 'His look'], ['room'
 const looks = slot => `<div class="grid">${(CAN_BE_EMPTY.includes(slot) ? [`<button class="box" data-put="" data-slot="${slot}" aria-pressed="${!S.decor[slot]}"><span class="im"></span>Nothing</button>`] : []).concat(ITEMS.filter(i => i.slot === slot && S.have[i.id]).map(i => `<button class="box" ${rar(i.r)} data-put="${i.id}" data-slot="${slot}" aria-pressed="${S.decor[slot] === i.id}"><span class="im">${itemPic(i.id)}</span>${i.name}${i.friend ? '<small>A gift</small>' : i.r >= 0 ? `<small>${RARITY[i.r].name}</small>` : ''}</button>`)).join('')}</div>`;
 // The weapons he has, with what each does now. Picking one is free.
 const carries = () => ITEM[S.decor.weapon]?.slot === 'weapon' ? S.decor.weapon : '';
-const weaponRows = () => ITEMS.filter(i => i.slot === 'weapon').map(i => { const has = S.have[i.id], on = has && carries() === i.id; return `<button class="btn opt up arm ${on ? 'on' : ''} ${has ? '' : 'no'}" ${rar(i.r)} data-arm="${i.id}" ${has ? '' : 'disabled'} aria-pressed="${on}"><i class="im">${has ? itemPic(i.id) : progress(i)}</i><span><b>${has || S.pieces[i.id] ? i.name : '?'}</b> <em>${RARITY[i.r].name}</em><small>${has ? `${cap(weaponText(gearPower('weapon', S.lv.weapon, [], i.id)))}. Every ${gearPower('weapon', S.lv.weapon, [], i.id).wait} turns` : TRICK_TEXT[i.id]}</small></span>${on ? '<span class="pay"><b class="inbag">With him</b></span>' : ''}</button>`; }).join('');
+let armKind = 'sword';
+const armTabs = () => `<div class="row kinds">${Object.entries(KINDS).map(([k, d]) => { const mine = ITEMS.filter(i => i.kind === k && S.have[i.id]); return `<button class="btn" data-armkind="${k}" aria-pressed="${armKind === k}"><i class="im">${itemPic((mine.find(i => i.id === carries()) || mine.at(-1) || ITEMS.find(i => i.kind === k)).id)}</i>${d.name}</button>`; }).join('')}</div>`;
+function weaponRows() {
+  return `<p>${KINDS[armKind].text}</p>` + ITEMS.filter(i => i.kind === armKind).map(i => {
+    const has = S.have[i.id], on = has && carries() === i.id, k = has && gearPower('weapon', S.lv.weapon, [], i.id), left = need(i.id) - (S.pieces[i.id] || 0), open = S.lv.weapon && S.lv.weapon >= i.r * LEVELS, price = PIECE_PRICE[i.r];
+    const pay = on ? '<b class="inbag">With him</b>' : has ? '' : !open || !i.r ? '' : left < 1 ? '<small>All pieces!</small>' : price ? `${priceTag(price)}<small>+1 piece</small>` : '<small>Find the pieces</small>';
+    return `<button class="btn opt up arm ${on ? 'on' : ''} ${has ? '' : 'no'}" ${rar(i.r)} data-arm="${i.id}" aria-pressed="${!!on}"><i class="im">${has ? itemPic(i.id) : progress(i)}</i><span><b>${i.name}</b> <em>${RARITY[i.r].name}</em><small>${has ? `${cap(weaponText(k))}. Every ${k.wait > 1 ? `${k.wait} turns` : 'turn'}` : `${TRICK_TEXT[i.id]}${i.r ? `. ${S.pieces[i.id] || 0} of ${need(i.id)} pieces` : ''}`}</small></span>${pay ? `<span class="pay">${pay}</span>` : ''}</button>`;
+  }).join('');
+}
+// A tap on a weapon he has: take it along. On one he is still collecting: buy a piece.
+function pickArm(id) {
+  const i = ITEM[id]; if (S.have[id]) { S.decor.weapon = id; wear(); Sound.tap(); hud(); drawSheet(); return save(); }
+  const left = need(id) - (S.pieces[id] || 0), price = PIECE_PRICE[i.r];
+  if (!S.lv.weapon) return toast('Get the first weapon level above. It brings one weapon of every kind.', 3500);
+  if (S.lv.weapon < i.r * LEVELS) return toast(`For this one, his weapons must be ${RARITY[i.r - 1].name.toLowerCase()} 100 first.`, 3500);
+  if (left < 1) return toast(`All pieces are there! Now make his weapons ${RARITY[i.r].name.toLowerCase()} 1, at the top.`, 3500);
+  if (!price) return toast(`Godlike pieces can only be found in Nine Lives Below. ${left} to go.`, 3500);
+  if (!pay(price)) return; if (addPiece(id) && S.have[id]) { S.decor.weapon = id; S.fresh = S.fresh.filter(x => x !== id); wear(); Sound.good(); toast(`${i.name}! ${cap(TRICK_TEXT[id])}.`, 4000); } else Sound.coin(); hud(); drawSheet(); save();
+}
 const armSwitch = () => toggle('armed', 'Carry it in his room too', S.armed, 'He always has it in Nine Lives Below');
 const kitchenTabs = on => `<div class="row two">${[['kitchen', 'Cook'], ['tradeup', 'Trade up']].map(([id, n]) => `<button class="btn" data-do="${id}" aria-pressed="${id === on}">${n}</button>`).join('')}</div>`;
 // The menu with the settings.
@@ -487,7 +509,7 @@ const SHEETS = {
       <div class="shead"><b>Boost for the next run below</b></div><ul class="rest">${SLEEP.stages.map((x, k) => `<li class="${stage > k ? 'on' : ''}"><b>${x} hours</b><span>${bonusText(restedBonus(S.lv.bed, k + 1))}</span></li>`).join('')}</ul><button class="btn ${list.length ? 'go' : ''} wide" data-do="collect" ${list.length ? '' : 'disabled'}>${full || !list.length ? 'Claim' : 'Claim now'}</button><p class="small">${full ? 'They stay here until you claim them. Then the 24 hours start again.' : 'Claiming starts the 24 hours again.'}</p>`];
   },
   stall: () => ["Mickey and Felix's stall", `<p>Help for the next run. ${MOST_BOOSTS} boosts fit in his bag, and after every run there are others.</p>${pantry()}${Object.keys(S.orders).map(boostRow).join('')}${Object.keys(S.boost).some(id => !S.orders[id]) ? `<p><b>In his bag:</b> ${Object.keys(S.boost).map(id => BOOSTS[id].name).join(', ')}.</p>` : ''}<button class="btn wide" id="redo" data-do="redo" ${S.redo > Date.now() ? 'disabled' : ''}>${redoText()}</button><button class="btn go wide" data-do="dive">Ready to go in</button>`],
-  arms: () => ['Weapons', `<p>${S.lv.weapon ? 'One weapon comes along. Tap it in a fight, then it hits for free.' : `Balou has no weapon yet. The first one costs ${levelCost(0)} gold.`}</p>${upgradeRow('weapon')}<div class="shead"><b>Which one comes along?</b></div>${weaponRows()}${S.lv.weapon ? armSwitch() : ''}${S.view === 'camp' ? '<button class="btn go wide" data-do="dive" style="margin-top:10px">Ready to go in</button>' : ''}`],
+  arms: () => ['Weapons', `<p>${S.lv.weapon ? 'One weapon comes along. Tap it in a fight, then it hits for free.' : `Balou has no weapon yet. The first level costs ${levelCost(0)} gold, and brings one of every kind.`}</p>${upgradeRow('weapon')}<div class="shead"><b>Which one comes along?</b></div>${armTabs()}${weaponRows()}${S.lv.weapon ? armSwitch() : ''}${S.view === 'camp' ? '<button class="btn go wide" data-do="dive" style="margin-top:10px">Ready to go in</button>' : ''}`],
   dive: () => {
     const d = pickedDepth(), rules = rulesAt(d), food = DINNERS.filter(i => lunchLeft(i.id) > 0), b = Object.keys(S.boost), gear = gearOf(S);
     return ['Nine Lives Below', `${S.bosses ? `<div class="lvrow"><button class="btn" data-do="shallower" aria-label="Easier" ${d ? '' : 'disabled'}>-</button><b>Level ${d + 1}</b><button class="btn" data-do="deeper" aria-label="Harder" ${d >= Math.min(DEPTH.max, S.bosses) ? 'disabled' : ''}>+</button></div>` : ''}<p>Three long floors and a short, dangerous last one, each with a boss. After each boss: go home with your loot, or go deeper for better loot. If Balou loses, the loot of this run is gone.${S.bosses >= DEPTH.max ? '' : ' The third boss opens the next level.'}</p>${rules.length ? `<div class="rules">${rules.map(r => `<p><b>${r.name}.</b> ${r.text}.</p>`).join('')}</div>` : ''}
@@ -500,7 +522,7 @@ const SHEETS = {
   feed: () => ['Dinner time', `<p>${S.full > Date.now() ? `<b>Balou is full for ${hours((S.full - Date.now()) / HOUR)} more.</b> Only better food can tempt him.` : 'What will Balou have?'}</p><div class="grid">${[ITEM.kibble, ...DINNERS.filter(i => S.have[i.id] > 0)].map(i => `<button class="box" ${rar(i.r)} data-feed="${i.id}"><span class="im">${itemPic(i.id)}</span>${i.name}${i.r < 0 ? '' : ` x${S.have[i.id]}`}<small>Full for ${hours(fullHours(i))}</small></button>`).join('')}</div>${DINNERS.some(i => S.have[i.id] > 0) ? '' : '<p>Nothing cooked yet. Cook him something better than kibble in the kitchen.</p>'}<button class="btn wide" data-do="kitchen">Go to the kitchen</button>`],
   kitchen: () => ["Balou's kitchen", `${kitchenTabs('kitchen')}<div class="stove">${ic('pot')}<p>${S.full > Date.now() ? `<b>Balou is full for ${hours((S.full - Date.now()) / HOUR)} more.</b> ` : ''}Cook with what he finds while flying. Better dinners last longer and make him stronger in Nine Lives Below.</p></div>${pantry()}${[ITEM.kibble, ...DINNERS.filter(i => i.r < S.open || S.have[i.id])].map(dinnerRow).join('')}${S.open < ORDER.length ? `<p>Better ingredients: open the <b>${PLACES[ORDER[S.open]].name.toLowerCase()}</b>. ${goalText()}</p>` : ''}`],
   tradeup: () => ["Balou's kitchen", `${kitchenTabs('tradeup')}<p>Swap ${TRADE_UP} ingredients for 1 of the next rarity.</p>${pantry()}${tradeRows()}`],
-  look: () => ['Balou', `${profileTabs('look')}<div class="mirror">${pic(balouSprite('sit', 'happy'))}${pic(balouSprite('walk'))}</div>${GEAR.map(k => `<div class="shead"><b>${slotName(k)}</b><small>${levelName(S.lv[k])}</small></div>${ITEMS.some(i => i.slot === k && S.have[i.id]) ? looks(k) + (k === 'weapon' ? armSwitch() : '') : `<p>Nothing unlocked yet. The first one costs ${levelCost(0)} gold in the shop.</p>`}`).join('')}<button class="btn wide" data-do="shop" style="margin-bottom:12px">To the shop</button>${GEAR.some(k => S.lv[k]) ? `<details><summary>What his gear does in a fight</summary>${GEAR.map(k => S.lv[k] ? `<p>${slotName(k)}</p>${bonusBox(k)}` : '').join('')}</details>` : ''}`],
+  look: () => ['Balou', `${profileTabs('look')}<div class="mirror ${WORN.weapon ? "armed" : ""}">${pic(balouSprite('sit', 'happy'))}${pic(balouSprite('walk'))}</div>${GEAR.map(k => `<div class="shead"><b>${slotName(k)}</b><small>${levelName(S.lv[k])}</small></div>${ITEMS.some(i => i.slot === k && S.have[i.id]) ? looks(k) + (k === 'weapon' ? armSwitch() : '') : `<p>Nothing unlocked yet. The first one costs ${levelCost(0)} gold in the shop.</p>`}`).join('')}<button class="btn wide" data-do="shop" style="margin-bottom:12px">To the shop</button>${GEAR.some(k => S.lv[k]) ? `<details><summary>What his gear does in a fight</summary>${GEAR.map(k => S.lv[k] ? `<p>${slotName(k)}</p>${bonusBox(k)}` : '').join('')}</details>` : ''}`],
   room: () => { if (GEAR.includes(tab)) tab = 'wall'; return ['Balou', `${profileTabs('room')}<canvas id="peek" role="img" aria-label="His room as it looks now"></canvas><div class="tabs">${SLOTS.filter(s => s[0] !== 'food' && !GEAR.includes(s[0])).map(([id, n]) => `<button class="btn" data-tab="${id}" aria-pressed="${id === tab}">${n}</button>`).join('')}</div>${looks(tab)}${upgradeRow(tab)}${bonusBox(tab)}`]; },
   menu: () => ['Menu', `<div class="shead"><b>Sound</b></div>${toggle('sound', 'Sound', S.sound)}<label class="set"><span>Volume</span><input id="volume" type="range" min="0" max="100" value="${Math.round(S.volume * 100)}" ${S.sound ? '' : 'disabled'}></label>
     <div class="shead"><b>Game</b></div>${toggle('still', 'Reduce motion', S.still, 'Fewer screen effects')}${setting('advisor', 'Advice', { mickey: 'Mickey', felix: 'Felix', both: 'Both' }[S.advisor])}${setting('help', 'How to play')}
@@ -583,10 +605,10 @@ const DO = {
   care() { openCare(!careOpen()); Sound.tap(); },
   testcoins() { testStart(); S.fish = 999999; testDone('999999 gold coins. They pay for anything.'); },
   testpot() { goHome(); room.pot = 'shelf'; trick('pot'); },
-  testpieces() { testStart(); for (const l of Object.values(PATH).flat()) if (ITEM[l[0]].r > 0 && !S.have[l[0]]) S.pieces[l[0]] = need(l[0]); S.open = ORDER.length; for (const p of ORDER) S.ing[p] = (S.ing[p] || 0) + 99; ui(); testDone('All the pieces, every place, and 99 of every ingredient.'); },
+  testpieces() { testStart(); for (const l of Object.values(PATH).flat()) if (ITEM[l[0]].r > 0 && !S.have[l[0]]) for (const id of ITEM[l[0]].slot === 'weapon' ? l : [l[0]]) S.pieces[id] = need(id); S.open = ORDER.length; for (const p of ORDER) S.ing[p] = (S.ing[p] || 0) + 99; ui(); testDone('All the pieces, every place, and 99 of every ingredient.'); },
   testback() { const old = aside(); if (!old) return; try { S = load(JSON.parse(old)); localStorage.removeItem(ASIDE); } catch { return; } S.at = Date.now(); S.view = 'town'; wear(); ui(); testDone('Your real save is back.'); },
   look() { Sound.tap(); openSheet('look'); }, roomtab() { Sound.tap(); openSheet('room'); }, menu() { Sound.tap(); openSheet('menu'); },
-  arms() { Sound.tap(); openSheet('arms'); }, armed() { S.armed = !S.armed; arm(); Sound.tap(); hud(); drawSheet(); save(); }, sound() { S.sound = !S.sound; applySettings(); Sound.tap(); drawSheet(); save(); }, still() { S.still = !S.still; applySettings(); Sound.tap(); drawSheet(); save(); },
+  arms() { armKind = ITEM[carries()]?.kind || armKind; Sound.tap(); openSheet('arms'); }, armed() { S.armed = !S.armed; arm(); Sound.tap(); hud(); drawSheet(); save(); }, sound() { S.sound = !S.sound; applySettings(); Sound.tap(); drawSheet(); save(); }, still() { S.still = !S.still; applySettings(); Sound.tap(); drawSheet(); save(); },
   resetnow() { keepEarlier(); adopt(null); toast('A new beginning! Stroke Balou to say hello.', 4000); }, undoreset() { const old = earlier(); keepEarlier(); adopt(old); toast('Your earlier game is back.'); },
   copycode() { const c = $('code'); c.select(); const done = () => toast('Copied! Keep it somewhere safe.'), old = () => { let ok = false; try { ok = document.execCommand('copy'); } catch {} ok ? done() : toast('Copying is not allowed here. Hold your finger on the code to copy it.', 4000); }; navigator.clipboard?.writeText ? navigator.clipboard.writeText(c.value).then(done, old) : old(); },
   usecode() { const s = fromCode($('paste').value); if (!s) return toast('That is not a complete backup code.'); keepEarlier(); adopt(s); toast('Your game is restored!'); }, stop: () => endPlay(), home: goHome,
@@ -615,7 +637,7 @@ $('stage').addEventListener('click', e => {
   if (d.tab) { const x = b.parentElement.scrollLeft; tab = d.tab; drawSheet(); const n = $('body').querySelector('.tabs'); n.scrollLeft = x; const q = n.querySelector('[aria-pressed=true]'); q.scrollIntoView({ block: 'nearest', inline: 'nearest' }); q.focus({ preventScroll: true }); return Sound.tap(); }
   if (d.offer) { if (offer.length < 3) offer.push(d.offer); Sound.tap(); return drawSheet(); }
   if (d.unoffer) { offer.splice(d.unoffer, 1); Sound.tap(); return drawSheet(); }
-  if (d.arm) { S.decor.weapon = d.arm; wear(); Sound.tap(); hud(); drawSheet(); return save(); }
+  if (d.arm) return pickArm(d.arm); if (d.armkind) { armKind = d.armkind; Sound.tap(); return drawSheet(); }
   if ('put' in d) { S.decor[d.slot] = d.put; wear(); if (!toldLook) { toldLook = true; toast('Looks good! All his bonuses stay on.'); } Sound.tap(); hud(); drawSheet(); return save(); }
   if (d.cook) return cook(d.cook);
   if (d.trade) return tradeUp(+d.trade);
