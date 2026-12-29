@@ -7,10 +7,10 @@ const NEEDS = [['food', 'Feed', '#e4574c'], ['fun', 'Play', '#9b59c4'], ['love',
 const FREE = ITEMS.filter(i => i.r < 0).map(i => i.id);
 
 /* ================= the save ================= */
-// fish: the coins Balou has. It keeps its old name so that older saves still work.
+// fish: gold coins, which pay for anything. It keeps its old name so that older saves still work. purse: the coins of every place. lv: the level of every kind of item.
 const fresh = () => ({ at: Date.now(), fish: 20, xp: 0, needs: { food: 45, fun: 50, love: 45, rest: 90 }, sleeping: false, sound: true, advisor: 'both', turn: 'felix',
   have: Object.fromEntries(FREE.map(i => [i, 1])), pieces: {}, seen: {}, sets: [], fresh: [], decor: { wall: 'teal', rug: 'oval', bed: 'cushion', corner: '', plant: '', art: '', toy: 'dragonfly', collar: '', cape: '', boots: '' },
-  friends: {}, feast: 0, gift: '', hot: 'garden', best: {}, flights: 0, bosses: 0, view: 'home', trip: null });
+  lv: {}, purse: {}, depth: null, friends: {}, feast: 0, gift: '', hot: 'garden', best: {}, flights: 0, bosses: 0, view: 'home', trip: null });
 function load(raw) {
   const s = fresh(); if (!raw || typeof raw !== 'object') return s;
   const num = v => Number.isFinite(v) && v >= 0;
@@ -21,6 +21,14 @@ function load(raw) {
   if (PLACES[raw.hot]?.fly) s.hot = raw.hot;
   for (const k in s.needs) if (num(raw.needs?.[k])) s.needs[k] = Math.min(100, raw.needs[k]);
   for (const i of FINDS) { if (raw.seen?.[i.id]) s.seen[i.id] = 1; if (raw.have?.[i.id] > 0) s.have[i.id] = raw.have[i.id]; if (raw.pieces?.[i.id] > 0) s.pieces[i.id] = raw.pieces[i.id]; }
+  for (const slot in PATH) {
+    const n = raw.lv?.[slot], own = PATH[slot].flat().filter(id => s.have[id]);
+    s.lv[slot] = num(n) ? Math.min(topLevel(slot), Math.floor(n)) : own.length ? 1 : 0;   // before there were levels: keep every item, start at common 1
+    if (!raw.lv && own.length) for (const id of PATH[slot][0]) { s.have[id] ||= 1; s.seen[id] = 1; }
+    for (const l of PATH[slot]) for (const id of l.slice(1)) if (s.pieces[id]) { s.pieces[l[0]] = (s.pieces[l[0]] || 0) + s.pieces[id]; delete s.pieces[id]; }
+  }
+  for (const p in PLACES) if (num(raw.purse?.[p])) s.purse[p] = raw.purse[p];
+  if (num(raw.depth)) s.depth = raw.depth;
   for (const i of ITEMS) if (i.friend && raw.have?.[i.id]) s.have[i.id] = 1;
   for (const id in FRIENDS) { const f = raw.friends?.[id]; if (num(f?.p) && num(f?.met)) s.friends[id] = { p: f.p, met: f.met }; }
   for (const k in s.decor) { const v = raw.decor?.[k]; if (v === '' && CAN_BE_EMPTY.includes(k) || ITEM[v]?.slot === k && s.have[v]) s.decor[k] = v; }
@@ -42,32 +50,50 @@ function passTime() {
 }
 const fill = (k, n) => { S.needs[k] = clamp(S.needs[k] + n, 0, 100); };
 const level = () => { let l = 1, x = S.xp, n = 30; while (x >= n) { x -= n; l++; n += 15; } return { l, x, n }; };
-function addXp(n) { const a = level().l; S.xp += n; const b = level().l; if (b > a) { S.fish += 10; Sound.good(); toast(`Friend level ${b}! You get 10 coins, and Balou gets braver.`); } }
+function addXp(n) { const a = level().l; S.xp += n; const b = level().l; if (b > a) { S.fish += 10; Sound.good(); toast(`Friend level ${b}! You get 10 gold coins, and Balou gets braver.`); } }
 
-// Puts one piece in the house. Returns true when it completes the item.
+// Pieces wait until the item reaches the end of its rarity. Food is made as soon as it has all its pieces.
 const need = id => RARITY[ITEM[id].r]?.pieces || 1;
-const done = id => ITEM[id].slot !== 'food' && !!S.have[id];
+const done = id => ITEM[id].slot !== 'food' && (!!S.have[id] || !isLead(id));
 function addPiece(id) {
-  const i = ITEM[id]; S.pieces[id] = (S.pieces[id] || 0) + 1;
-  if (S.pieces[id] < need(id) || done(id) && i.r > 0) return false;   // pieces of finished items stay loose, to trade up
-  complete(id); return true;
+  const i = ITEM[id]; S.pieces[id] = (S.pieces[id] || 0) + 1; if (i.slot !== 'food') return S.pieces[id] === need(id) && i.r > 0 && !done(id);
+  if (S.pieces[id] < need(id)) return false; complete(id); return true;
 }
 function complete(id) {
   const i = ITEM[id]; delete S.pieces[id]; S.seen[id] = 1; if (!S.have[id] && i.slot !== 'food') S.fresh.push(id); S.have[id] = (S.have[id] || 0) + 1;
-  if (!S.sets.includes(i.slot) && FINDS.filter(f => f.slot === i.slot && f.r <= TRADE_UP_TO).every(f => S.seen[f.id])) { S.sets.push(i.slot); S.fish += 60; setTimeout(() => toast(`Scrapbook page full: ${SLOTS.find(s => s[0] === i.slot)[1]}! You get 60 coins.`, 4000), 4300); }
+  if (!S.sets.includes(i.slot) && FINDS.filter(f => f.slot === i.slot && f.r <= TRADE_UP_TO).every(f => S.seen[f.id])) { S.sets.push(i.slot); S.fish += 500; setTimeout(() => toast(`Scrapbook page full: ${SLOTS.find(s => s[0] === i.slot)[1]}! You get 500 gold coins.`, 4000), 4300); }
 }
-// The shop: pieces he already has come off the price.
-const cost = i => i.slot === 'food' ? FLY.snack[Math.max(0, i.r)] : Math.ceil(RARITY[i.r].price * (need(i.id) - (S.pieces[i.id] || 0)) / need(i.id));
-const forSale = i => i.r >= 0 && !i.friend && RARITY[i.r].price > 0;
-function putAway(bag) { const made = [...new Set(bag.filter(addPiece))].filter(i => ITEM[i].r > 0); if (made.length) { Sound.good(); toast(`Completed: ${made.map(i => ITEM[i].name).join(', ')}!`, 4000); } }
+/* ---------- upgrades ---------- */
+const nextLead = slot => { const n = S.lv[slot]; return n < topLevel(slot) && n % LEVELS === 0 ? PATH[slot][n / LEVELS][0] : ''; };   // the item at the next step up, when he is at the edge of one
+const lacks = slot => { const id = nextLead(slot); return id && ITEM[id].r > 0 && !S.have[id] ? Math.max(0, need(id) - (S.pieces[id] || 0)) : 0; };
+const wallet = place => (S.purse[place] || 0) + S.fish;   // gold coins fill up what is missing
+function pay(place, n) { if (wallet(place) < n) { toast(`You need ${n - wallet(place)} more coins from the ${PLACES[place].name.toLowerCase()}.`); return false; } const own = Math.min(n, S.purse[place] || 0); S.purse[place] = (S.purse[place] || 0) - own; S.fish -= n - own; return true; }
+let times = 1;   // how many levels one tap buys: 1, 10, or 0 for as many as he can pay
+function plan(slot) {
+  const n = S.lv[slot], room = n % LEVELS ? LEVELS - n % LEVELS : 1, most = times ? Math.min(times, room) : room; let levels = 0, cost = 0;
+  while (levels < most) { const c = levelCost(n + levels); if (!times && levels && cost + c > wallet(placeOf(slot))) break; cost += c; levels++; } return { levels, cost };
+}
+function upgrade(slot) {
+  const n = S.lv[slot]; if (n >= topLevel(slot)) return; const miss = lacks(slot), id = nextLead(slot);
+  if (miss) return toast(`${ITEM[id].name} needs ${miss} more ${miss === 1 ? 'piece' : 'pieces'} from Nine Lives Below.`, 3500);
+  const p = plan(slot); if (!pay(placeOf(slot), p.cost)) return; S.lv[slot] = n + p.levels;
+  if (id) { const tier = PATH[slot][n / LEVELS]; if (S.pieces[id]) { S.pieces[id] -= Math.min(S.pieces[id], need(id)); if (!S.pieces[id]) delete S.pieces[id]; } const left = S.pieces[id]; for (const x of tier) if (!S.have[x]) complete(x); if (left) S.pieces[id] = left; S.fresh = S.fresh.filter(x => !tier.includes(x)); if (!(ITEM[S.decor[slot]]?.r > ITEM[id].r)) S.decor[slot] = id; wear(); addXp(10 + n / 10); Sound.good(); toast(`${ITEM[id].name}! ${RARITY[ITEM[id].r].name} 1.${effectText(id) ? ` ${effectText(id)}.` : ''}`, 4000); }
+  else { Sound.coin(); if (S.lv[slot] % LEVELS === 0) { Sound.good(); toast(`${levelName(S.lv[slot])}! ${S.lv[slot] < topLevel(slot) ? 'The next step is a new rarity.' : 'This is as good as it gets.'}`, 3500); } }
+  hud(); drawSheet(); save();
+}
+const snackCost = i => FLY.snack[Math.max(0, i.r)];
+function putAway(bag) {
+  const made = [...new Set(bag.filter(addPiece))].filter(i => ITEM[i].r > 0); if (!made.length) return; Sound.good();
+  toast(`All pieces of: ${made.map(i => ITEM[i].name).join(', ')}!`, 4000);
+}
 // What can be traded: loose pieces, spare food, and extra copies. A finished item is never touched.
 const loose = id => (S.pieces[id] || 0) + Math.max(0, (S.have[id] || 0) - (ITEM[id].slot === 'food' ? 0 : 1));
 const spare = id => loose(id) - offer.filter(x => x === id).length;
 const takeOne = id => { if (S.pieces[id]) { if (!--S.pieces[id]) delete S.pieces[id]; } else S.have[id]--; };
 let offer = [];
 function dungeonBonus() {
-  const b = {}; for (const k in S.decor) addBonus(b, BONUS[S.decor[k]] || {});
-  addBonus(b, { hp: (S.needs.food >= 60 ? 5 : 0) + (S.needs.love >= 60 ? 5 : 0) + (S.needs.fun >= 60 ? 5 : 0) + level().l - 1 + (S.feast || 0) }); return b;
+  const b = {}; for (const k in S.decor) addBonus(b, BONUS[S.decor[k]] || {}); for (const k in PATH) addBonus(b, levelBonus(k, S.lv[k]));
+  addBonus(b, { hp: (S.needs.food >= 60 ? 5 : 0) + (S.needs.love >= 60 ? 5 : 0) + (S.needs.fun >= 60 ? 5 : 0) + (S.needs.rest >= 60 ? 5 : 0) + level().l - 1 + (S.feast || 0) }); return b;
 }
 
 /* ================= small helpers for the screen ================= */
@@ -83,14 +109,23 @@ function findBox(id, extra = '', n = 1, added = false) {
   const i = ITEM[id], all = need(id); if (all === 1) return `<div class="box" ${rar(i.r)}><div class="im">${itemPic(id)}</div>${i.name}${n > 1 ? ` x${n}` : ''}<small>${RARITY[i.r].name}</small>${extra}</div>`;
   if (done(id) && !(added && traded && justMade)) return `<div class="box" ${rar(i.r)}><div class="im">${pic(piecePic(id))}</div>${i.name}<small>${RARITY[i.r].name}</small><span>${n} to trade</span></div>`;
   const have = added && justMade ? all : Math.min(all, (S.pieces[id] || 0) + (added ? 0 : n));
-  return `<div class="box" ${rar(i.r)}><div class="im">${pic(pieceSprite(id, have))}</div>${i.name}<small>${RARITY[i.r].name}</small><span>${have === all ? 'Complete!' : `${have} of ${all} pieces`}</span>${extra}</div>`;
+  return `<div class="box" ${rar(i.r)}><div class="im">${pic(pieceSprite(id, have))}</div>${i.name}<small>${RARITY[i.r].name}</small><span>${have === all ? 'All pieces!' : `${have} of ${all} pieces`}</span>${extra}</div>`;
 }
 const findBoxes = bag => [...new Set(bag)].sort((a, b) => ITEM[b].r - ITEM[a].r).map(i => findBox(i, '', bag.filter(x => x === i).length)).join('');
 // How an unfinished item looks in the room and the scrapbook.
 const progress = i => `<span class="im">${need(i.id) > 1 ? pic(pieceSprite(i.id, Math.min(need(i.id), S.pieces[i.id] || 0))) : itemPic(i.id)}</span>`;
 const countText = i => need(i.id) > 1 ? `<span>${S.pieces[i.id] || 0} of ${need(i.id)}</span>` : '';
 const effectHtml = id => effectText(id) ? `<span class="${isSpecial(id) ? 'special' : ''}">${isSpecial(id) ? '<small>Special</small>' : ''}${effectText(id)}</span>` : '';
-const priceTag = n => `<span class="price">${ic('coin')}${n}</span>`;
+const priceTag = (n, place) => `<span class="price">${ic(place ? 'coin-' + place : 'coin')}${n}</span>`;
+const purseRow = l => `<div class="purse">${l.map(p => `<span title="${p ? PLACES[p].name : 'Gold'} coins">${ic(p ? 'coin-' + p : 'coin')}${p ? S.purse[p] || 0 : S.fish}</span>`).join('')}</div>`;
+const slotName = slot => SLOTS.find(s => s[0] === slot)[1];
+const wornIn = slot => ITEM[S.decor[slot]]?.friend || !S.decor[slot] ? PATH[slot][Math.max(0, Math.ceil(S.lv[slot] / LEVELS) - 1)][0] : S.decor[slot];
+// One kind of item in the shop: its level, what the levels give, and the button for more.
+function upgradeRow(slot) {
+  const n = S.lv[slot], full = n >= topLevel(slot), id = nextLead(slot), miss = lacks(slot), p = full || miss ? null : plan(slot), show = id || wornIn(slot), r = full ? PATH[slot].length - 1 : Math.floor(n / LEVELS), now = bonusText(levelBonus(slot, n));
+  return `<button class="btn opt up" ${rar(r)} data-up="${slot}" ${full ? 'disabled' : ''}><i class="im">${miss ? pic(pieceSprite(id, need(id) - miss)) : itemPic(show)}</i><span><b>${slotName(slot)}</b> ${levelName(n)}<i class="lvl"><i style="width:${full ? 100 : n % LEVELS || (n && id ? 100 : 0)}%"></i></i><small>${id ? `${n ? 'Next' : 'First'}: ${ITEM[id].name}, <em>${RARITY[ITEM[id].r].name.toLowerCase()} 1</em>` : now || 'Every 10 levels: +1 courage'}</small></span><span class="pay">${full ? 'Best!' : miss ? `${need(id) - miss} of ${need(id)}<small>pieces</small>` : `${priceTag(p.cost, placeOf(slot))}<small>+${p.levels} ${p.levels === 1 ? 'level' : 'levels'}</small>`}</span></button>`;
+}
+const timesRow = () => `<div class="row">${[[1, 'x1'], [10, 'x10'], [0, 'Max']].map(([n, t]) => `<button class="btn" data-times="${n}" aria-pressed="${times === n}">${t}</button>`).join('')}</div>`;
 
 /* ================= Mickey and Felix ================= */
 let tipKey = '', tipText = '', tipWho = 'felix';
@@ -162,7 +197,6 @@ function pet(p, dist) {
   stroke = 0; Sound.purr(); popUp('love', p[0] + rand(-8, 8), p[1] - 6); if (S.needs.love < 97) addXp(1); fill('love', 4); ui(); return true;
 }
 function startPlay() {
-  if (S.needs.rest < 12) { Sound.meow(); return toast('Balou is too sleepy to play.'); }
   const s = spot(); play = { left: 25, caught: 0, x: s.c + 40, y: s.y1 - 30, hx: s.c + 40, hy: s.y1 - 30, vx: 0, vy: 0, phase: 'chase', t: 0 }; run([chase]); ui(); toast('Swing the toy with your finger. Hold it still and Balou will pounce!', 3400);
 }
 function chase(dt) {
@@ -183,7 +217,7 @@ function chase(dt) {
   }
   if (p.phase === 'land' && p.t > .5) p.phase = 'chase';
 }
-function endPlay() { if (!play) return; const n = play.caught; play = null; Object.assign(cat, { job: null, busy: false, hop: 0, pose: 'sit' }); fill('rest', -4); toast(n ? `Balou caught it ${n} ${n === 1 ? 'time' : 'times'}!` : 'That was fun!'); ui(); save(); }
+function endPlay() { if (!play) return; const n = play.caught; play = null; Object.assign(cat, { job: null, busy: false, hop: 0, pose: 'sit' }); toast(n ? `Balou caught it ${n} ${n === 1 ? 'time' : 'times'}!` : 'That was fun!'); ui(); save(); }
 function toBed() {
   if (S.needs.rest > 96) { Sound.meow(); return toast('Balou is wide awake!'); }
   run([walkTo(() => spot().bed, 58), act(() => { S.sleeping = true; cat.pose = 'sleep'; Sound.purr(); ui(); save(); })]);
@@ -196,7 +230,7 @@ function hud() {
     const t = S.trip, hp = shown ? shown.hp : t.hp;
     $('hud').innerHTML = `<div class="me"><b style="font-size:23px">${t.row < 0 ? 'Nine Lives Below' : AREA_NAMES[areaOf(t.row)]}</b>${bar(hp, t.max, `${hp}/${t.max}`)}</div>${chip('coin', t.fish)}${chip('bag', t.bag.length)}<button class="chip" data-do="deck" aria-label="Your ${t.deck.length} cards">${ic('cards')}${t.deck.length}</button>`; return;
   }
-  if (S.view === 'fly') { const w = Fly.s; $('hud').innerHTML = `<div class="me gates"><b>${w.n}</b><small>${Fly.worth() > 1 ? `${Fly.worth()} coins a gate` : 'Best: ' + (S.best[w.place] || 0)}</small></div>${chip('coin', w.got)}`; return; }
+  if (S.view === 'fly') { const w = Fly.s; $('hud').innerHTML = `<div class="me gates"><b>${w.n}</b><small>${Fly.worth() > 1 ? `${Fly.worth()} coins a gate` : 'Best: ' + (S.best[w.place] || 0)}</small></div>${chip('coin-' + w.place, w.got)}`; return; }
   const l = level();
   $('hud').innerHTML = `<div class="me"><b>Balou</b>${bar(l.x, l.n, `Friend level ${l.l}`, '#d98a00')}</div><button class="chip" data-do="sound" aria-label="Sound ${S.sound ? 'on' : 'off'}">${ic(S.sound ? 'on' : 'off')}</button>${chip('coin', S.fish, 'aria-label="Coins"')}`;
   for (const [k] of NEEDS) { const b = $('n-' + k); if (b) { b.querySelector('i').style.width = S.needs[k] + '%'; b.classList.toggle('low', S.needs[k] < 30 && !S.sleeping); b.setAttribute('aria-label', `${b.innerText.trim()}, ${Math.round(S.needs[k])} percent`); } }
@@ -206,7 +240,7 @@ function dock() {
   const d = $('dock');
   if (S.view === 'home') d.innerHTML = play ? '<button class="btn go wide" id="stop" data-do="stop">Stop playing</button>'
     : `<button class="btn go wide" data-do="town">Go outside</button><div class="needs">${NEEDS.map(([k, n, c]) => `<button id="n-${k}" data-do="${k}">${ic(k)}${bar(0, 100, '', c)}<span>${k === 'rest' && S.sleeping ? 'Wake' : n}</span></button>`).join('')}<button data-do="room">${ic('room')}<i></i><span>Room</span></button><button data-do="book">${ic('book')}<i></i><span>Finds</span></button></div>`;
-  else if (S.view === 'town') d.innerHTML = `<div class="turn"><span class="energy" id="restnow" style="flex:1">Rest: ${Math.round(S.needs.rest)} of 100</span><button class="btn go" data-do="shop">Shop</button><button class="btn" data-do="home">Home</button></div>`;
+  else if (S.view === 'town') d.innerHTML = `<div class="turn"><button class="btn go" data-do="shop" style="flex:2">Shop</button><button class="btn" data-do="home" style="flex:1">Home</button></div>`;
   else if (S.trip?.phase === 'fight') fightDock(); else d.innerHTML = '';
 }
 // Works out how many big pixels fit, and where the free space between the menus is.
@@ -221,7 +255,7 @@ function ui() { hud(); dock(); autoTip(); hud(); measure(); marks(); }
 
 function marks() {
   const m = $('marks');
-  if (S.view === 'town') m.innerHTML = Object.entries(PLACES).map(([id, p]) => { const [x, y] = placeXY(id); return `<button class="place ${id === S.hot ? 'hot' : ''}" data-place="${id}" style="left:${x * V.css}px;top:${y * V.css}px;height:${(V.bot - V.top) * V.css * .25}px"><span>${p.name}</span></button>`; }).join('');
+  if (S.view === 'town') m.innerHTML = Object.entries(PLACES).map(([id, p]) => { const [x, y] = placeXY(id); return `<button class="place ${id === S.hot ? 'hot' : ''}" data-place="${id}" style="left:${x * V.css}px;top:${y * V.css}px;height:${(V.bot - V.top) * V.css * .25}px"><span>${p.name}${p.coin ? `<i>${ic('coin-' + id)}${S.purse[id] || 0}</i>` : ''}</span></button>`; }).join('');
   else if (S.view === 'dungeon' && S.trip.phase === 'fight') foeMarks();
   else m.innerHTML = '';
 }
@@ -231,24 +265,21 @@ let sheet = null, tab = 'wall', opener = null;
 function openSheet(kind, must = false) { if (!$('stage').classList.contains('open')) opener = document.activeElement; sheet = kind; $('sheet').inert = false; $('stage').classList.add('open'); $('stage').classList.toggle('must', must); drawSheet(); $('body').scrollTop = 0; }
 function closeSheet() { if (!sheet) return; sheet = null; $('stage').classList.remove('open', 'must'); $('sheet').inert = true; if (opener?.isConnected) opener.focus({ preventScroll: true }); }
 const SHEETS = {
-  feed: () => ["What's for dinner?", `<div class="grid">${ITEMS.filter(i => i.slot === 'food' && (i.r < 0 || S.have[i.id] || forSale(i))).map(i => `<button class="box" ${rar(i.r)} data-feed="${i.id}"><span class="im">${itemPic(i.id)}</span>${i.name}${i.r < 0 ? '<small>Always there</small>' : S.have[i.id] ? `<small>You have ${S.have[i.id]}</small>` : priceTag(cost(i))}${i.id === 'cake' ? effectHtml('cake') : ''}</button>`).join('')}</div><p>Tasty food fills Balou up more, and he loves you for it.</p>`],
-  room: () => [S.view === 'home' ? GEAR.includes(tab) ? "Balou's gear" : "Balou's room" : 'Shop', `<div class="tabs">${SLOTS.filter(s => s[0] !== 'food').map(([id, n]) => `<button class="btn" data-tab="${id}" aria-pressed="${id === tab}">${n}</button>`).join('')}</div><p>${GEAR.includes(tab) ? 'Gear is active: tap it during a fight in Nine Lives Below.' : 'Furniture is passive: it always helps in Nine Lives Below while it is in use.'}</p><div class="grid">${(CAN_BE_EMPTY.includes(tab) ? [`<button class="box" data-put="" aria-pressed="${!S.decor[tab]}"><span class="im"></span>Nothing</button>`] : []).concat(ITEMS.filter(i => i.slot === tab && (!i.friend || S.have[i.id])).map(i => {
-    const own = S.have[i.id], price = forSale(i) && cost(i), what = `${i.name}${i.friend ? '<small>A gift</small>' : i.r >= 0 ? `<small>${RARITY[i.r].name}</small>` : ''}`;
-    if (own) return `<button class="box" ${rar(i.r)} data-put="${i.id}" aria-pressed="${S.decor[tab] === i.id}"><span class="im">${itemPic(i.id)}</span>${what}${effectHtml(i.id)}</button>`;
-    return price ? `<button class="box" ${rar(i.r)} data-buy="${i.id}"><span class="im">${itemPic(i.id)}</span>${what}${S.pieces[i.id] ? countText(i).replace('</', ' pieces</') : ''}${effectHtml(i.id)}${priceTag(price)}</button>` : `<div class="box" ${rar(i.r)}>${progress(i)}${what}${countText(i)}${effectHtml(i.id)}<small>Pieces only in Nine Lives Below</small></div>`;
-  })).join('')}</div>`],
-  book: () => { const n = FINDS.filter(i => S.seen[i.id]).length; return ['Scrapbook', `<p>${n} of ${FINDS.length} complete. Buy things with the coins from flying, or find pieces in Nine Lives Below. Every piece makes that item cheaper. A full page gives 60 coins, and godlike finds do not count for that.</p><button class="btn go wide" data-do="trade" style="margin-bottom:14px">Trade up pieces</button>${SLOTS.map(([id, name]) => { const l = FINDS.filter(i => i.slot === id); return `<p><b>${name}</b>, ${l.filter(i => S.seen[i.id]).length} of ${l.length}</p><div class="grid">${l.map(i => S.seen[i.id] ? `<div class="box" ${rar(i.r)}><span class="im">${itemPic(i.id)}</span>${i.name}<small>${RARITY[i.r].name}</small>${effectHtml(i.id)}</div>` : `<div class="box ${i.r ? '' : 'un'}" ${rar(i.r)}>${progress(i)}${S.pieces[i.id] ? i.name : '?'}<small>${RARITY[i.r].name}</small>${countText(i)}</div>`).join('')}</div>`; }).join('')}`]; },
+  feed: () => ["What's for dinner?", `<div class="grid">${ITEMS.filter(i => i.slot === 'food' && i.r < 5).map(i => `<button class="box" ${rar(i.r)} data-feed="${i.id}"><span class="im">${itemPic(i.id)}</span>${i.name}${i.r < 0 ? '<small>Always there</small>' : S.have[i.id] ? `<small>You have ${S.have[i.id]}</small>` : priceTag(snackCost(i), 'market')}${i.id === 'cake' ? effectHtml('cake') : ''}</button>`).join('')}</div>${purseRow(['market', ''])}<p>Tasty food fills Balou up more, and he loves you for it.</p>`],
+  room: () => [GEAR.includes(tab) ? "Balou's gear" : "Balou's room", `<div class="tabs">${SLOTS.filter(s => s[0] !== 'food').map(([id, n]) => `<button class="btn" data-tab="${id}" aria-pressed="${id === tab}">${n}</button>`).join('')}</div>${upgradeRow(tab)}<p>${GEAR.includes(tab) ? 'Gear is active: tap it during a fight in Nine Lives Below.' : 'Furniture is passive: it always helps in Nine Lives Below while it is in use.'}</p><div class="grid">${(CAN_BE_EMPTY.includes(tab) ? [`<button class="box" data-put="" aria-pressed="${!S.decor[tab]}"><span class="im"></span>Nothing</button>`] : []).concat(ITEMS.filter(i => i.slot === tab && S.have[i.id]).map(i => `<button class="box" ${rar(i.r)} data-put="${i.id}" aria-pressed="${S.decor[tab] === i.id}"><span class="im">${itemPic(i.id)}</span>${i.name}${i.friend ? '<small>A gift</small>' : i.r >= 0 ? `<small>${RARITY[i.r].name}</small>` : ''}${effectHtml(i.id)}</button>`)).join('')}</div>`],
+  store: () => ['Shop', `<p>Every place has its own coins. Gold coins from Nine Lives Below pay for anything.</p>${timesRow()}${Object.keys(PLACES).filter(p => PLACES[p].pays && p !== 'market').sort((a, b) => (b === placeId) - (a === placeId)).map(p => `<div class="shead"><b>${PLACES[p].name}</b>${purseRow([p, ''])}</div>${PLACES[p].pays.map(upgradeRow).join('')}`).join('')}`],
+  book: () => { const n = FINDS.filter(i => S.seen[i.id]).length; return ['Scrapbook', `<p>${n} of ${FINDS.length} complete. Every item has 100 levels in each rarity. After level 100 it needs pieces from Nine Lives Below for the next rarity. A full page gives 500 gold coins, and godlike finds do not count for that.</p><button class="btn go wide" data-do="trade" style="margin-bottom:14px">Trade up pieces</button>${SLOTS.map(([id, name]) => { const l = FINDS.filter(i => i.slot === id); return `<p><b>${name}</b>, ${l.filter(i => S.seen[i.id]).length} of ${l.length}</p><div class="grid">${l.map(i => S.seen[i.id] ? `<div class="box" ${rar(i.r)}><span class="im">${itemPic(i.id)}</span>${i.name}<small>${RARITY[i.r].name}</small>${effectHtml(i.id)}</div>` : `<div class="box ${i.r ? '' : 'un'}" ${rar(i.r)}>${progress(i)}${S.pieces[i.id] ? i.name : '?'}<small>${RARITY[i.r].name}</small>${countText(i)}</div>`).join('')}</div>`; }).join('')}`]; },
   trade: () => {
     const r = offer.length ? ITEM[offer[0]].r : -1, list = FINDS.filter(i => i.r < TRADE_UP_TO && spare(i.id) > 0 && (r < 0 || i.r === r)).sort((a, b) => a.r - b.r);
     return ['Trade up', `<p>Give three pieces of one rarity and get one piece of the next. Common finds count as a piece. Godlike pieces can only be found.</p><div class="grid">${[0, 1, 2].map(n => offer[n] ? `<button class="box" ${rar(r)} data-unoffer="${n}"><span class="im">${ITEM[offer[n]].r ? pic(piecePic(offer[n])) : itemPic(offer[n])}</span>${ITEM[offer[n]].name}<small>Take back</small></button>` : '<div class="box"><span class="im" style="opacity:.4">?</span>Empty</div>').join('')}</div>
     <button class="btn go wide" data-do="dotrade" ${offer.length < 3 ? 'disabled' : ''}>${r < 0 ? 'Pick three' : `Trade for one ${RARITY[r + 1].name.toLowerCase()} piece`}</button><p style="margin-top:12px"><b>What you can trade</b></p>${list.length ? `<div class="grid">${list.map(i => `<button class="box" ${rar(i.r)} data-offer="${i.id}" ${offer.length > 2 ? 'disabled' : ''}><span class="im">${i.r ? pic(piecePic(i.id)) : itemPic(i.id)}</span>${i.name}<small>${RARITY[i.r].name}, ${spare(i.id)} ${i.r ? (spare(i.id) === 1 ? "piece" : "pieces") : "spare"}</small></button>`).join('')}</div>` : '<p>Nothing here yet. Loose pieces, spare food and extra copies can be traded.</p>'}`];
   },
-  traded: () => [justMade ? 'Item complete!' : 'A new piece!', `<div class="grid">${findBox(traded, justMade && effectText(traded) ? `<span>${effectText(traded)}</span>` : '', 1, true)}</div><button class="btn go wide" data-do="trade">Trade again</button>`],
+  traded: () => [justMade ? ITEM[traded].slot === 'food' ? 'Dinner!' : 'All pieces found!' : 'A new piece!', `<div class="grid">${findBox(traded, justMade && effectText(traded) ? `<span>${effectText(traded)}</span>` : '', 1, true)}</div><button class="btn go wide" data-do="trade">Trade again</button>`],
   advisor: () => ['Who gives advice?', `<div class="grid">${[['mickey', 'Mickey', 'Wise, dry, cuddly'], ['felix', 'Felix', 'Bouncy and brave'], ['both', 'Both', 'They take turns']].map(([id, n, t]) => `<button class="box" data-advisor="${id}" aria-pressed="${S.advisor === id}"><span class="im">${id === 'both' ? `<span style="display:flex;--k:.9">${pic(portrait('mickey'))}${pic(portrait('felix'))}</span>` : pic(portrait(id))}</span>${n}<small>${t}</small></button>`).join('')}</div>`],
-  place: () => { const p = PLACES[placeId]; return [p.name, `<p>${placeId === S.hot ? '<b>Lucky place: coins count double here!</b> ' : ''}Tap to flap. Fly through the gates and grab the coins. The further Balou gets, the more every gate is worth. One bump and the flight is over, but he keeps all his coins.</p>${S.best[placeId] ? `<p>Best flight here: ${S.best[placeId]} gates</p>` : ''}<button class="btn go wide" data-do="fly">Fly!</button>`]; },
-  flown: () => { const w = Fly.s, next = FINDS.filter(i => forSale(i) && i.slot !== 'food' && !S.have[i.id]).sort((a, b) => cost(a) - cost(b)), can = next.filter(i => cost(i) <= S.fish), aim = next.find(i => cost(i) > S.fish);
-    return [w.n === 1 ? '1 gate' : `${w.n} gates`, `<p>${w.record ? '<b>New record!</b> ' : `Best: ${S.best[w.place] || 0}. `}Balou earned ${w.got} ${w.got === 1 ? 'coin' : 'coins'}. You have ${S.fish} now.</p>${can.length ? `<p>You can buy ${can.length === 1 ? 'something' : `${can.length} different things`} in the shop.</p>` : aim ? `<p>${cost(aim) - S.fish} more for: ${aim.name}.</p>` : ''}<button class="btn go wide" data-do="fly">Fly again</button><div class="row"><button class="btn" data-do="shop">Shop</button><button class="btn" data-do="town">Leave</button></div>`]; },
-  cellar: () => { const b = dungeonBonus(), ok = S.needs.rest >= DUNGEON_REST; const on = GEAR.map(k => S.decor[k]).filter(Boolean); return [`Nine Lives Below${S.bosses ? `, level ${Math.min(DEPTH.max, S.bosses) + 1}` : ''}`, `<p>Play cat moves as cards and choose your route down to the boss. Between rooms you can go home with your loot, or risk it for better loot. If Balou runs out of courage, he loses everything he found on that run. Things at home are always safe. Every boss he calms makes it one level harder, with more coins.</p><p><b>From home:</b> ${bonusText(b) || 'no bonuses yet. Feed and cuddle Balou, or buy furniture.'}</p><p><b>Gear powers:</b> ${on.map(effectText).join('. ') || 'none yet. Buy a collar, a hat or boots.'}</p><button class="btn wide" data-do="gear" style="margin-bottom:12px">Change gear</button><button class="btn go wide" data-do="enter" ${ok ? '' : 'disabled'}>${ok ? `Go in (${DUNGEON_REST} rest)` : `Too tired, needs ${DUNGEON_REST} rest`}</button>`]; },
+  place: () => { const p = PLACES[placeId], food = placeId === 'market', l = p.pays.map(slotName); return [p.name, `<p>${placeId === S.hot ? '<b>Lucky place: coins count double here!</b> ' : ''}The coins here pay for ${food ? '<b>food</b> and the way into <b>Nine Lives Below</b>' : `<b>${l[0].toLowerCase()}</b> and <b>${l[1].toLowerCase()}</b>`}. Tap to flap. One bump and the flight is over, but he keeps all his coins.</p>${purseRow([placeId])}${S.best[placeId] ? `<p>Best flight here: ${S.best[placeId]} gates</p>` : ''}<button class="btn go wide" data-do="fly">Fly!</button>`]; },
+  flown: () => { const w = Fly.s, up = PLACES[w.place].pays.filter(k => k !== 'food'), can = up.filter(k => S.lv[k] < topLevel(k) && !lacks(k) && levelCost(S.lv[k]) <= (S.purse[w.place] || 0)).map(slotName);
+    return [w.n === 1 ? '1 gate' : `${w.n} gates`, `<p>${w.record ? '<b>New record!</b> ' : `Best: ${S.best[w.place] || 0}. `}Balou earned ${w.got} ${w.got === 1 ? 'coin' : 'coins'}. You have:</p>${purseRow([w.place])}${can.length ? `<p>You can upgrade ${can.join(' and ').toLowerCase()}.</p>` : ''}<button class="btn go wide" data-do="fly">Fly again</button><div class="row"><button class="btn" data-do="shop">Shop</button><button class="btn" data-do="town">Leave</button></div>`]; },
+  cellar: () => { const b = dungeonBonus(), d = pickedDepth(), fee = entryFee(d), on = GEAR.map(k => S.decor[k]).filter(Boolean); return ['Nine Lives Below', `${S.bosses ? `<div class="row lv"><button class="btn" data-depth="-1" ${d ? '' : 'disabled'} aria-label="Lower level">-</button><b>Level ${d + 1}</b><button class="btn" data-depth="1" ${d < Math.min(DEPTH.max, S.bosses) ? '' : 'disabled'} aria-label="Higher level">+</button></div>` : ''}<p>Play cat moves as cards on the way down to the boss. Go home with your loot, or risk it for more: if Balou runs out of courage, the loot of that run is gone. Calming the boss opens the next level, with more gold and better pieces.</p><p><b>From home:</b> ${bonusText(b) || 'no bonuses yet. Feed and cuddle Balou, or upgrade furniture.'}</p><p><b>Gear powers:</b> ${on.map(id => `${POWERS[id].name}, ${powerText(id, b.powUp).toLowerCase()}`).join('. ') || 'none yet. Get a collar, a hat or boots.'}</p>${purseRow(['market', ''])}<button class="btn wide" data-do="gear" style="margin:8px 0 12px">Change gear</button><button class="btn go wide" data-do="enter">Go in for ${priceTag(fee, 'market')}</button>`]; },
   deck: () => ['Your cards', `<div class="cards">${S.trip.deck.map(c => cardHtml(c)).join('')}</div>${S.trip.charms.length ? `<p><b>Lucky charms:</b> ${S.trip.charms.map(c => `${CHARMS[c].name} (${charmText(c)})`).join(', ')}</p>` : ''}<p><b>Purple</b> cards are Balou being devious, <b>green</b> ones playful and <b>pink</b> ones sweet.</p><p><b>Calm</b> lowers grump. <b>Fluff</b> stops hits until your next turn. <b>Charm</b>: takes 50% more. <b>Dizzy</b>: hits 25% softer. <b>Wet</b>: 25% less fluff. <b>Bold</b>: +1 on every hit.</p>`],
   map: () => mapSheet(),
   reward: () => { const d = S.trip.data, best = bestCard(d.cards); return [d.kind === 'boss' ? 'The boss is calm!' : 'All calm again!', `<p>You get ${d.fish} coins${d.finds.length ? d.finds.length > 1 ? ` and ${d.finds.length} pieces.` : ' and a find.' : '.'}${d.charms.length ? ` Lucky charm: ${CHARMS[d.charms[0]].name} (${charmText(d.charms[0])}).` : ''}</p>${d.finds.length ? `<div class="grid">${findBoxes(d.finds)}</div>` : ''}${d.kind === 'boss' ? '<button class="btn go wide" data-do="won">Go home as a hero</button>' : `<p><b>Learn a new move for this trip:</b></p><div class="cards">${d.cards.map((c, i) => cardHtml(c, `data-learn="${i}"`, i === best ? mark() : '')).join('')}</div><button class="btn wide" data-do="next">Learn nothing</button>`}`]; },
@@ -258,7 +289,7 @@ const SHEETS = {
   stash: () => { const d = S.trip.data, best = d.charms.indexOf(d.charms.find(c => (bold() ? ['ribbon', 'tin', 'marble'] : ['scarf', 'stone', 'sock', 'bell', 'zip']).includes(c)) ?? d.charms[0]); return ['A hidden stash!', `<div class="grid">${findBox(d.find)}</div><p><b>Take one lucky charm:</b></p>${d.charms.map((c, i) => `<button class="btn opt" data-charm="${c}"><span>${CHARMS[c].name}<small>${charmText(c)}</small></span>${i === best ? mark() : ''}</button>`).join('')}`]; },
   shop: () => { const t = S.trip, d = t.data; return ['The stray trader', `<p>"Psst. Coins for goods?" You have ${t.fish} coins from this trip.</p><div class="cards">${d.cards.map((c, i) => c.sold ? '' : `<div class="shopcard">${cardHtml(c, `data-shop="${i}"`, '', c.price > t.fish)}${priceTag(c.price)}</div>`).join('')}</div>${d.find.sold ? '' : `<button class="btn opt" data-do="buyfind" ${d.find.price > t.fish ? 'disabled' : ''}><span>${ITEM[d.find.id].name}<small>${RARITY[ITEM[d.find.id].r].name} ${ITEM[d.find.id].r ? 'piece' : 'find'}</small></span>${priceTag(d.find.price)}</button>`}${d.forgot ? '' : `<button class="btn opt" data-do="forget" ${d.forget > t.fish ? 'disabled' : ''}><span>Forget a card<small>Take it out of your deck</small></span>${priceTag(d.forget)}</button>`}<button class="btn go wide" data-do="next">Move on</button>`]; },
   event: () => { if (S.trip.data.meet) return meetSheet(); const t = S.trip, e = EVENTS[t.data.id]; if (t.data.done) return [e.title, `<p>${t.data.done}</p>${t.data.find ? `<div class="grid">${findBox(t.data.find)}</div>` : ''}<button class="btn go wide" data-do="next">Move on</button>`]; return [e.title, `<p>${e.text}</p>${e.options.map((o, i) => `<button class="btn opt" data-event="${i}" ${o.fish < 0 && t.fish < -o.fish || o.hp < 0 && t.hp <= -o.hp ? 'disabled' : ''}><span>${o.label}<small>${o.note}</small></span>${i === (bold() ? 0 : 1) ? mark() : ''}</button>`).join('')}`]; },
-  end: () => { const t = S.trip, d = t.data; return [{ boss: 'Balou did it!', home: 'Home with the loot', sleepy: 'Balou ran home, sleepy' }[d.how], `<p>${d.how === 'sleepy' ? d.lost.length || d.fishLost ? `The loot from this run is gone: ${d.lost.length} ${d.lost.length === 1 ? 'find' : 'finds'} and ${d.fishLost} coins. ` : 'He had not found anything yet. ' : ''}${t.fish || t.bag.length ? `He brings home ${t.fish} coins${t.bag.length ? ' and these finds.' : '.'}` : ''}</p><div class="grid">${findBoxes(t.bag)}</div><button class="btn go wide" data-do="tripdone">${d.how === 'sleepy' && !t.bag.length ? 'Back home' : 'Put it all away'}</button>`]; },
+  end: () => { const t = S.trip, d = t.data; return [{ boss: 'Balou did it!', home: 'Home with the loot', sleepy: 'Balou ran home, sleepy' }[d.how], `<p>${d.how === 'boss' && t.depth === S.bosses - 1 ? `Level ${S.bosses + 1} is open now! ` : ''}${d.how === 'sleepy' ? d.lost.length || d.fishLost ? `The loot from this run is gone: ${d.lost.length} ${d.lost.length === 1 ? 'find' : 'finds'} and ${d.fishLost} coins. ` : 'He had not found anything yet. ' : ''}${t.fish || t.bag.length ? `He brings home ${t.fish} coins${t.bag.length ? ' and these finds.' : '.'}` : ''}</p><div class="grid">${findBoxes(t.bag)}</div><button class="btn go wide" data-do="tripdone">${d.how === 'sleepy' && !t.bag.length ? 'Back home' : 'Put it all away'}</button>`]; },
 };
 /* ================= meeting someone ================= */
 const friendRow = n => `<span class="hearts" aria-label="${n} of ${GIFT_AT} hearts">${Array.from({ length: GIFT_AT }, (_, i) => ic(i < n ? 'love' : 'lost')).join('')}</span>`;
@@ -309,8 +340,8 @@ const KIND = k => [k.hit ? 'jump' : k.block ? 'sit' : k.heal ? 'sleep' : k.bold 
 function cardText(c) {
   const k = cardOf(c), t = S.trip, f = shown?.fight || t.fight, out = [];
   if (k.hit) out.push(`Calm ${f ? cardHit({ fight: f, bonus: t.bonus }, c) : k.hit + (c.id === 'swat' ? t.bonus.swat || 0 : 0)}${k.times ? ` x${k.times}` : ''}${k.all ? ', all' : ''}`);
-  if (k.block) out.push(`Fluff ${f ? cardBlock(f, k) : k.block}`);
-  for (const [a, b] of [['fish', 'Coins +'], ['charm', 'Charm'], ['dizzy', 'Dizzy'], ['bold', 'Bold'], ['heal', 'Courage +'], ['draw', 'Draw'], ['energy', 'Energy +']]) if (k[a]) out.push(b.endsWith('+') ? b + k[a] : `${b} ${k[a]}`);
+  if (k.block) out.push(`Fluff ${f ? cardBlock({ fight: f, bonus: t.bonus }, k) : k.block}`);
+  for (const [a, b] of [['fish', 'Coins +'], ['charm', 'Charm'], ['dizzy', 'Dizzy'], ['bold', 'Bold'], ['heal', 'Courage +'], ['draw', 'Draw'], ['energy', 'Energy +']]) if (k[a]) out.push(b.endsWith('+') ? b + (a === 'heal' && t.fight ? healing(t, k[a]) : k[a]) : `${b} ${k[a]}`);
   if (k.once) out.push('Once'); return out;
 }
 function cardHtml(c, attr = '', extra = '', no = false) {
@@ -318,7 +349,7 @@ function cardHtml(c, attr = '', extra = '', no = false) {
 }
 function fightDock() {
   const t = S.trip, f = shown?.fight || t.fight, n = f.hand.length, wide = $('stage').clientWidth - 14, cw = clamp(Math.floor(wide / Math.max(n, 1)) - 9, 68, 96), over = n > 1 ? Math.min(2, (wide - (cw + 6) * n) / (n - 1)) : 0, sel = f.hand[chosen], k = sel && cardOf(sel);
-  $('dock').innerHTML = `${t.gear?.length ? `<div class="powers">${t.gear.map(id => { const w = f.wait?.[id] || 0; return `<button class="btn" data-power="${id}" ${w || locked ? 'disabled' : ''} title="${POWERS[id].text}"><i>${pic(itemSprite(id))}</i><span>${POWERS[id].name}<small>${w > 50 ? 'Used' : w ? `Ready in ${w}` : POWERS[id].text}</small></span></button>`; }).join('')}</div>` : ''}<div class="turn"><span class="energy" aria-label="Energy">${f.energy} energy</span><span id="hint">${k ? k.cost > f.energy ? 'Not enough energy' : needsTarget(k) && alive(f).length > 1 ? 'Now tap an animal' : 'Tap again to play' : `${f.draw.length} cards left to draw`}</span><button class="btn go" data-do="endturn" ${locked ? 'disabled' : ''}>End turn</button></div>
+  $('dock').innerHTML = `${t.gear?.length ? `<div class="powers">${t.gear.map(id => { const w = f.wait?.[id] || 0; return `<button class="btn" data-power="${id}" ${w || locked ? 'disabled' : ''} title="${POWERS[id].text}"><i>${pic(itemSprite(id))}</i><span>${POWERS[id].name}<small>${w > 50 ? 'Used' : w ? `Ready in ${w}` : powerText(id, t.bonus.powUp)}</small></span></button>`; }).join('')}</div>` : ''}<div class="turn"><span class="energy" aria-label="Energy">${f.energy} energy</span><span id="hint">${k ? k.cost > f.energy ? 'Not enough energy' : needsTarget(k) && alive(f).length > 1 ? 'Now tap an animal' : 'Tap again to play' : `${f.draw.length} cards left to draw`}</span><button class="btn go" data-do="endturn" ${locked ? 'disabled' : ''}>End turn</button></div>
   <div id="hand">${f.hand.map((c, i) => cardHtml(c, `data-hand="${i}"`, '', cardOf(c).cost > f.energy).replace('class="card', `class="${i === chosen ? 'sel ' : ''}card`).replace('style="', `style="--cw:${cw}px;margin-left:${i ? 3 + over : 3}px;`)).join('')}</div>`;
 }
 const status = e => ['fluff', 'charm', 'dizzy', 'bold', 'wet', 'dodge'].map(k => { const v = e[k === 'fluff' ? 'block' : k]; return v > 0 ? `<span title="${k}">${ic(k)}${v}</span>` : ''; }).join('');
@@ -357,6 +388,7 @@ function playPower(id) { if (locked || S.trip?.phase !== 'fight') return; const 
 function pickCard(i) { if (locked) return; const f = S.trip.fight, k = cardOf(f.hand[i]); if (chosen === i && k.cost <= f.energy && !(needsTarget(k) && alive(f).length > 1)) return playHand(i, f.foes.indexOf(alive(f)[0])); chosen = chosen === i ? -1 : i; Sound.tap(); fightDock(); foeMarks(); }
 
 /* ================= everything you can press ================= */
+const pickedDepth = () => Math.min(S.depth ?? S.bosses, S.bosses, DEPTH.max);
 const DO = {
   sound() { S.sound = Sound.on = !S.sound; Sound.tap(); hud(); save(); }, stop: () => endPlay(), home: goHome,
   food: () => !bowl && openSheet('feed'), fun: startPlay, love: () => run([walkTo(() => spot().front, 62), act(() => toast('Stroke Balou with your finger.')), wait(9)]), rest: toBed,
@@ -365,13 +397,13 @@ const DO = {
   dotrade() { if (offer.length < 3) return; const r = ITEM[offer[0]].r + 1; offer.forEach(takeOne); offer = []; traded = pickItem(r, S); justMade = addPiece(traded); addXp(3); Sound.good(); save(); openSheet('traded'); },
   town() { closeSheet(); talk = []; if (S.sleeping) wakeUp('Balou woke up.'); if (bowl) return; Object.assign(cat, { job: null, busy: false }); S.view = 'town'; ui(); save(); },
   fly() { closeSheet(); Fly.start(placeId, placeId === S.hot); if (S.view !== 'fly') fill('fun', 6); S.view = 'fly'; talk = []; $('toast').classList.remove('show'); dock(); hud(); measure(); Fly.start(placeId, placeId === S.hot); ui(); save(); },
-  shop() { if (S.view === 'fly') { S.view = 'town'; ui(); } openSheet('room'); }, bye: toMap,
-  enter() { closeSheet(); S.trip = newTrip(dungeonBonus(), GEAR.map(k => S.decor[k]).filter(Boolean), S.bosses); fill('rest', -DUNGEON_REST); fill('food', -8); S.feast = 0; S.view = 'dungeon'; showTrip(); },
+  shop() { if (S.view === 'fly') { S.view = 'town'; ui(); } openSheet('store'); }, bye: toMap,
+  enter() { const d = pickedDepth(), fee = entryFee(d); if (!pay('market', fee)) return; closeSheet(); S.trip = newTrip(dungeonBonus(), GEAR.map(k => S.decor[k]).filter(Boolean), d); S.trip.paid = fee; fill('food', -8); S.feast = 0; S.view = 'dungeon'; showTrip(); },
   deck: () => { if (sheet === 'deck') return S.trip.phase === 'fight' ? closeSheet() : showTrip(); if (!locked) openSheet('deck'); },
   next: toMap, nap() { healTrip(S.trip, Math.ceil(S.trip.max * .35)); Sound.purr(); toMap(); }, train: () => openSheet('train', true), forget: () => openSheet('forget', true),
   buyfind() { const t = S.trip, f = t.data.find; if (t.fish < f.price) return; t.fish -= f.price; f.sold = 1; t.bag.push(f.id); Sound.coin(); hud(); drawSheet(); save(); },
-  takehome() { if (S.trip.row < 0) { fill('rest', DUNGEON_REST); S.trip = null; S.view = 'town'; closeSheet(); ui(); return save(); } endTrip(S.trip, 'home'); showTrip(); },
-  won() { S.bosses++; addXp(25); endTrip(S.trip, 'boss'); showTrip(); },
+  takehome() { if (S.trip.row < 0) { S.purse.market = (S.purse.market || 0) + (S.trip.paid || 0); S.trip = null; S.view = 'town'; closeSheet(); ui(); return save(); } endTrip(S.trip, 'home'); showTrip(); },
+  won() { if (S.trip.depth >= S.bosses) { S.bosses = S.trip.depth + 1; S.depth = null; } addXp(25); endTrip(S.trip, 'boss'); showTrip(); },
   tripdone() { const t = S.trip; S.fish += t.fish; putAway(t.bag); fill('fun', 20); S.trip = null; goHome(); },
   endturn() { if (locked || S.trip?.phase !== 'fight') return; chosen = -1; const l = endTurn(S.trip); save(); playback(l, afterMove); },
 };
@@ -385,15 +417,14 @@ $('stage').addEventListener('click', e => {
   if (d.place) { Sound.tap(); if (d.place === 'home') return goHome(); placeId = d.place; return openSheet(d.place === 'cellar' ? 'cellar' : 'place'); }
   if (d.say) return choose(+d.say);
   if (d.advisor) { S.advisor = d.advisor; tipKey = ''; leaveAdvisor(); return save(); }
-  if (d.feed) { const i = ITEM[d.feed], p = i.r < 0 || S.have[i.id] ? 0 : cost(i); if (p && S.needs.food <= 93) { if (S.fish < p) return toast(`You need ${p - S.fish} more coins.`); S.fish -= p; complete(i.id); } return feed(d.feed); }
+  if (d.feed) { const i = ITEM[d.feed], p = i.r < 0 || S.have[i.id] ? 0 : snackCost(i); if (p && S.needs.food <= 93) { const old = S.pieces[i.id]; if (!pay('market', p)) return; complete(i.id); if (old) S.pieces[i.id] = old; } return feed(d.feed); }
   if (d.tab) { const x = b.parentElement.scrollLeft; tab = d.tab; drawSheet(); const n = $('body').querySelector('.tabs'); n.scrollLeft = x; const q = n.querySelector('[aria-pressed=true]'); q.scrollIntoView({ block: 'nearest', inline: 'nearest' }); q.focus({ preventScroll: true }); return Sound.tap(); }
   if (d.offer) { if (offer.length < 3) offer.push(d.offer); Sound.tap(); return drawSheet(); }
   if (d.unoffer) { offer.splice(d.unoffer, 1); Sound.tap(); return drawSheet(); }
   if ('put' in d) { S.decor[tab] = d.put; wear(); if (ITEM[d.put]) toast(BONUS[d.put] || POWERS[d.put] ? `In use! Nine Lives Below: ${effectText(d.put)}.` : 'In use!'); Sound.tap(); drawSheet(); return save(); }
-  if (d.buy) {
-    const i = ITEM[d.buy], p = cost(i); if (S.fish < p) return toast(`You need ${p - S.fish} more coins.`); S.fish -= p;
-    complete(d.buy); S.fresh = S.fresh.filter(x => x !== d.buy); S.decor[tab] = d.buy; wear(); Sound.good(); addXp(1 + i.r * 2); toast(`${i.name} is yours!${BONUS[d.buy] || POWERS[d.buy] ? ` Nine Lives Below: ${effectText(d.buy)}.` : ''}`); hud(); drawSheet(); return save();
-  }
+  if (d.up) return upgrade(d.up);
+  if (d.times) { times = +d.times; Sound.tap(); return drawSheet(); }
+  if (d.depth) { S.depth = clamp(pickedDepth() + +d.depth, 0, S.bosses); Sound.tap(); drawSheet(); return save(); }
   if (!t) return;
   if (d.power) return playPower(d.power);
   if (d.node) { closeSheet(); enterNode(t, +d.node, S); return showTrip(); }
@@ -444,7 +475,7 @@ Fly.onEvent = (k, v) => {
   const w = Fly.s;
   if (k === 'flap') Sound.flap(); if (k === 'coin') Sound.coin(); if (k === 'gate') { Sound.tap(); if (w.n % FLY.step === 0) { toast(`${w.n} gates! Now ${Fly.worth()} coins each.`, 1300); Sound.good(); } } if (k === 'bump') { Sound.hurt(); Sound.meow(); }
   if (k !== 'over') return k !== 'flap' && hud();
-  S.fish += w.got; S.flights++; w.record = w.n > (S.best[w.place] || 0); if (w.record) S.best[w.place] = w.n; addXp(1 + Math.floor(w.n / 5));
+  S.purse[w.place] = (S.purse[w.place] || 0) + w.got; S.flights++; w.record = w.n > (S.best[w.place] || 0); if (w.record) S.best[w.place] = w.n; addXp(1 + Math.floor(w.n / 5));
   if (S.flights % 5 === 0) S.hot = pickOne(Object.keys(PLACES).filter(p => PLACES[p].fly && p !== S.hot));
   save(); openSheet('flown', true); $('stage').classList.remove('fly'); tipKey = ''; autoTip(true); measure();
 };
@@ -478,14 +509,14 @@ function frame(now) {
   if (S.view === 'home' && !S.sleeping && !sheet && !play && !bowl && clock > chatAt) { chatAt = clock + rand(45, 80); chat('home'); }
   if (S.view === 'home') homeFrame(dt); else if (S.view === 'town') { drawTown(clock, S.hot); const y = placeXY('home')[1]; put(portrait('balou'), V.w / 2 - 18, y - 8); }
   else if (S.view === 'fly') { if (!sheet) Fly.update(dt); Fly.draw(clock); } else if (S.trip) dungeonFrame(dt);
-  if (tick > 1) { tick = 0; passTime(); if (S.view === 'home') { if (S.sleeping && S.needs.rest >= 100) wakeUp('Balou slept well!'); hud(); if (!play && !sheet) autoTip(); } if (S.view === 'town' && !sheet && $('restnow')) $('restnow').textContent = `Rest: ${Math.round(S.needs.rest)} of 100`; if (S.view !== 'fly') save(); }
+  if (tick > 1) { tick = 0; passTime(); if (S.view === 'home') { if (S.sleeping && S.needs.rest >= 100) wakeUp('Balou slept well!'); hud(); if (!play && !sheet) autoTip(); } if (S.view !== 'fly') save(); }
 }
 function start(kept) {
   if (booted) return; let raw = kept?.needs ? kept : null; if (!raw) try { raw = JSON.parse(localStorage.getItem(KEY)); } catch {}
   S = load(raw); const away = raw ? (Date.now() - S.at) / HOUR : 0; passTime(); Sound.on = S.sound; wear(); booted = true; if (S.view === 'home') invite(); ui(); const s = spot(); cat.x = s.c; cat.y = s.y1;
   if (S.trip) showTrip(); if (S.left) { putAway(S.left); delete S.left; }
   const d = new Date(), today = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-  if (!raw) toast('This is Balou! Stroke him with your finger to say hello.', 5000); else if (S.gift !== today) { S.fish += 8; toast('Balou missed you and saved you 8 coins!', 4000); } else if (away > 1) toast('Welcome back! Balou is happy to see you.'); S.gift = today;
+  if (!raw) toast('This is Balou! Stroke him with your finger to say hello.', 5000); else if (S.gift !== today) { S.fish += 25; toast('Balou missed you and saved you 25 gold coins!', 4000); } else if (away > 1) toast('Welcome back! Balou is happy to see you.'); S.gift = today;
   save(); requestAnimationFrame(frame);
   document.fonts?.ready.then(() => { measure(); marks(); }); addEventListener('resize', () => { measure(); marks(); if (S.trip?.phase === 'fight') { fightDock(); foeMarks(); } });
 }

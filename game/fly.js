@@ -13,7 +13,7 @@ const Fly = {
     const at = Math.max(0, Math.min(room, old + (Math.random() * 2 - 1) * Math.min(room, FLY.shift[0] + (FLY.shift[1] - FLY.shift[0]) * this.hard()))); s.mid = at / room;
     const o = { x: V.w + 24, y: lo + 12 + at + gap / 2, gap, sway: s.gates.length && s.n >= FLY.swayAt && Math.random() < .4 ? 9 : 0, t: Math.random() * 6 }; s.gates.push(o);
     // Loose coins: one in the opening, or a little row on the way to the next one.
-    if (Math.random() < .5) s.coins.push({ x: o.x, y: o.y, o }); else for (let i = 0; i < 3; i++) s.coins.push({ x: o.x + 32 + i * 15, y: o.y + Math.sin(i / 2 * Math.PI) * -10 });
+    const luck = Math.random() / FLY.loose; if (luck < .8) s.coins.push({ x: o.x, y: o.y, o }); else if (luck < 1) for (let i = 0; i < 3; i++) s.coins.push({ x: o.x + 32 + i * 15, y: o.y + Math.sin(i / 2 * Math.PI) * -10 });
   },
   mid: o => o.y + (o.sway ? Math.sin(o.t * 2) * o.sway : 0),
   update(dt) {
@@ -42,7 +42,7 @@ const Fly = {
     for (const p of s.pops) this.coin(p.x, p.y - p.t * 26, 0);
     if (!s.on) { const y = s.y + 38 + Math.floor(t * 3) % 2 * 2; box(cx - 7, y, 14, 16, INK); box(cx - 6, y + 1, 12, 14, '#fff6e4'); box(cx - 1, y + 3, 2, 5, INK); for (let i = 0; i < 5; i++) box(cx - i, y - 9 + i, i * 2 + 1, 1, '#fff'); }
   },
-  coin(x, y, t) { const w = [10, 7, 3, 7][Math.floor(t * 7 + x * .02) % 4] || 10; box(x - w / 2 - 1, y - 4, w + 2, 9, INK); box(x - w / 2, y - 6, w, 13, INK); box(x - w / 2, y - 4, w, 9, '#ffc93c'); box(x - w / 2 + 1, y - 5, Math.max(1, w - 2), 11, '#ffc93c'); if (w > 5) { box(x - w / 2 + 1, y - 3, 1, 6, '#fff1a8'); box(x - 1, y - 2, 2, 5, '#c98a10'); } },
+  coin(x, y, t) { const [c, d, l] = PLACES[this.s.place].coin, w = [10, 7, 3, 7][Math.floor(t * 7 + x * .02) % 4] || 10; box(x - w / 2 - 1, y - 4, w + 2, 9, INK); box(x - w / 2, y - 6, w, 13, INK); box(x - w / 2, y - 4, w, 9, c); box(x - w / 2 + 1, y - 5, Math.max(1, w - 2), 11, c); if (w > 5) { box(x - w / 2 + 1, y - 3, 1, 6, l); box(x - 1, y - 2, 2, 5, d); } },
   // One half of a gate. up: it stands on the ground. Every place has its own.
   column(place, x, y0, y1, up) {
     const h = y1 - y0; if (h <= 0) return; const cap = up ? y0 : y1 - 11, [a, d, l, c, cd] = { garden: ['#4fa653', '#33803f', '#7cc863', '#5fb35a', '#33803f'], park: ['#8a5a34', '#6b4425', '#a5703a', '#e07b2e', '#b2521f'], roofs: ['#b5564a', '#8a3f38', '#cf7566', '#d98a70', '#9d4a44'], market: ['#d9a566', '#a5703a', '#efc68d', '#e4574c', '#b2433a'], alley: ['#8fa0ad', '#6b7a87', '#b4c1cb', '#b4c1cb', '#6b7a87'], harbour: ['#a5713c', '#7d5130', '#c9965c', '#e6cf9c', '#b99a62'] }[place];

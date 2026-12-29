@@ -124,11 +124,12 @@ function rollRarity(row, luck = 0, min = 0, gate = true) {
 }
 // Which item to give a piece of. Items that are already started come up more often, so pieces add up. home is the save.
 function pickItem(r, home, bag = []) {
-  const all = FINDS.filter(i => i.r === r), open = all.filter(i => i.slot === 'food' || !home.have[i.id]), begun = open.filter(i => home.pieces[i.id] || bag.includes(i.id));
+  const all = FINDS.filter(i => i.r === r && isLead(i.id)), open = all.filter(i => i.slot === 'food' || !home.have[i.id] && (home.pieces[i.id] || 0) < RARITY[r].pieces), begun = open.filter(i => home.pieces[i.id] || bag.includes(i.id));
+  const stuck = r > 0 ? open.filter(i => home.lv?.[i.slot] === r * LEVELS) : []; if (stuck.length && Math.random() < .5) return pickOne(stuck).id;   // items that wait for pieces come first
   if (r > 0 && begun.length && Math.random() < .6) return pickOne(begun).id;
   return pickOne(open.length && (r > 0 || Math.random() < .5) ? open : all).id;
 }
-const rollFind = (t, home, luck = 0, min = 0) => pickItem(rollRarity(t.row, (t.bonus.luck || 0) + luck, min), home, t.bag);
+const rollFind = (t, home, luck = 0, min = 0) => pickItem(rollRarity(t.row, (t.bonus.luck || 0) + luck + (t.depth || 0) * DEPTH.luck, min), home, t.bag);
 function rollCards(t, n = 3) {
   const out = []; let guard = 0;
   while (out.length < n && guard++ < 200) { const r = rollRarity(t.row, (t.bonus.luck || 0) * .5, 0, false), pool = CARD_POOL.filter(k => CARDS[k].r === r && !out.includes(k)); if (pool.length) out.push(pickOne(pool)); }
@@ -143,7 +144,7 @@ function enterNode(t, col, home) {
   t.phase = type;
   if (type === 'stash') t.data = { find: rollFind(t, home, 1), charms: rollCharms(t, 3) };
   if (type === 'event') { t.data = { id: between(0, EVENTS.length - 1) }; if (!t.met && Math.random() < .6) { t.met = 1; t.data.meet = 'shadow'; } }
-  if (type === 'shop') { const f = rollFind(t, home, 2); t.data = { cards: rollCards(t).map(c => ({ ...c, price: 10 + CARDS[c.id].r * 7 })), find: { id: f, price: 10 + ITEM[f].r * 7 }, forget: 12 }; }
+  if (type === 'shop') { const f = rollFind(t, home, 2); t.data = { cards: rollCards(t).map(c => ({ ...c, price: 10 + CARDS[c.id].r * 7 })), find: { id: f, price: [10, 20, 45, 90, 180, 400][ITEM[f].r] }, forget: 12 }; }
 }
 
 /* ---------- encounters ---------- */
@@ -158,14 +159,17 @@ function drawCards(f, n) {
   while (n-- > 0 && f.hand.length < 9) { if (!f.draw.length) { if (!f.disc.length) return; f.draw = shuffle(f.disc); f.disc = []; } f.hand.push(f.draw.pop()); }
 }
 function beginTurn(t) {
-  const f = t.fight, first = f.turn++ === 0; for (const id in f.wait) if (f.wait[id] > 0) f.wait[id]--; f.energy = 3 + (first ? t.bonus.energy || 0 : 0); f.block = first ? t.bonus.fluff || 0 : 0; f.air = 0; if (!first && t.bonus.sun) healTrip(t, t.bonus.sun); drawCards(f, 5 + (t.bonus.perch || 0) + (first ? t.bonus.draw || 0 : 0));
+  const f = t.fight, first = f.turn++ === 0; for (const id in f.wait) if (f.wait[id] > 0) f.wait[id]--; f.energy = 3 + (first ? t.bonus.energy || 0 : 0); f.block = first ? t.bonus.fluff || 0 : t.bonus.keep ? Math.floor(f.block / 2) : 0; f.air = 0; if (!first && t.bonus.sun) healTrip(t, healing(t, t.bonus.sun)); drawCards(f, 5 + (t.bonus.perch || 0) + (first ? t.bonus.draw || 0 : 0));
 }
 const alive = f => f.foes.filter(e => e.hp > 0);
 const moveOf = e => { const { moves, from = 0 } = FOES[e.id]; return moves[e.step < moves.length ? e.step : from + (e.step - from) % (moves.length - from)]; };
 const foeHit = (f, e) => Math.floor(((moveOf(e).hit || 0) * (1 + DEPTH.hit * (f.depth || 0)) + e.bold) * (e.dizzy > 0 ? .75 : 1));
 const incoming = f => alive(f).reduce((s, e) => { const m = moveOf(e); return s + (m.hit ? foeHit(f, e) * (m.times || 1) : 0); }, 0);
-const cardHit = (t, c, e) => { const k = cardOf(c), f = t.fight; return Math.floor((k.hit + f.bold + (t.bonus[c.id] || 0)) * (e?.charm > 0 ? 1.5 : 1) * (f.dizzy > 0 ? .75 : 1)); };
-const cardBlock = (f, k) => Math.floor(k.block * (f.wet > 0 ? .75 : 1));
+// Upgraded gear makes cards, powers and healing stronger, in percent.
+const upBy = (t, k, n) => Math.round(n * (1 + (t.bonus[k] || 0) / 100));
+const healing = (t, n) => upBy(t, 'powUp', n) * (t.bonus.bloom ? 2 : 1);
+const cardHit = (t, c, e) => { const k = cardOf(c), f = t.fight; return Math.floor(upBy(t, 'hitUp', k.hit + f.bold + (t.bonus[c.id] || 0)) * (e?.charm > 0 ? 1.5 : 1) * (f.dizzy > 0 ? .75 : 1)); };
+const cardBlock = (t, k) => Math.floor(upBy(t, k.power ? 'powUp' : 'fluffUp', k.block) * (t.fight.wet > 0 ? .75 : 1));
 const needsTarget = k => !k.all && !!(k.hit || k.charm || k.dizzy);
 
 // The Crown of Nine Lives: once per run, Balou gets up again.
@@ -183,15 +187,15 @@ function playCard(t, i, target) {
 // Gear powers. A fight from an older save has no list of gear yet.
 const powerReady = (t, id) => !(t.fight.wait?.[id] > 0);
 function usePower(t, id, target) {
-  const f = t.fight, k = POWERS[id]; if (!k || t.phase !== 'fight' || !t.gear?.includes(id) || !powerReady(t, id)) return null;
+  const f = t.fight, k = POWERS[id] && { ...POWERS[id], power: 1 }; if (!k || t.phase !== 'fight' || !t.gear?.includes(id) || !powerReady(t, id)) return null;
   let e = f.foes[target]; if (!(e?.hp > 0)) e = alive(f)[0]; const log = logger(t); (f.wait ??= {})[id] = k.wait || 99;
-  doMove(t, k, k.all ? alive(f) : needsTarget(k) || k.befriend ? [e] : [], a => Math.floor(k.hit * (a.charm > 0 ? 1.5 : 1)), log); return log.list;
+  doMove(t, k, k.all ? alive(f) : needsTarget(k) || k.befriend ? [e] : [], a => Math.floor(upBy(t, 'powUp', k.hit) * (a.charm > 0 ? 1.5 : 1)), log); return log.list;
 }
 // Everything a card or a piece of gear can do. hitOn gives the strength of one hit on someone.
 function doMove(t, k, aims, hitOn, log, pile) {
   const f = t.fight;
-  if (k.befriend && aims[0]) { const a = aims[0], n = FOES[a.id].big ? Math.min(a.hp, k.befriend) : a.hp; a.hp -= n; log.add({ k: 'hit', foe: f.foes.indexOf(a), n }); }
-  if (k.storm) for (const a of aims) { const n = Math.min(a.hp, k.storm * f.hand.length); a.hp -= n; log.add({ k: 'hit', foe: f.foes.indexOf(a), n }); }
+  if (k.befriend && aims[0]) { const a = aims[0], n = FOES[a.id].big ? Math.min(a.hp, upBy(t, 'powUp', k.befriend)) : a.hp; a.hp -= n; log.add({ k: 'hit', foe: f.foes.indexOf(a), n }); }
+  if (k.storm) for (const a of aims) { const n = Math.min(a.hp, upBy(t, 'powUp', k.storm * f.hand.length)); a.hp -= n; log.add({ k: 'hit', foe: f.foes.indexOf(a), n }); }
   if (k.early) drawCards(f, k.early);
   if (k.royal) f.energy += f.hand.reduce((s, c) => s + cardOf(c).cost, 0);
   if (k.copy) f.hand.push(...f.hand.slice(0, 9 - f.hand.length).map(c => ({ ...c })));
@@ -203,8 +207,8 @@ function doMove(t, k, aims, hitOn, log, pile) {
     const sp = FOES[a.id].spikes; if (sp && !k.all) { const s = Math.min(f.block, sp); f.block -= s; if (sp > s) { t.hp = Math.max(0, t.hp - sp + s); log.add({ k: 'ouch', n: sp - s }); getUp(t, log); } }
   }
   for (const a of aims) if (a.hp > 0) { a.charm += k.charm || 0; a.dizzy += k.dizzy || 0; }
-  if (k.block) { f.block += cardBlock(f, k); log.add({ k: 'fluff', n: cardBlock(f, k) }); }
-  if (k.heal) { healTrip(t, k.heal); log.add({ k: 'heal', n: k.heal }); }
+  if (k.block) { f.block += cardBlock(t, k); log.add({ k: 'fluff', n: cardBlock(t, k) }); }
+  if (k.heal) { const n = healing(t, k.heal); healTrip(t, n); log.add({ k: 'heal', n }); }
   if (k.fish) t.fish += k.fish;
   if (k.dodge) f.dodge += k.dodge;
   if (k.bold) { f.bold += k.bold; log.add({ k: 'bold', n: k.bold }); }
@@ -226,11 +230,11 @@ function endTurn(t) {
 }
 // Call when nobody is grumpy any more. Stolen coins come back.
 function winFight(t, home) {
-  const { kind, stolen } = t.fight; t.fight = null; t.fish += stolen; healTrip(t, t.bonus.heal || 0);
+  const { kind, stolen } = t.fight; t.fight = null; t.fish += stolen; healTrip(t, healing(t, t.bonus.heal || 0));
   const d = { kind, fish: gainFish(t, kind === 'boss' ? 40 : kind === 'elite' ? between(16, 22) : between(7, 11)), finds: [], cards: rollCards(t), charms: kind === 'elite' ? rollCharms(t, 1) : [] };
   if (kind === 'boss') { const f = rollFind(t, home, 0, 3); d.finds.push(f, f, f); } else if (kind === 'elite') d.finds.push(rollFind(t, home, 2, 1)); else if (Math.random() < .7) d.finds.push(rollFind(t, home));
   if (kind !== 'fight' && t.bonus.plunder) d.finds.push(rollFind(t, home, 2, 1));
-  if (kind === 'boss' && t.depth >= DEPTH.godlike) { const begun = FINDS.filter(i => i.r === 5 && home.pieces[i.id] && !home.have[i.id]); d.finds.push(begun.length ? begun[0].id : pickItem(5, home)); }
+  if (kind === 'boss' && t.depth >= DEPTH.godlike) { const begun = FINDS.filter(i => i.r === 5 && home.pieces[i.id] && !home.have[i.id]); d.finds.push(begun.length && Math.random() < .7 ? begun[0].id : pickItem(5, home)); }
   t.bag.push(...d.finds); d.charms.forEach(c => addCharm(t, c)); t.data = d; t.phase = 'reward';
 }
 // how: 'home' and 'boss' keep everything. 'sleepy' loses everything found on this run, or half with the zipped bag.

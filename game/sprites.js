@@ -71,7 +71,7 @@ function catHead(p, x, y, k, eyes) {
 // What Balou wears. The game fills this in from the save.
 const WORN = { collar: '', cape: '', boots: '' };
 const COLLAR_COLOR = { oldcollar: '#8a5a34', bellcollar: '#3aa04a', fishbone: '#e8eef2', starcollar: '#3b4fc4', heartcollar: '#ffc93c' };
-const BOOT_COLOR = { socks: '#d84f6a', rainboots: '#ffd23c', booties: '#7d4a27', thunder: '#5ad1f0', cloudboots: '#ffd9ef' };
+const BOOT_COLOR = { moonboots: '#e8e6f5', socks: '#d84f6a', rainboots: '#ffd23c', booties: '#7d4a27', thunder: '#5ad1f0', cloudboots: '#ffd9ef' };
 const dressed = who => who !== 'balou' ? COATS[who] : { ...COATS.balou, collar: COLLAR_COLOR[WORN.collar], boot: BOOT_COLOR[WORN.boots], hat: WORN.cape };
 function hatOn(p, x, y, hat) {
   if (hat === 'strawhat') p.ell(x, y - 10, 14, 3, '#e8c15a', '#c4952f').rect(x - 6, y - 16, 13, 6, '#f2d27a').rect(x - 6, y - 12, 13, 2, '#c93a4c');
@@ -174,6 +174,7 @@ const nodeSprite = id => catCache['n' + id] ??= make(24, 22, NODE_ART[id]);
 const fishShape = (p, x, y, a = '#3a94c9', d = '#256d9c', l = '#7cc6ea') => p.poly([[x + 6, y], [x + 11, y - 5], [x + 11, y + 5]], d).ell(x, y, 7.5, 4.5, a, d, l).rect(x - 5, y - 2, 2, 2, '#fff').set(x - 5, y - 1, INK);
 const pots = (p, x, y, w, a, d) => p.rect(x, y, w, 3, a).poly([[x + 1, y + 3], [x + w - 2, y + 3], [x + w - 4, y + 12], [x + 3, y + 12]], d);
 const WALLPAPER = {
+  palace: p => p.rect(0, 0, 16, 16, '#8f1f3f').rect(0, 0, 16, 1, '#a62d50').poly([[8, 1], [13, 7], [8, 13], [3, 7]], '#f0b92c').poly([[8, 4], [10, 7], [8, 10], [6, 7]], '#8f1f3f').set(8, 7, '#ffe48a').set(0, 14, '#f0b92c').set(15, 14, '#f0b92c').set(8, 15, '#c9892a').set(0, 1, '#c9892a'),
   teal: p => p.rect(0, 0, 16, 16, '#3d8593').rect(0, 15, 16, 1, '#37798a').rect(3, 15, 1, 1, '#4b97a5'),
   berry: p => p.rect(0, 0, 16, 16, '#b0436a').rect(3, 2, 2, 4, '#d9708f').rect(2, 3, 4, 2, '#d9708f').rect(11, 10, 2, 4, '#d9708f').rect(10, 11, 4, 2, '#d9708f'),
   honey: p => p.rect(0, 0, 16, 16, '#dd9c30').rect(0, 0, 8, 16, '#eab14a').rect(8, 0, 1, 16, '#c4851f'),
@@ -185,6 +186,11 @@ const WALLPAPER = {
 const ringArt = (p, a, d) => { p.ell(15, 9, 13, 7.5, a, d).ell(15, 8, 9, 4, '#000'); p.d.forEach((c, i) => { if (c === '#000') p.d[i] = null; }); return p; };
 const shoesArt = (p, a, l, d) => { for (const x of [3, 16]) p.rect(x, 3, 8, 14, a).rect(x, 3, 8, 3, l).ell(x + 5, 19, 7, 4.5, a, d).rect(x - 1, 22, 13, 2, d); return p; };
 const ART = {
+  mat: [84, 26, p => { p.rect(4, 4, 76, 18, '#b98a56').rect(4, 20, 76, 2, '#936a3d').rect(8, 7, 68, 1, '#936a3d').rect(8, 18, 68, 1, '#936a3d'); for (let y = 5; y < 22; y += 3) p.rect(1, y, 3, 1, '#d9b283').rect(80, y, 3, 1, '#d9b283'); p.ell(42, 14, 5, 2.6, '#6b4425').dots([[36, 11], [37, 11], [40, 9], [41, 9], [44, 9], [45, 9], [48, 11], [49, 11]], '#6b4425'); }],
+  shelf: [44, 62, p => { p.rect(6, 34, 34, 24, '#cf9d62').rect(34, 34, 6, 24, '#ad7d47').rect(6, 34, 34, 2, '#e8c08a').ell(20, 47, 7, 7, '#5a3a20').rect(10, 8, 26, 24, '#dcb27c').rect(31, 8, 5, 24, '#ba8a52').rect(10, 8, 26, 2, '#f0d3a4').rect(21, 8, 3, 12, '#efe2c6').rect(3, 30, 40, 4, '#c08c50').rect(14, 19, 11, 10, '#5a3a20').dots([[17, 23], [18, 23], [21, 23], [22, 23]], '#d2c838'); }],
+  bridge: [66, 70, p => { for (const x of [4, 52]) { p.rect(x, 14, 9, 52, '#8a5a34').rect(x + 6, 14, 3, 52, '#6b4425').rect(x, 14, 3, 52, '#a5703a'); p.ell(x + 4.5, 12, 7, 3.5, '#5fb35a', '#3f8a42', '#9be08a'); } p.line([[12, 22], [33, 30], [53, 22]], '#e6cf9c', 1).line([[12, 38], [33, 46], [53, 38]], '#e6cf9c', 1); for (let i = 0; i < 9; i++) { const y = Math.round(Math.sin((i + .5) / 9 * Math.PI) * 8); p.rect(13 + i * 4.5, 37 + y, 4, 4, i % 2 ? '#c9965c' : '#dcb27c').rect(14 + i * 4.5, 22 + y, 1, 16, '#c9ae78'); } p.ell(32, 65, 32, 4, '#5fb35a', '#3f8a42'); }],
+  lifetree: [66, 84, p => { p.line([[33, 70], [32, 50], [35, 36]], '#8a5a34', 7).line([[33, 52], [18, 38]], '#8a5a34', 4).line([[34, 48], [50, 36]], '#8a5a34', 4).ell(17, 30, 15, 12, '#3fb39a', '#2a8a7a', '#8fe8cf').ell(49, 30, 15, 12, '#3fb39a', '#2a8a7a', '#8fe8cf').ell(33, 17, 19, 14, '#4fc9ab', '#2f9b86', '#a8f5dd'); for (const [x, y, c] of [[14, 30, '#ffc93c'], [24, 38, '#ff8fa3'], [28, 14, '#ff8fa3'], [40, 20, '#ffc93c'], [48, 34, '#ff8fa3'], [56, 27, '#ffc93c'], [34, 28, '#b48cff']]) p.ell(x, y, 2.6, 2.6, c).set(x - 1, y - 1, '#fff'); pots(p, 18, 69, 30, '#e6a800', '#b07a10'); }],
+  moonboots: [30, 26, p => shoesArt(p, '#e8e6f5', '#ffe28a', '#8f8ac4').dots([[7, 10], [8, 9], [21, 10], [22, 9], [7, 12], [21, 12]], '#4a4fa0')],
   oval: [112, 32, p => p.ell(56, 16, 54, 14.5, '#a83246', '#8c2438').ell(56, 16, 48, 12, '#f3b8a5').ell(56, 16, 46, 11, '#c4475a').ell(56, 16, 30, 6.5, '#d9667a')],
   fishrug: [116, 34, p => p.poly([[80, 17], [112, 2], [106, 17], [112, 32]], '#256d9c').ell(48, 17, 45, 14.5, '#3a94c9', '#256d9c', '#7cc6ea').line([[32, 5], [36, 17], [32, 29]], '#a5dcf4', 2).line([[52, 4], [57, 17], [52, 30]], '#a5dcf4', 2).ell(17, 13, 4, 3, '#fff').rect(16, 12, 2, 3, INK)],
   paw: [112, 34, p => p.ell(56, 17, 54, 15, '#eadcf2', '#cdb7da').ell(56, 22, 15, 7, '#8e58ad').ell(37, 14, 6, 4, '#8e58ad').ell(49, 9, 6, 4, '#8e58ad').ell(63, 9, 6, 4, '#8e58ad').ell(75, 14, 6, 4, '#8e58ad')],
@@ -258,9 +264,10 @@ function pieceSprite(id, n) {
 // A single loose piece, in the colour of its rarity.
 const piecePic = id => catCache['q' + ITEM[id].r] ??= make(22, 22, p => { const c = RARITY[ITEM[id].r].color; p.rect(3, 6, 13, 13, c).ell(9, 4, 2.5, 2.5, c).ell(18, 12, 2.5, 2.5, c).rect(4, 7, 11, 1, '#ffffff80'); p.d.forEach((v, i) => { const x = i % 22, y = Math.floor(i / 22); if ((x - 9) ** 2 + (y - 18) ** 2 < 5 || (x - 4) ** 2 + (y - 12) ** 2 < 5) p.d[i] = null; }); });
 
+const coinArt = (c, d, l, paw) => make(16, 16, p => p.ell(8, 8, 6, 6, c, d, l).ell(8, 9.5, 2.5, 2, paw).dots([[5, 6], [7, 5], [9, 5], [11, 6]], paw));
 const ICON = {
   fish: () => make(22, 14, p => fishShape(p, 9, 7)),
-  coin: () => make(16, 16, p => p.ell(8, 8, 6, 6, '#ffc93c', '#d39a22', '#fff1a8').ell(8, 9.5, 2.5, 2, '#a36a00').dots([[5, 6], [7, 5], [9, 5], [11, 6]], '#a36a00')),
+  coin: () => coinArt('#ffc93c', '#d39a22', '#fff1a8', '#a36a00'),
   food: () => make(24, 20, p => p.ell(8, 8, 3, 3, '#a8623a').ell(15, 8, 3, 3, '#a8623a').ell(12, 5, 3, 3, '#cf8a5c').poly([[3, 9], [20, 9], [22, 18], [1, 18]], '#e4574c').rect(9, 13, 6, 2, '#fff')),
   fun: () => itemSprite('dragonfly'),
   love: () => make(20, 18, p => p.ell(5.5, 6, 4.5, 4.5, '#ec4f73').ell(13.5, 6, 4.5, 4.5, '#ec4f73').poly([[1, 7], [18, 7], [10, 16], [9, 16]], '#ec4f73').rect(4, 4, 2, 2, '#ffc4d1')),
@@ -282,6 +289,7 @@ const ICON = {
   book: () => make(20, 20, p => p.rect(3, 2, 14, 16, '#8e58ad').rect(3, 2, 3, 16, '#623a7d').rect(5, 16, 12, 2, '#fff').ell(11, 10, 3, 2.5, '#ffc93c').rect(8, 6, 2, 2, '#ffc93c').rect(13, 6, 2, 2, '#ffc93c')),
   bag: () => make(20, 20, p => p.rect(6, 1, 8, 3, '#8a5a34').rect(3, 4, 14, 15, '#d9873c').rect(14, 4, 3, 15, '#b0652a').rect(3, 9, 14, 2, '#8a5a34').rect(8, 9, 4, 4, '#ffc93c')),
 };
+for (const p in PLACES) if (PLACES[p].coin) ICON['coin-' + p] = () => coinArt(...PLACES[p].coin, INK);   // every place has its own coin
 const icon = id => catCache['c' + id] ??= ICON[id]();
 const url = c => c.url ??= c.toDataURL();
 const pic = (c, cls = '') => `<img class="px ${cls}" src="${url(c)}" alt="" style="--w:${c.width};--h:${c.height}">`;

@@ -138,3 +138,17 @@ h2{font-size:29px;font-weight:400;line-height:1.1}
 /* The power that only one legendary or godlike item has */
 .special{padding:3px 5px;background:#fff0b8;box-shadow:0 0 0 2px var(--rc,var(--ink))}
 .box .special small{display:block;color:var(--rt)}
+
+/* Upgrades in the shop */
+.purse{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 10px;--k:1.1}.purse span{display:flex;align-items:center;gap:5px;font-size:21px}
+.shead{display:flex;align-items:center;justify-content:space-between;margin:14px 0 8px}.shead .purse{margin:0}
+.up{--ln:var(--rc,var(--ink));gap:8px;padding:6px 8px;font-size:19px;line-height:1.1}.up:disabled{opacity:1}
+.up .im{width:52px;height:52px;flex:none;display:grid;place-items:center;overflow:hidden}.up .im .px{--k:calc(min(1.6,48/var(--h),50/var(--w)))}.up .im .wall{width:50px;height:44px;image-rendering:pixelated;background-size:32px}
+.up b{display:block}.up small{font-size:16px;margin-top:3px}.up em{font-style:normal;color:var(--rt)}
+.up .lvl{display:block;height:7px;margin:4px 0 1px;background:#d9cdbd;box-shadow:0 0 0 2px var(--ink)}.lvl i{display:block;height:100%;background:var(--rc,var(--sun))}
+.up .pay{flex:none;min-width:70px;display:grid;justify-items:end;text-align:right}
+.row .btn[aria-pressed=true]{--bg:var(--sun)}
+.lv{align-items:center;margin-bottom:12px}.lv b{flex:1;text-align:center;font-size:23px}.lv .btn{flex:none;width:58px;font-size:26px}
+.place span i{display:flex;align-items:center;justify-content:center;gap:4px;font-style:normal;font-size:17px;line-height:1.1;--k:.75}
+[data-do=enter]{display:flex;align-items:center;justify-content:center;gap:7px}[data-do=enter] small{font-size:17px}
+[data-do=enter]{position:sticky;bottom:3px;z-index:2}
