@@ -1,0 +1,110 @@
+// A walk: Balou strolls on by himself. Tap things to search them, tap anywhere else to hop.
+// It goes on until the hearts are gone, and everything he found is his to keep.
+const Walk = {
+  s: null, onEvent: () => {},
+  start(place, luck, seen) { this.s = { place, luck, seen, bonus: {}, bag: [], row: 0, px: 0, hearts: WALK.hearts, fish: 0, objs: [], next: 60, sinceBlock: 0, hop: -1, safe: 0, blocks: 0, pops: [] }; },
+  metres() { return Math.floor(this.s.px / 12); },
+  ground: () => Math.round(V.top + (V.bot - V.top) * .8),
+  catX: () => Math.round(V.w * .24),
+  hopHeight() { const s = this.s; return s.hop < 0 ? 0 : Math.sin(s.hop / .85 * Math.PI) * 38; },
+  spawn() {
+    const s = this.s, p = PLACES[s.place], chance = { ...WALK.spawn };
+    if (s.sinceBlock < 115) chance.block = 0;
+    if (s.sinceBlock > 330) chance.search = chance.quick = 0;
+    if (s.hearts < 3) chance.heart *= 1.8;
+    let x = Math.random() * Object.values(chance).reduce((a, b) => a + b), kind; for (kind in chance) if ((x -= chance[kind]) < 0) break;
+    const o = { kind, x: V.w + 24, y: 0, t: 0, id: kind === 'block' ? pickOne(p.block) : kind === 'search' ? pickOne(p.search) : kind === 'quick' ? p.quick[0] : 'heart' };
+    if (kind === 'block') { s.sinceBlock = 0; s.blocks++; o.n = s.blocks; }
+    if (kind === 'quick') { o.move = p.quick[1]; o.v = .25 + Math.random() * .35; if (o.move === 'fall') o.x = V.w * (.55 + Math.random() * .4); }
+    if (kind === 'search' && Math.random() < WALK.find.search) o.item = rollFind(s, s.seen, s.luck);
+    if (kind === 'sparkle') { o.x = V.w * (.45 + Math.random() * .45); o.h = 30 + Math.random() * 45; }
+    s.objs.push(o); s.next = (kind === 'block' ? 62 : 48) + Math.random() * 42;
+  },
+  height(o) {   // how far above the path something floats
+    if (o.kind === 'sparkle') return o.h;
+    if (o.kind === 'heart') return 48 + Math.sin(o.t * 3) * 7;
+    if (o.move === 'flutter' || o.move === 'fly') return 50 + Math.sin(o.t * (o.move === 'fly' ? 2 : 4)) * 20;
+    if (o.move === 'fall') return 112 - o.t * 48;
+    if (o.move === 'leap') return Math.abs(Math.sin(o.t * 2.6)) * 62;
+    return o.move === 'scurry' ? 2 : 0;
+  },
+  update(dt) {
+    const s = this.s; if (!s || s.over) return;
+    const m = this.metres(), speed = WALK.speed[0] + (WALK.speed[1] - WALK.speed[0]) * Math.min(1, m / WALK.fullSpeedAt), dx = speed * dt;
+    s.px += dx; s.next -= dx; s.sinceBlock += dx; s.safe = Math.max(0, s.safe - dt); s.row = Math.min(7, m / 70);
+    if (s.hop >= 0 && (s.hop += dt) >= .85) s.hop = -1;
+    if (s.next <= 0) this.spawn();
+    for (const o of s.objs) {
+      o.t += dt; if (o.kind !== 'sparkle') o.x -= dx * (o.move === 'fall' ? .4 : 1) + (o.v || 0) * 55 * dt * (o.move === 'fall' ? 0 : 1);
+      if (o.kind === 'sparkle' && o.t > 1.7 || o.move === 'fall' && this.height(o) < -4 || o.x < -30) o.gone = true;
+      if (o.kind === 'block' && !o.hit && Math.abs(o.x - this.catX()) < walkSprite(o.id).width / 2 + 1 && this.hopHeight() < 9) {
+        o.hit = true; if (!s.safe) { s.hearts--; s.safe = 1.3; this.onEvent('hurt'); if (s.hearts <= 0) { s.over = true; this.onEvent('over'); return; } }
+      }
+    }
+    s.objs = s.objs.filter(o => !o.gone); for (const p of s.pops) p.t += dt; s.pops = s.pops.filter(p => p.t < 1.5);
+  },
+  tap(x, y) {
+    const s = this.s; if (!s || s.over) return;
+    const g = this.ground(); let best = null, dist = 1e9;
+    for (const o of s.objs) if (o.kind !== 'block' && !o.done) {
+      const h = o.kind === 'search' ? walkSprite(o.id).height / 2 + 8 : this.height(o) + 8, d = Math.hypot(o.x - x, g - h - y), reach = o.kind === 'search' ? 21 : 25; if (d < reach && d < dist) { best = o; dist = d; }
+    }
+    if (best) return this.collect(best);
+    if (s.hop < 0) { s.hop = 0; this.onEvent('hop'); }
+  },
+  collect(o) {
+    const s = this.s, y = this.ground() - (o.kind === 'search' ? 30 : this.height(o) + 14); o.done = true; if (o.kind !== 'search') o.gone = true;
+    if (o.kind === 'heart') { s.hearts = Math.min(WALK.maxHearts, s.hearts + 1); s.pops.push({ x: o.x, y, t: 0, icon: 'love' }); return this.onEvent('heart'); }
+    if (o.kind === 'search' ? o.item : Math.random() < WALK.find[o.kind]) {
+      const id = o.item || rollFind(s, s.seen, s.luck + (o.kind === 'quick' ? .5 : 0), o.kind === 'sparkle' ? 1 : 0); s.bag.push(id); s.pops.push({ x: o.x, y, t: 0, item: id }); return this.onEvent('find', id);
+    }
+    if (o.kind === 'search' && Math.random() < .3) { s.pops.push({ x: o.x, y, t: 0, text: 'Empty' }); return this.onEvent('empty'); }
+    const n = o.kind === 'quick' ? between(2, 4) : between(1, 3); s.fish += n; s.pops.push({ x: o.x, y, t: 0, icon: 'fish', text: '+' + n }); this.onEvent('fish', n);
+  },
+  draw(t) {
+    const s = this.s, g = this.ground(), cx = this.catX(); this.back(s.place, s.px, g, t);
+    for (const o of s.objs) if (o.kind === 'search') { const sp = walkSprite(o.id), wob = o.done && o.t && Math.floor(t * 14) % 2 && s.pops.some(p => Math.abs(p.x - o.x) < 40) ? 1 : 0; shadow(o.x, g - 7, sp.width / 2 - 2); V.g.globalAlpha = o.done ? .6 : 1; stand(sp, o.x + wob, g - 6); V.g.globalAlpha = 1; }
+    for (const o of s.objs) if (o.kind === 'block') { const sp = walkSprite(o.id); stand(sp, o.x, o.id === 'gap' ? g + 13 : o.id === 'puddle' ? g + 6 : g + 5); const near = o.x - cx; if (o.n < 4 && near > 0 && near < 58) { box(o.x - 2, g - 36, 5, 10, INK); box(o.x - 1, g - 35, 3, 5, '#ffc93c'); box(o.x - 1, g - 29, 3, 2, '#ffc93c'); } }
+    const h = this.hopHeight(); shadow(cx, g + 2, 15 - h / 6);
+    if (!s.safe || Math.floor(t * 12) % 2) stand(catSprite('balou', h ? 'jump' : 'walk', h ? 'happy' : 'open', Math.floor(s.px / 9) % 4), cx, g + 6 - h);
+    // His tummy rumbles when there is food hidden in sight.
+    if (s.objs.some(o => o.item && !o.done && ITEM[o.item].slot === 'food' && o.x > cx - 20 && o.x < V.w)) { const j = Math.floor(t * 10) % 2; box(cx + 9, g - 86 - h + j, 33, 25, INK); box(cx + 10, g - 85 - h + j, 31, 23, '#fff6e4'); box(cx + 14, g - 61 - h + j, 5, 4, INK); box(cx + 15, g - 62 - h + j, 3, 3, '#fff6e4'); stand(icon('food'), cx + 25, g - 64 - h + j); }
+    for (const o of s.objs) {
+      const y = g - this.height(o);
+      if (o.kind === 'quick') { const sp = walkSprite(o.id); stand(sp, o.x, y - (o.move === 'flutter' ? Math.floor(o.t * 8) % 2 * 2 : 0)); }
+      if (o.kind === 'heart') stand(icon('love'), o.x, y);
+      if (o.kind === 'sparkle') { const r = 4 + Math.floor(o.t * 8) % 3 * 3; box(o.x - r, y - 9, r * 2 + 2, 2, '#fff6b8'); box(o.x, y - 9 - r, 2, r * 2 + 2, '#fff6b8'); box(o.x - 2, y - 11, 6, 6, '#ffc93c'); box(o.x - 1, y - 10, 4, 4, '#fff'); for (let i = 0; i < 5; i++) { const a = i * 1.26 + o.t * 3; box(o.x + Math.cos(a) * 14, y - 8 + Math.sin(a) * 14, 2, 2, '#ffe28a'); } }
+    }
+    for (const p of s.pops) { const y = p.y - p.t * 20; if (p.item) { const c = RARITY[ITEM[p.item].r].color, sp = itemSprite(p.item), w = Math.min(40, sp.width), h = Math.round(sp.height * w / sp.width); box(p.x - w / 2 - 5, y - h - 5, w + 10, h + 10, INK); box(p.x - w / 2 - 4, y - h - 4, w + 8, h + 8, c); box(p.x - w / 2 - 2, y - h - 2, w + 4, h + 4, '#fff6e4'); V.g.drawImage(sp, Math.round(p.x - w / 2), Math.round(y - h), w, h); } else if (p.icon) stand(icon(p.icon), p.x, y); else for (let i = 0; i < 4; i++) box(p.x - 9 + i * 6, y - p.t * 6 * (i % 2), 3, 2, '#c9b89a'); }
+  },
+  back(place, px, g, t) {
+    const W = V.w, H = V.h, loop = (rate, gap, fn) => { const off = Math.floor(px * rate); for (let i = Math.floor(off / gap) - 1; i * gap - off < W + gap; i++) fn(i * gap - off, Math.abs(i)); };
+    const sky = (...c) => c.forEach((k, i) => box(0, i * g / c.length, W, g / c.length + 1, k));
+    const cloud = c => loop(.08, 110, (x, i) => { const y = V.top + 14 + i % 3 * 18; box(x, y, 34, 7, c); box(x + 7, y - 5, 18, 6, c); });
+    const ground = (a, b, c) => { box(0, g - 8, W, H, a); box(0, g - 8, W, 2, INK); box(0, g + 16, W, H, b); loop(1, 26, (x, i) => { box(x, g + 1 + i * 7 % 12, 5, 1, c); box(x + 12, g + 22 + i * 11 % 40, 7, 2, c); }); };
+    if (place === 'garden' || place === 'park') {
+      const fall = place === 'park'; sky('#69b9e8', '#8fcdf0', '#bfe5f7'); cloud('#fff');
+      loop(.25, 70, (x, i) => { const k = 26 + i % 3 * 10; V.g.fillStyle = fall ? '#c9b25a' : '#8fce7a'; for (let j = 0; j < 90; j += 2) { const y = Math.sin(j / 90 * Math.PI) * k; V.g.fillRect(x + j, Math.round(g - 34 - y), 2, y + 34); } });
+      if (fall) loop(.55, 62, (x, i) => { box(x + 12, g - 46, 6, 40, '#7d5130'); const c = ['#e07b2e', '#d9a02e', '#3f9250'][i % 3]; box(x - 2, g - 84, 34, 34, INK); box(x - 1, g - 83, 32, 32, c); box(x + 4, g - 91, 22, 8, INK); box(x + 5, g - 90, 20, 8, c); box(x + 4, g - 78, 8, 6, '#ffffff40'); });
+      else { loop(.55, 90, (x, i) => { box(x + 8, g - 70, 52, 62, INK); box(x + 9, g - 60, 50, 52, ['#fff1dc', '#f3c6b4', '#cfe3ea'][i % 3]); box(x + 4, g - 72, 60, 13, ['#e4574c', '#8656a8', '#2c6b78'][i % 3]); box(x + 18, g - 48, 12, 14, '#8fd3ee'); box(x + 40, g - 36, 12, 28, '#8a5a34'); }); loop(1, 11, x => { box(x, g - 27, 8, 19, '#fff'); box(x + 2, g - 29, 4, 2, '#fff'); box(x + 7, g - 27, 1, 19, '#d8cfc0'); }); box(0, g - 20, W, 3, '#efe6d8'); }
+      ground('#e6cf9c', '#6bae4e', fall ? '#d9702f' : '#93d06f');
+    } else if (place === 'roofs') {
+      sky('#4a3f8c', '#8a5a9c', '#d97f8a', '#f6b27a'); box(W * .7, V.top + 12, 20, 20, '#fff0c0'); cloud('#ffffff50');
+      loop(.2, 44, (x, i) => { const h = 50 + i * 37 % 60; box(x, g - h, 38, h, '#5a4470'); for (let j = 0; j < h - 14; j += 12) for (const k of [6, 16, 26]) if ((i + j + k) % 5) box(x + k, g - h + 7 + j, 5, 6, '#ffd27a'); });
+      loop(.55, 95, (x, i) => { box(x, g - 40, 20, 34, INK); box(x + 1, g - 39, 18, 33, '#9d4a44'); box(x - 2, g - 46, 24, 7, '#c96a5c'); box(x + 5, g - 58 - Math.floor(t * 4 + i) % 5, 7, 6, '#ffffff50'); });
+      ground('#c96a5c', '#a4503f', '#8a3f38'); loop(1, 14, x => box(x, g - 6, 1, 22, '#a4503f'));
+    } else if (place === 'market') {
+      sky('#8fcdf0', '#bfe5f7', '#f7e8c4'); cloud('#fff'); loop(.3, 60, (x, i) => { const h = 80 + i % 3 * 16; box(x, g - h, 56, h, ['#e8c9a0', '#d9a98a', '#c9b8d4'][i % 3]); for (let j = 10; j < h - 40; j += 20) { box(x + 10, g - h + j, 11, 12, '#6b8fa5'); box(x + 34, g - h + j, 11, 12, '#6b8fa5'); } });
+      loop(.6, 84, (x, i) => { box(x + 3, g - 50, 3, 44, '#8a5a34'); box(x + 62, g - 50, 3, 44, '#8a5a34'); for (let j = 0; j < 8; j++) box(x - 1 + j * 9, g - 60, 9, 15 + j % 2 * 2, j % 2 ? '#fff' : ['#e4574c', '#2f7fb8', '#46a35c'][i % 3]); box(x + 2, g - 26, 65, 20, '#b98246'); box(x + 2, g - 26, 65, 3, '#d9a566'); put(icon('fish'), x + 10, g - 38); put(icon('fish'), x + 36, g - 38); });
+      ground('#c4bcc9', '#9a90a5', '#847a92');
+    } else if (place === 'alley') {
+      box(0, 0, W, g, '#8f4d44'); loop(.6, 24, (x, i) => { for (let y = 4, j = 0; y < g; y += 9, j++) { box(x, y, 24, 1, '#6d3835'); box(x + (j % 2) * 12, y, 1, 9, '#6d3835'); } });
+      loop(.6, 88, (x, i) => { box(x + 14, g - 104, 34, 42, INK); box(x + 16, g - 102, 30, 38, i % 3 ? '#ffd27a' : '#41506b'); box(x + 30, g - 102, 2, 38, INK); box(x + 12, g - 62, 38, 4, '#d9c3a5'); if (i % 2) { box(x + 48, g - 130, 50, 1, '#fff'); box(x + 56, g - 129, 12, 15, '#63aebf'); box(x + 74, g - 129, 14, 11, '#fff1dc'); } });
+      ground('#8b8fa3', '#6d7086', '#5a5c72');
+    } else {
+      sky('#5fb4e4', '#8fcdf0', '#d3effa'); cloud('#fff'); box(0, g - 58, W, 52, '#3a94c9'); loop(.3, 30, (x, i) => box(x, g - 52 + i * 13 % 40, 12, 2, '#7cc6ea'));
+      loop(.4, 120, (x, i) => { const y = g - 34 + Math.round(Math.sin(t * 2 + i)); box(x + 4, y, 56, 16, INK); box(x + 6, y + 1, 52, 13, ['#e4574c', '#fff', '#2c6b78'][i % 3]); box(x + 6, y + 1, 52, 3, '#ffe9b0'); box(x + 30, y - 52, 3, 52, '#8a5a34'); for (let j = 0; j < 40; j += 2) box(x + 34, y - 48 + j, j * .6, 2, '#fff1dc'); });
+      ground('#c9965c', '#2f7fb8', '#a5713c'); loop(1, 20, x => box(x, g - 6, 1, 22, '#a5713c'));
+    }
+  },
+};

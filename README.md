@@ -1,1 +1,30 @@
-# balou-s-adventure
+# Balou's adventure
+
+A cozy pixel art game for iPhone about Balou, a devious, playful and very hungry black cat.
+
+- **Home:** feed, cuddle and play with Balou, decorate his room, fill the scrapbook and trade up spare finds.
+- **Neighbourhood:** pick a place and Balou walks on by himself. Tap things to search them and tap anywhere else to hop. He has 5 hearts and keeps everything he finds.
+- **Nine Lives Below:** a dungeon played with cards that are cat moves. Go home with the loot, or risk it for better loot.
+- **Mickey and Felix** give advice. Pick one, or let them take turns.
+
+## Play it
+
+The game is a plain web page with no build step. Serve the `game` folder and open it in a browser:
+
+    cd game
+    python3 -m http.server 8000
+
+## Where things are
+
+| File | What is in it |
+|---|---|
+| `catalog.js` | Finds, rarities, bonuses, places, advice and banter |
+| `trip.js` | Rules of Nine Lives Below: cards, opponents, map |
+| `walk.js` | The neighbourhood walks |
+| `sprites.js` | All pixel art, drawn by code. Cat colours are in `COATS` |
+| `scenes.js` | Backgrounds for home, the neighbourhood and Nine Lives Below |
+| `game.js` | The save, menus, input and main loop |
+
+Progress is saved on the device, in the browser's local storage.
+
+The font is Jersey 20, under the SIL Open Font License (`game/fonts/LICENSE.txt`).
