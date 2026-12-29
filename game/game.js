@@ -105,7 +105,8 @@ function upgrade(slot) {
 /* ---------- places, ingredients and cooking ---------- */
 const rank = place => ORDER.indexOf(place), isOpen = place => rank(place) < S.open, ing = r => S.ing[ORDER[r]] || 0;
 const ingTag = (r, n) => `<span class="price">${ic('ing-' + ORDER[r])}${n}</span>`;
-const canCook = r => recipes(r).some(([k, n]) => ing(k) >= n);
+const amount = (n, r) => `${n} ${n === 1 ? INGREDIENT[ORDER[r]][1].replace(/s$/, '') : INGREDIENT[ORDER[r]][1]}`;
+const canCook = r => ing(r) >= MEAL;
 const DINNERS = ITEMS.filter(i => i.slot === 'food' && i.r >= 0);
 function unlock() {
   if (S.open >= ORDER.length) return; const n = UNLOCK[S.open], from = ORDER[S.open - 1], p = ORDER[S.open]; if (ing(S.open - 1) < n) return toast(`You need ${n - ing(S.open - 1)} more ${INGREDIENT[from][1]}.`);
@@ -114,16 +115,16 @@ function unlock() {
 // Many ingredients of one place become one of the next, as long as that place is open.
 function tradeUp(k) {
   if (ing(k) < TRADE_UP || k + 1 >= S.open) { Sound.tap(); return toast(`You need ${TRADE_UP - ing(k)} more ${INGREDIENT[ORDER[k]][1]} to trade.`); }
-  S.ing[ORDER[k]] -= TRADE_UP; S.ing[ORDER[k + 1]] = ing(k + 1) + 1; Sound.coin(); toast(`${TRADE_UP} ${INGREDIENT[ORDER[k]][1]} traded for 1 ${INGREDIENT[ORDER[k + 1]][1]}.`); marks(); drawSheet(); save();
+  S.ing[ORDER[k]] -= TRADE_UP; S.ing[ORDER[k + 1]] = ing(k + 1) + 1; Sound.coin(); toast(`${TRADE_UP} ${INGREDIENT[ORDER[k]][1]} traded for ${amount(1, k + 1)}.`); marks(); drawSheet(); save();
 }
-const tradeRows = () => `<div class="shead"><b>Trade up ingredients</b></div>${S.open < 2 ? `<p>Open the rooftops first. Then ${TRADE_UP} catnip can become 1 ${INGREDIENT.roofs[1]}.</p>` : ORDER.slice(0, S.open - 1).map((p, k) => `<button class="btn wide trade ${ing(k) < TRADE_UP ? 'short' : ''}" ${rar(k + 1)} data-trade="${k}" aria-label="Trade ${TRADE_UP} ${INGREDIENT[p][1]} for 1 ${INGREDIENT[ORDER[k + 1]][1]}">${ingTag(k, TRADE_UP)}<span>for</span>${ingTag(k + 1, 1)}<small>You have ${ing(k)}</small></button>`).join('')}`;
-function cook(id, k) {
-  const i = ITEM[id], n = recipes(i.r).find(x => x[0] === k)[1]; if (ing(k) < n) { Sound.tap(); return toast(`You need ${n - ing(k)} more ${INGREDIENT[ORDER[k]][1]}. Fly at the ${PLACES[ORDER[k]].name.toLowerCase()} to find them.`, 3500); }
+const tradeRows = () => `${S.open < 2 ? `<p>Open the rooftops first. Then ${TRADE_UP} catnip can become ${amount(1, 1)}.</p>` : ORDER.slice(0, S.open - 1).map((p, k) => `<button class="btn wide trade ${ing(k) < TRADE_UP ? 'short' : ''}" ${rar(k + 1)} data-trade="${k}" aria-label="Trade ${TRADE_UP} ${INGREDIENT[p][1]} for 1 ${INGREDIENT[ORDER[k + 1]][1]}">${ingTag(k, TRADE_UP)}<span>for</span>${ingTag(k + 1, 1)}<small>You have ${ing(k)}</small></button>`).join('')}`;
+function cook(id) {
+  const i = ITEM[id], k = i.r, n = MEAL; if (ing(k) < n) { Sound.tap(); return toast(`You need ${n - ing(k)} more ${amount(n - ing(k), k).replace(/^\d+ /, '')}. Fly at the ${PLACES[ORDER[k]].name.toLowerCase()} to find them.`, 3500); }
   S.ing[ORDER[k]] -= n; const old = S.pieces[id]; complete(id); if (old) S.pieces[id] = old; addXp(2 + i.r * 2); Sound.good(); toast(`${i.name} is ready!`); hud(); marks(); drawSheet(); save();
 }
 function dinnerRow(i) {
   const have = S.have[i.id] || 0;
-  return `<div class="opt up dish" ${rar(i.r)}><i class="im">${itemPic(i.id)}</i><span><b>${i.name}</b><small><em>${i.r < 0 ? 'Always there' : RARITY[i.r].name}</em>. Full for ${hours(fullHours(i))}</small>${i.r < 0 ? '' : `<small>In Nine Lives Below: ${bonusText(DINNER[i.r])}</small>`}${effectText(i.id) ? `<small>${cap(effectText(i.id))}</small>` : ''}</span><span class="pay">${i.r < 0 || have ? `<button class="btn go" data-feed="${i.id}">Feed${have && i.r >= 0 ? ` (${have})` : ''}</button>` : ''}${recipes(i.r).filter(([k]) => k < S.open).map(([k, n]) => `<button class="btn ${ing(k) < n ? 'short' : ''}" data-cook="${i.id}" data-from="${k}" aria-label="Cook with ${n} ${INGREDIENT[ORDER[k]][1]}">Cook ${ingTag(k, n)}</button>`).join('')}</span></div>`;
+  return `<div class="opt up dish" ${rar(i.r)}><i class="im">${itemPic(i.id)}</i><span><b>${i.name}</b><small><em>${i.r < 0 ? 'Always there' : RARITY[i.r].name}</em>. Full for ${hours(fullHours(i))}</small>${i.r < 0 ? '' : `<small>In Nine Lives Below: ${bonusText(DINNER[i.r])}</small>`}${effectText(i.id) ? `<small>${cap(effectText(i.id))}</small>` : ''}</span><span class="pay">${i.r < 0 || have ? `<button class="btn go" data-feed="${i.id}">Feed${have && i.r >= 0 ? ` (${have})` : ''}</button>` : ''}${i.r >= 0 && i.r < S.open ? `<button class="btn ${canCook(i.r) ? '' : 'short'}" data-cook="${i.id}" aria-label="Cook with ${MEAL} ${INGREDIENT[ORDER[i.r]][1]}">Cook ${ingTag(i.r, MEAL)}</button>` : ''}</span></div>`;
 }
 const pantry = () => `<div class="purse">${ORDER.slice(0, S.open).map((p, r) => `<span title="${INGREDIENT[p][0]}">${ic('ing-' + p)}${ing(r)}</span>`).join('')}</div>`;
 // What still has to be done to open the next place.
@@ -460,6 +461,7 @@ function closeSheet() { if (!sheet) return; sheet = null; $('stage').classList.r
 // Balou's own menu: how he looks, and how his room looks.
 const profileTabs = on => `<div class="row two">${[['look', 'His look'], ['room', 'His room']].map(([id, n]) => `<button class="btn" data-do="${id === 'room' ? 'roomtab' : id}" aria-pressed="${id === on}">${n}</button>`).join('')}</div>`;
 const looks = slot => `<div class="grid">${(CAN_BE_EMPTY.includes(slot) ? [`<button class="box" data-put="" data-slot="${slot}" aria-pressed="${!S.decor[slot]}"><span class="im"></span>Nothing</button>`] : []).concat(ITEMS.filter(i => i.slot === slot && S.have[i.id]).map(i => `<button class="box" ${rar(i.r)} data-put="${i.id}" data-slot="${slot}" aria-pressed="${S.decor[slot] === i.id}"><span class="im">${itemPic(i.id)}</span>${i.name}${i.friend ? '<small>A gift</small>' : i.r >= 0 ? `<small>${RARITY[i.r].name}</small>` : ''}</button>`)).join('')}</div>`;
+const kitchenTabs = on => `<div class="row two">${[['kitchen', 'Cook'], ['tradeup', 'Trade up']].map(([id, n]) => `<button class="btn" data-do="${id}" aria-pressed="${id === on}">${n}</button>`).join('')}</div>`;
 // The menu with the settings.
 const VERSION = '0.9', back = '<button class="btn wide" data-do="menu">Back to the menu</button>';
 const toggle = (id, name, on, note = '') => `<button class="set" role="switch" aria-checked="${on}" data-do="${id}"><span>${name}${note ? `<small>${note}</small>` : ''}</span><i class="switch"></i></button>`;
@@ -487,7 +489,8 @@ const SHEETS = {
       <button class="btn go wide" data-do="startrun">${feeFor(d) ? `Go in for ${priceTag(feeFor(d))}` : 'Go in for free'}</button><p class="small">${feeFor(d) ? `You have ${S.fish} gold.` : 'Not enough gold? Then Mickey and Felix let him in for free.'}</p>`];
   },
   feed: () => ['Dinner time', `<p>${S.full > Date.now() ? `<b>Balou is full for ${hours((S.full - Date.now()) / HOUR)} more.</b> Only better food can tempt him.` : 'What will Balou have?'}</p><div class="grid">${[ITEM.kibble, ...DINNERS.filter(i => S.have[i.id] > 0)].map(i => `<button class="box" ${rar(i.r)} data-feed="${i.id}"><span class="im">${itemPic(i.id)}</span>${i.name}${i.r < 0 ? '' : ` x${S.have[i.id]}`}<small>Full for ${hours(fullHours(i))}</small></button>`).join('')}</div>${DINNERS.some(i => S.have[i.id] > 0) ? '' : '<p>Nothing cooked yet. Cook him something better than kibble in the kitchen.</p>'}<button class="btn wide" data-do="kitchen">Go to the kitchen</button>`],
-  kitchen: () => ["Balou's kitchen", `<div class="stove">${ic('pot')}<p>${S.full > Date.now() ? `<b>Balou is full for ${hours((S.full - Date.now()) / HOUR)} more.</b> ` : ''}Cook with what he finds while flying. Better dinners last longer and make him stronger in Nine Lives Below.</p></div>${pantry()}${[ITEM.kibble, ...DINNERS.filter(i => i.r <= S.open || S.have[i.id])].map(dinnerRow).join('')}${S.open < ORDER.length ? `<p>Better ingredients: open the <b>${PLACES[ORDER[S.open]].name.toLowerCase()}</b>. ${goalText()}</p>` : ''}${tradeRows()}`],
+  kitchen: () => ["Balou's kitchen", `${kitchenTabs('kitchen')}<div class="stove">${ic('pot')}<p>${S.full > Date.now() ? `<b>Balou is full for ${hours((S.full - Date.now()) / HOUR)} more.</b> ` : ''}Cook with what he finds while flying. Better dinners last longer and make him stronger in Nine Lives Below.</p></div>${pantry()}${[ITEM.kibble, ...DINNERS.filter(i => i.r < S.open || S.have[i.id])].map(dinnerRow).join('')}${S.open < ORDER.length ? `<p>Better ingredients: open the <b>${PLACES[ORDER[S.open]].name.toLowerCase()}</b>. ${goalText()}</p>` : ''}`],
+  tradeup: () => ["Balou's kitchen", `${kitchenTabs('tradeup')}<p>Swap ${TRADE_UP} ingredients for 1 of the next rarity.</p>${pantry()}${tradeRows()}`],
   look: () => ['Balou', `${profileTabs('look')}<div class="mirror">${pic(catSprite('balou', 'sit', 'happy'))}${pic(catSprite('balou', 'walk'))}</div>${GEAR.map(k => `<div class="shead"><b>${slotName(k)}</b><small>${levelName(S.lv[k])}</small></div>${ITEMS.some(i => i.slot === k && S.have[i.id]) ? looks(k) : `<p>Nothing unlocked yet. The first one costs ${levelCost(0)} gold in the shop.</p>`}`).join('')}<button class="btn wide" data-do="shop" style="margin-bottom:12px">To the shop</button>${GEAR.some(k => S.lv[k]) ? `<details><summary>What his gear does in a fight</summary>${GEAR.map(k => S.lv[k] ? `<p>${slotName(k)}</p>${bonusBox(k)}` : '').join('')}</details>` : ''}`],
   room: () => { if (GEAR.includes(tab)) tab = 'wall'; return ['Balou', `${profileTabs('room')}<canvas id="peek" role="img" aria-label="His room as it looks now"></canvas><div class="tabs">${SLOTS.filter(s => s[0] !== 'food' && !GEAR.includes(s[0])).map(([id, n]) => `<button class="btn" data-tab="${id}" aria-pressed="${id === tab}">${n}</button>`).join('')}</div>${looks(tab)}${upgradeRow(tab)}${bonusBox(tab)}`]; },
   menu: () => ['Menu', `<div class="shead"><b>Sound</b></div>${toggle('sound', 'Sound', S.sound)}<label class="set"><span>Volume</span><input id="volume" type="range" min="0" max="100" value="${Math.round(S.volume * 100)}" ${S.sound ? '' : 'disabled'}></label>
@@ -579,7 +582,7 @@ const DO = {
   fly() { closeSheet(); Fly.start(placeId, placeId === S.hot); if (S.view !== 'fly') fill('fun', 6); S.view = 'fly'; talk = []; $('toast').classList.remove('show'); dock(); hud(); measure(); Fly.start(placeId, placeId === S.hot); ui(); save(); },
   unlock, collect: collectSleep, bed: () => openSheet('sleep'), cave: goCave, stall: () => openSheet('stall'), dive: () => openSheet('dive'), startrun: startRun,
   shallower() { S.depth = Math.max(0, pickedDepth() - 1); Sound.tap(); drawSheet(); }, deeper() { S.depth = Math.min(S.bosses, DEPTH.max, pickedDepth() + 1); Sound.tap(); drawSheet(); },
-  kitchen() { if (S.view === 'fly') { S.view = 'town'; ui(); } openSheet('kitchen'); },
+  kitchen() { if (S.view === 'fly') { S.view = 'town'; ui(); } openSheet('kitchen'); }, tradeup() { Sound.tap(); openSheet('tradeup'); },
   shop() { if (S.view === 'fly') { S.view = 'town'; ui(); } openSheet('store'); },
 };
 const IN_HOME = ['food', 'fun', 'love'];
@@ -597,7 +600,7 @@ $('stage').addEventListener('click', e => {
   if (d.offer) { if (offer.length < 3) offer.push(d.offer); Sound.tap(); return drawSheet(); }
   if (d.unoffer) { offer.splice(d.unoffer, 1); Sound.tap(); return drawSheet(); }
   if ('put' in d) { S.decor[d.slot] = d.put; wear(); if (!toldLook) { toldLook = true; toast('Looks good! All his bonuses stay on.'); } Sound.tap(); hud(); drawSheet(); return save(); }
-  if (d.cook) return cook(d.cook, +d.from);
+  if (d.cook) return cook(d.cook);
   if (d.trade) return tradeUp(+d.trade);
   if (d.boost) return buyBoost(d.boost);
   if (d.lunch) { const i = S.lunch.indexOf(d.lunch); if (d.out) S.lunch.splice(i, 1); else S.lunch.push(d.lunch); Sound.tap(); drawSheet(); return save(); }
