@@ -42,18 +42,44 @@ const Fly = {
     for (const p of s.pops) this.coin(p.x, p.y - p.t * 26, 0);
     if (!s.on) { const y = s.y + 38 + Math.floor(t * 3) % 2 * 2; box(cx - 7, y, 14, 16, INK); box(cx - 6, y + 1, 12, 14, '#fff6e4'); box(cx - 1, y + 3, 2, 5, INK); for (let i = 0; i < 5; i++) box(cx - i, y - 9 + i, i * 2 + 1, 1, '#fff'); }
   },
-  coin(x, y, t) { const [c, d, l] = PLACES[this.s.place].coin, w = [10, 7, 3, 7][Math.floor(t * 7 + x * .02) % 4] || 10; box(x - w / 2 - 1, y - 4, w + 2, 9, INK); box(x - w / 2, y - 6, w, 13, INK); box(x - w / 2, y - 4, w, 9, c); box(x - w / 2 + 1, y - 5, Math.max(1, w - 2), 11, c); if (w > 5) { box(x - w / 2 + 1, y - 3, 1, 6, l); box(x - 1, y - 2, 2, 5, d); } },
+  coin(x, y, t) {
+    const [c, d, l] = PLACES[this.s.place].coin, i = Math.floor(t * 7 + x * .02) % 4, w = [6, 4, 1.4, 4][i] || 6;
+    glow(x, y, 13, l.length === 7 ? l : '#fff0b0', .35);
+    stand(catCache[['spin', this.s.place, w]] ??= make(18, 18, p => { p.ell(9, 9, w + .4, 6.6, d).ell(9 - (w > 2 ? .5 : 0), 8.5, w, 6, c, d, l); if (w === 6) p.ell(9, 10.5, 2.4, 1.9, tone(d, -1)).dots([[6, 8], [8, 6], [10, 6], [12, 8]], tone(d, -1)); else if (w === 4) p.rect(9, 6, 1, 6, d); p.set(9 - Math.floor(w / 2), 5, '#fff'); }), x, y + 9);
+  },
   // One half of a gate. up: it stands on the ground. Every place has its own.
   column(place, x, y0, y1, up) {
-    const h = y1 - y0; if (h <= 0) return; const cap = up ? y0 : y1 - 11, [a, d, l, c, cd] = { garden: ['#4fa653', '#33803f', '#7cc863', '#5fb35a', '#33803f'], park: ['#8a5a34', '#6b4425', '#a5703a', '#e07b2e', '#b2521f'], roofs: ['#b5564a', '#8a3f38', '#cf7566', '#d98a70', '#9d4a44'], market: ['#d9a566', '#a5703a', '#efc68d', '#e4574c', '#b2433a'], alley: ['#8fa0ad', '#6b7a87', '#b4c1cb', '#b4c1cb', '#6b7a87'], harbour: ['#a5713c', '#7d5130', '#c9965c', '#e6cf9c', '#b99a62'] }[place];
-    box(x - 14, y0, 28, h, INK); box(x - 13, y0, 26, h, a); box(x - 13, y0, 4, h, l); box(x + 7, y0, 6, h, d);
-    const lines = (step, fn) => { for (let k = 0; k * step < h; k++) fn(up ? y0 + 12 + k * step : y1 - 12 - k * step, k); }, inside = (yy, hh, xx, ww, col) => { const p = Math.max(y0, yy), q = Math.min(y1, yy + hh); if (q > p) box(xx, p, ww, q - p, col); };
-    if (place === 'garden') lines(9, (y, k) => { inside(y, 2, x - 8 + k * 7 % 13, 5, d); inside(y + 4, 2, x - 9 + k * 5 % 14, 4, l); if (k % 4 === 1) { inside(y + 3, 4, x - 5 + k * 3 % 9, 4, '#ff8fa3'); } });
-    if (place === 'park') lines(14, (y, k) => inside(y, 6, x - 5 + k * 5 % 9, 2, d));
-    if (place === 'roofs') lines(8, (y, k) => { inside(y, 1, x - 13, 26, d); inside(y, 8, x - 5 + k % 2 * 9, 1, d); });
-    if (place === 'market') lines(24, y => { inside(y, 2, x - 13, 26, INK); inside(y + 10, 1, x - 13, 26, d); inside(y + 5, 2, x - 5, 9, l); });
-    if (place === 'alley') lines(30, y => { inside(y, 5, x - 13, 26, d); inside(y + 1, 1, x - 13, 26, l); });
-    if (place === 'harbour') lines(26, y => { for (let i = 0; i < 3; i++) inside(y + i * 3, 2, x - 13, 26, '#e6cf9c'); });
-    box(x - 18, cap - 1, 36, 13, INK); box(x - 17, cap, 34, 11, c); box(x - 17, cap + 8, 34, 3, cd); box(x - 17, cap, 34, 2, '#ffffff50');
+    const h = Math.round(y1 - y0), H = V.h; if (h <= 0) return;
+    const c = layer(['column', place, up, H], 40, H, () => put(make(40, H, p => this.pillar(p, place, up, H)), 0, 0));
+    V.g.drawImage(c, 0, up ? 0 : H - h, 40, h, Math.round(x) - 20, Math.round(y0), 40, h);
+  },
+  // Draws a whole pillar with its end at the top (up) or at the bottom. The body is 28 wide, the end 36.
+  pillar(p, place, up, H) {
+    const round = (y, hh, c, x = 6, w = 28) => { for (let i = 0; i < w; i++) { const u = i / (w - 1); p.rect(x + i, y, 1, hh, tone(c, u < .08 ? .3 : u < .24 ? 1.2 : u < .5 ? .3 : u < .72 ? -.3 : u < .9 ? -1.1 : -1.8)); } };
+    const Y = q => up ? q : H - 1 - q, at = (q, hh) => up ? q : H - q - hh;   // q counts from the open end
+    const rows = (from, step, fn) => { for (let q = from, k = 0; q < H; q += step, k++) fn(q, k); };
+    if (place === 'garden') {
+      p.rect(7, 0, 26, H, '#3f8a42'); rows(2, 7, (q, k) => { for (let i = 0; i < 4; i++) p.ell(9 + i * 7.4 + k % 2 * 2 - 1, Y(q), 4.4, 4.2, i > 2 ? '#2f7a4a' : '#4fa04a', i > 1 ? '#24604a' : '#2f7a4a', i < 2 ? '#93c94f' : '#5fae4a'); });
+      for (let i = 0; i < H * .5; i++) { const x = 6 + rnd(i) * 27, y = rnd(i, 2) * H; p.set(x, y, x < 17 ? '#c4e67a' : x > 26 ? '#1f5a44' : '#7cc050').set(x + 1, y, x < 17 ? '#a8d65a' : x > 26 ? '#1f5a44' : '#7cc050'); }
+      rows(22, 19, (q, k) => { const x = 11 + k * 11 % 19, c = ['#ff8fb0', '#fff', '#ffd23c', '#c79af0'][k % 4]; p.ell(x, Y(q), 2.6, 2.6, c, tone(c, -1)).rect(x, Y(q), 1, 1, '#ff9f3c').set(x - 1, Y(q) - 1, tone(c, 2)); });
+      p.rect(3, at(0, 11), 34, 11, '#b87333').rect(3, at(0, 11), 34, 2, '#efc080').rect(3, at(0, 11) + 9, 34, 2, '#8a4f2a').rect(3, at(0, 11) + 5, 34, 1, '#8a4f2a').tex('#b87333', 'plank'); for (const x of [8, 20, 31]) leaves(p, x, Y(up ? 1 : 10) + (up ? 0 : 0), 5, 2.6, '#4fa04a', '#2f7a4a', '#a8d65a');
+      for (const x of [6, 33]) p.rect(x, at(0, 11) + 3, 1, 1, '#5a2f22');
+    } else if (place === 'park') {
+      round(0, H, '#8f5a34'); for (let i = 0; i < H / 5; i++) { const x = 7 + rnd(i) * 25, y = rnd(i, 2) * H, n = 5 + rnd(i, 3) * 9; p.rect(x, y, 1, n, '#5a2f22'); if (x < 28) p.rect(x + 1, y + 1, 1, n - 2, '#c98a4a'); } rows(40, 62, (q, k) => p.ell(17 + k % 2 * 7, Y(q), 4, 5, '#5a2f22').ell(17 + k % 2 * 7, Y(q), 2.4, 3.4, '#3a1c1c')); rows(60, 70, (q, k) => { const x = k % 2 ? 33 : 7; p.ell(x, Y(q), 5, 2.4, '#e8862e', '#b0481f', '#ffc04a'); });
+      round(at(0, 11), 11, '#a86c3c', 2, 36); p.rect(2, at(0, 11), 36, 2, up ? '#93c94f' : '#c98a4a'); if (up) for (let x = 2; x < 38; x++) p.rect(x, 2, 1, Math.floor(rnd(x) * 4), x < 24 ? '#6db24a' : '#3f8a42'); else for (let x = 4; x < 36; x += 5) p.ell(x, H - 3, 3, 3, x % 2 ? '#e8862e' : '#d9563b', '#96303a', '#ffc04a');
+    } else if (place === 'roofs') {
+      p.rect(6, 0, 28, H, '#6d2f38'); rows(0, 6, (q, k) => { for (let x = 6 - k % 2 * 5; x < 34; x += 10) for (let i = 0; i < 9; i++) if (x + i >= 6 && x + i < 34) { const u = (x + i - 6) / 28; p.rect(x + i, at(q, 5), 1, 5, tone('#c0604e', (rnd(x, k) - .5) * .9 + (u < .2 ? .8 : u > .8 ? -1.4 : u > .6 ? -.6 : 0))).set(x + i, at(q, 5), tone('#d9806a', u > .7 ? -1 : .4)); } });
+      round(at(0, 11), 11, '#b8a8b4', 2, 36); p.rect(2, at(0, 11), 36, 1, '#efe4e0').rect(2, at(0, 11) + 7, 36, 1, '#7a6a80');
+    } else if (place === 'market') {
+      rows(11, 28, (q, k) => { const y = at(q, 28); p.rect(6, y, 28, 28, '#c98440'); for (let i = 0; i < 4; i++) p.rect(8, y + 3 + i * 6, 24, 5, tone('#d99a54', (rnd(i, k) - .5) * 1.2)).rect(8, y + 3 + i * 6, 24, 1, '#efc080').rect(8, y + 8 + i * 6, 24, 1, '#7a4326'); p.rect(6, y, 28, 3, '#e0a45c').rect(6, y + 25, 28, 3, '#a5622f').rect(6, y, 3, 28, '#e0a45c').rect(31, y, 3, 28, '#9c5a2c').rect(6, y + 27, 28, 1, '#5a2f22').dots([[7, y + 1], [32, y + 1], [7, y + 26], [32, y + 26]], '#5a2f22'); if (k % 2) fishShape(p, 18, y + 14, '#5fa8cc', '#2f6f9c', '#bfe6f0'); });
+      for (let i = 0; i < 6; i++) { const c = i % 2 ? '#fff6e4' : '#d9483b', x = 2 + i * 6; p.rect(x, at(0, 11), 6, 9, c).rect(x, at(0, 11), 6, 2, tone(c, 1)).rect(x, at(0, 11) + 7, 6, 2, tone(c, -.8)).ell(x + 2.5, at(0, 11) + 9, 2.4, 1.6, tone(c, -.3)); }
+    } else if (place === 'alley') {
+      round(0, H, '#8f9db4'); rows(34, 44, (q, k) => { round(at(q, 7), 7, '#a5b3c8', 4, 32); p.rect(4, at(q, 7), 32, 1, '#dfe8f0').rect(4, at(q, 7) + 6, 32, 1, '#4f5a78'); for (const x of [7, 19, 31]) p.rect(x, at(q, 7) + 3, 2, 2, '#5a6484'); if (k % 2) for (let i = 0; i < 12; i++) p.rect(10 + i, at(q, 7) + 7, 1, 2 + rnd(i, k) * 9, i % 3 ? '#b0704a' : '#c98a5a'); });
+      round(at(0, 11), 11, '#b4c1d4', 2, 36); p.rect(2, at(0, 11), 36, 1, '#eef4f8').rect(2, at(0, 11) + 10, 36, 1, '#4f5a78'); for (const x of [6, 14, 24, 32]) p.rect(x, at(0, 11) + 4, 2, 3, '#5a6484').set(x, at(0, 11) + 4, '#fff');
+    } else {
+      round(0, H, '#a5703f'); for (let i = 0; i < H / 6; i++) p.rect(8 + rnd(i) * 23, rnd(i, 2) * H, 1, 6 + rnd(i, 3) * 10, rnd(i, 4) > .5 ? '#6b3a20' : '#d9a05c');
+      rows(26, 48, q => { for (let i = 0; i < 4; i++) { round(at(q + i * 4, 4), 4, '#e6cf9c', 4, 32); p.rect(4, at(q + i * 4, 4) + 3, 32, 1, '#8f7244'); for (let x = 5; x < 35; x += 4) p.rect(x, at(q + i * 4, 4) + 1, 2, 1, '#b99a62'); } });
+      round(at(0, 11), 11, '#d9b27a', 2, 36); p.rect(2, at(0, 11), 36, 2, '#fbe6bc').rect(2, at(0, 11) + 9, 36, 2, '#8a5a34'); for (const x of [7, 31]) p.rect(x, at(0, 11) + 4, 2, 2, '#5b6484');
+    }
   },
 };
