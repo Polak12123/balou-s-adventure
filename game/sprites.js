@@ -27,7 +27,9 @@ function catHead(p, x, y, k, eyes) {
   if (!k.plain) p.ell(x - 4, y + 5, 2, 1, tone(k.w, 1));
   for (const s of [-1, 1]) {
     const e = x + s * 7, dark = k.plain ? '#0b0810' : LINES[k.tabby ? 'mickey' : 'felix'];
-    if (eyes === 'open') {   // round eyes: darker on top, glowing below, a big and a small light
+    if (eyes === 'left' || eyes === 'right') {   // half shut, looking away: he knows nothing about any pot
+      const q = eyes === 'left' ? -2 : 2; p.ell(e, y, 4.6, 3.6, dark).ell(e, y + .5, 3.7, 2.6, k.eye).rect(e - 4, y - 3, 9, 2, f[2]).rect(e - 4, y - 1, 9, 1, dark).rect(e + q - 1, y, 3, 3, '#120c16').set(e + q, y, '#fff');
+    } else if (eyes === 'open') {   // round eyes: darker on top, glowing below, a big and a small light
       p.ell(e, y - 1, 4.6, 4.6, dark).ell(e, y - .5, 3.7, 3.7, k.eye).rect(e - 2, y - 4, 5, 1, tone(k.eye, -1.6)).rect(e - 3, y - 3, 7, 1, tone(k.eye, -.8)).rect(e - 2, y + 2, 5, 1, tone(k.eye, 1.6));
       p.rect(e - 1, y - 3, 3, 5, '#120c16').rect(e, y - 4, 1, 7, '#120c16').rect(e - 2, y - 3, 2, 2, '#fff').set(e + 1, y + 1, '#fff');
     } else if (eyes === 'happy') p.line([[e - 3, y + 1], [e, y - 2], [e + 3, y + 1]], k.plain ? k.eye : dark, 1).line([[e - 3, y + 2], [e, y - 1], [e + 3, y + 2]], k.plain ? tone(k.eye, -1) : dark, 1);
@@ -61,7 +63,7 @@ const catCache = {};
 function catSprite(who, pose, eyes = 'open', f = 0) {
   return catCache[[who, pose, eyes, f, who === 'balou' ? Object.values(WORN) : '']] ??= make(64, 60, p => {
     const k = dressed(who), m = mane(k), foot = k.boot || (k.plain ? m[2] : k.w), cape = k.hat === 'mooncape';
-    if (pose === 'sit') {
+    if (['sit', 'lick', 'bat'].includes(pose)) {
       const t = [0, 1, 2, 1][f % 4], b = f % 4 === 2 ? 1 : 0;
       tailOn(p, [[41, 54], [48, 54], [52, 49], [51 + t / 2, 42], [52 + t, 36]], k);
       if (cape) capeOn(p, [[24, 32], [40, 32], [48, 55], [16, 55]], [[19, 50], [45, 48], [21, 44]]);
@@ -71,11 +73,33 @@ function catSprite(who, pose, eyes = 'open', f = 0) {
       if (!k.plain) p.ell(32, 41, 5, 5, k.w).rect(29, 45, 7, 1, tone(k.w, -1)); if (k.tabby) for (const y of [48, 51]) { stripe(p, [[27, y], [29, y]], k); stripe(p, [[34, y], [36, y]], k); }
       if (k.tuft) p.rect(31, 38, 3, 2, k.tuft).set(32, 40, k.tuft).set(33, 39, '#c9bfd6');
       toes(p, 28, 55, 4.5, foot); toes(p, 36, 55, 4.5, foot);
-      collar(p, 32, 34, k); catHead(p, 32, 23 + b, k, eyes); hatOn(p, 32, 23 + b, k.hat);
+      if (pose === 'lick') { collar(p, 32, 36, k); catHead(p, 31, 26, k, 'shut'); hatOn(p, 31, 26, k.hat); p.line([[37, 47], [41, 41], [36, 35 + f % 2 * 2]], m[2], 5).line([[36, 46], [39, 40]], m[3], 1); toes(p, 35, 34 + f % 2 * 2, 4, foot); if (f % 2) p.rect(31, 33, 3, 2, '#e8798a'); }
+      else { collar(p, 32, 34, k); catHead(p, 32, 23 + b, k, eyes); hatOn(p, 32, 23 + b, k.hat); }
+      if (pose === 'bat') { const h = f % 2 ? 38 : 46; p.line([[37, 43], [46, (43 + h) / 2 - 2], [54, h]], m[2], 5).line([[38, 41], [46, (43 + h) / 2 - 4]], m[3], 1); toes(p, 55, h, 4, foot); }
     } else if (pose === 'sleep') {   // a curled up loaf that breathes
       const up = (f % 2) * .8; p.ball(35, 46.5 - up / 2, 19, 10.5 + up, m, .03).ball(43, 48, 11, 8.5, m, 0);
       if (!k.plain) for (const x of [31, 36, 41, 46]) stripe(p, [[x, 37 + Math.abs(x - 36) / 4], [x + 2, 42 + Math.abs(x - 36) / 4]], k, 1);
       tailOn(p, [[53, 49], [50, 55], [41, 56], [31, 55]], k); catHead(p, 22, 44, k, 'shut');
+    } else if (pose === 'scratch') {   // on his hind legs, front paws up against something on the right
+      const a = f % 2 ? 4 : -4; tailOn(p, [[21, 52], [13, 55], [7, 51], [6, 43 + a / 2]], k, 5);
+      p.line([[34, 32], [42, 28 + a / 2], [48, 22 + a]], m[1], 5); toes(p, 49, 21 + a, 3.5, foot);
+      p.ball(27, 48, 10, 8, m, .03).ball(30, 39, 9, 13, m, .04); toes(p, 25, 56, 4.5, foot); toes(p, 34, 56, 4.5, foot);
+      if (k.tuft) p.rect(36, 34, 3, 2, k.tuft); collar(p, 33, 31, k); catHead(p, 33, 20, k, eyes); hatOn(p, 33, 20, k.hat);
+      p.line([[32, 38], [41, 35 - a / 2], [48, 29 - a]], m[2], 5).line([[32, 36], [41, 33 - a / 2]], m[3], 1); toes(p, 49, 28 - a, 3.5, foot);
+    } else if (pose === 'roll') {   // on his back, paws in the air
+      const w = f % 2 ? 2 : -2; tailOn(p, [[52, 51], [59, 48], [60, 41 + w]], k, 5);
+      for (const [x, y, d] of [[31, 42, -w], [47, 43, w]]) { p.line([[x, y], [x + d, y - 10]], m[1], 4); toes(p, x + d, y - 11, 3, foot); }
+      p.ball(37, 48, 18, 9, m, .03).ell(39, 45, 10, 5, m[3], m[2]); for (const [x, y, d] of [[27, 45, w], [43, 45, -w]]) { p.line([[x, y], [x + d, y - 10]], m[2], 5); toes(p, x + d, y - 11, 3.5, foot); }
+      catHead(p, 17, 45, k, eyes);
+    } else if (pose === 'stretch') {   // front low, tail up
+      tailOn(p, [[13, 36], [8, 28], [8, 19], [13, 12]], k, 5); p.line([[21, 42], [21, 54]], m[1], 5); p.line([[37, 50], [52, 55]], m[1], 4);
+      p.ball(18, 40, 9, 9, m, .04).ball(29, 45, 13, 7, m, .03); p.line([[15, 44], [15, 54]], m[2], 5).line([[36, 52], [55, 56]], m[2], 4); toes(p, 16, 55, 4, foot); toes(p, 56, 56, 4, foot); catHead(p, 43, 42, k, 'shut'); hatOn(p, 43, 42, k.hat);
+    } else if (pose === 'back') {   // from behind, looking out
+      const t = f % 2 * 3, fm = mane(k); tailOn(p, [[36, 55], [46, 55], [52, 50], [50 + t, 43]], k);
+      if (cape) capeOn(p, [[24, 32], [40, 32], [48, 55], [16, 55]], [[19, 50], [45, 48], [32, 44]]);
+      p.ball(32, 47, 14, 10.5, m, 0).ball(32, 40, 10, 9, m, .02); collar(p, 32, 34, k);
+      for (const s of [-1, 1]) p.poly([[32 + s * 15, 23], [32 + s * 15, 12], [32 + s * 13, 6], [32 + s * 7, 11], [32 + s * 2, 16]], s < 0 ? fm[2] : fm[1]);
+      p.ball(32, 24, 15.5, 11, fm, .02); hatOn(p, 32, 23, k.hat);
     } else {   // walk, crouch, jump, eat: seen from the side, facing right
       const low = pose === 'crouch' ? 4 : pose === 'slide' ? 8 : 0, s = pose === 'walk' ? [3, 0, -3, 0][f % 4] : 0, j = pose === 'jump' ? 6 : 0, lift = pose === 'walk' && f % 2 ? -1 : 0, y = low + lift;
       tailOn(p, [[13, 38 + low], [7, 34 + low], [5, 26 + low], [7 + (f % 2) * 2, 19 + low]], k, 5);
@@ -91,6 +115,18 @@ function catSprite(who, pose, eyes = 'open', f = 0) {
 }
 // The lit edge. It keeps black Balou visible in the dark.
 const RIMS = { balou: '#8f83ad', mickey: '#5a3a22', felix: '#66738a' };
+// The pot he should stay away from, whole and in pieces, and a bird outside the window.
+const shelfPot = () => catCache.shelfpot ??= make(20, 24, p => { p.rect(4, 13, 11, 9, '#ea7a55').rect(3, 12, 13, 3, '#f7a27a'); leaves(p, 9, 7, 7, 5, '#4fa04a', '#2f7a4a', '#a8d65a'); p.line([[15, 9], [17, 14], [16, 20]], '#4fa04a', 1); });
+const brokenPot = () => catCache.brokenpot ??= make(44, 18, p => { p.ell(22, 13, 16, 3, '#6b3a20', '#4a2616').ell(17, 11, 7, 3, '#7a4326'); for (const q of [[[4, 14], [9, 7], [12, 14]], [[27, 14], [33, 6], [37, 13]], [[15, 15], [20, 11], [23, 16]]]) p.poly(q, '#ea7a55'); p.line([[33, 7], [36, 12]], '#f7a27a', 1).line([[5, 13], [9, 8]], '#f7a27a', 1); leaves(p, 24, 8, 7, 4, '#4fa04a', '#2f7a4a', '#a8d65a'); });
+const birdSprite = f => catCache['bird' + f] ??= make(18, 15, p => { p.poly([[1, 6], [6, 7], [6, 10], [1, 9]], '#b83a4a').ell(8, 9, 4.5, 3.6, '#e4574c', '#b83a4a', '#ff9a8a').ell(12, 5.5, 3, 3, '#e4574c', '#b83a4a', '#ff9a8a').ell(9.5, 10.5, 2.6, 1.8, '#ffe3c4').rect(15, 5, 2, 2, '#ffc93c').set(13, 5, '#120c16'); if (f) p.poly([[6, 8], [10, 8], [5, 1]], '#8f2f42'); else p.poly([[4, 8], [9, 7], [5, 11]], '#8f2f42').rect(7, 12, 1, 2, '#8a4f2a').rect(10, 12, 1, 2, '#8a4f2a'); });
+// A plant with n bites out of it, on the side where he stands.
+function bitten(id, n) {
+  const s = itemSprite(id); if (!n) return s; return catCache['bite' + id + n] ??= (() => {
+    const c = document.createElement('canvas'), w = c.width = s.width, h = c.height = s.height, g = c.getContext('2d'); g.drawImage(s, 0, 0); const top = id === 'grass' ? .12 : .16, d = g.getImageData(0, 0, w, h), a = d.data;
+    for (let i = 0; i < n; i++) { const y0 = Math.round(h * (top + [.12, .24, .02, .33][i])); let x0 = 0; while (x0 < w && !a[(y0 * w + x0) * 4 + 3]) x0++; x0 += 1; const r = Math.max(3, w * .075);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const q = Math.hypot(x - x0, y - y0), o = (y * w + x) * 4; if (q < r) a[o + 3] = 0; else if (q < r + 1.1 && a[o + 3]) { a[o] = 30; a[o + 1] = 60; a[o + 2] = 50; } } }
+    g.putImageData(d, 0, 0); return c; })();
+}
 const portrait = who => catCache['p' + who] ??= make(36, 34, p => catHead(p, 18, 20, COATS[who], 'open'), LINES[who], RIMS[who]);
 
 /* ---------- the neighbourhood ---------- */

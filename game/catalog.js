@@ -198,6 +198,29 @@ const BANTER = {
   won: [
     [['felix', "You did it! Group cuddle!"], ['balou', "Group dinner."], ['mickey', "Both. In that order."]],
   ],
+  plant: [
+    [['mickey', "That plant is not a salad."], ['balou', "Then why is it green?"]],
+    [['balou', "Needs salt."], ['felix', "I think it needs water!"]],
+  ],
+  cactus: [
+    [['balou', "It bit me back!"], ['mickey', "Good for the cactus."]],
+    [['balou', "Spicy."], ['felix', "Those are the spikes, buddy."]],
+  ],
+  wallpaper: [
+    [['mickey', "A scratching post is cheaper than wallpaper."], ['balou', "But it doesn't make that sound."]],
+    [['balou', "I'm decorating."], ['felix', "I love the stripes!"]],
+  ],
+  art: [
+    [['mickey', "It was straight a minute ago."], ['balou', "Now it's art."]],
+  ],
+  empty: [
+    [['balou', "I can see the bottom."], ['mickey', "That is the pattern on the bowl."]],
+    [['balou', "Testing the bowl. It works. Fill it."], ['felix', "Very scientific!"]],
+  ],
+  pot: [
+    [['mickey', "What was that noise?"], ['balou', "What noise?"], ['mickey', "The pot, Balou."], ['balou', "The wind. Terrible wind today."]],
+    [['felix', "The pot fell down!"], ['balou', "I just got here."], ['felix', "You have leaves on your nose."]],
+  ],
   eaten: [
     [['balou', "Delicious. What's next?"], ['mickey', "Next is tomorrow."]],
     [['balou', "I left some for you."], ['felix', "The bowl is empty."], ['balou', "It's the thought that counts."]],

@@ -202,7 +202,7 @@ function shopPage() {
 }
 // For testing only: remove testRow and the DO.test buttons before the game is released. The real save is put aside first.
 const ASIDE = 'balou.before', aside = () => { try { return localStorage.getItem(ASIDE); } catch { return null; } };
-const testRow = () => `<div class="shead"><b>For testing</b></div><div class="row"><button class="btn" data-do="testcoins">999999 coins</button><button class="btn" data-do="testpieces">All pieces and places</button></div>${aside() ? '<button class="btn wide" data-do="testback" style="margin-top:8px">Back to my real save</button>' : ''}`;
+const testRow = () => `<div class="shead"><b>For testing</b></div><div class="row"><button class="btn" data-do="testcoins">999999 coins</button><button class="btn" data-do="testpieces">All pieces and places</button></div><button class="btn wide" data-do="testpot" style="margin-top:8px">Show the pot trick</button>${aside() ? '<button class="btn wide" data-do="testback" style="margin-top:8px">Back to my real save</button>' : ''}`;
 const testStart = () => { try { if (!aside()) localStorage.setItem(ASIDE, JSON.stringify(S)); } catch {} };
 const testDone = text => { Sound.good(); toast(text, 3500); hud(); drawSheet(); save(); };
 // Everything a kind of item gives now, and what the next rarity adds.
@@ -245,7 +245,12 @@ const cat = { x: 95, y: 300, dir: 1, pose: 'sit', job: null, busy: false, hop: 0
 let clock = 0, idleAt = 3, happyUntil = 0, bowl = null, play = null, stroke = 0, pops = [];
 const popUp = (id, x, y) => pops.push({ id, x, y, t: 0 });
 // A job is a list of steps. Each step runs every frame and returns true once it is finished.
-const run = (steps, busy = true) => { cat.job = steps; cat.busy = busy; cat.hop = 0; };
+const run = (steps, busy = true) => { settle(); cat.job = steps; cat.busy = busy; };
+// Back on his feet on the floor, whatever he was up to.
+function settle() {
+  const s = spot(); if (cat.on) cat.y = Math.max(s.y0, s.f + 30); if (cat.trick) { room.bird = room.dip = 0; if (room.pot === 'falling') { room.pot = 'broken'; room.mess = [potSpot()[0] + 10, s.f + 34]; } }
+  $('stage').classList.remove('heist'); Object.assign(cat, { on: '', eyes: '', trick: '', hop: 0, job: null, busy: false, pose: 'sit' });
+}
 const walkTo = (at, speed = 48) => dt => {
   const [x, y] = typeof at === 'function' ? at() : at, dx = x - cat.x, dy = y - cat.y, d = Math.hypot(dx, dy), st = speed * dt;
   if (d <= st) { cat.x = x; cat.y = y; cat.pose = 'sit'; return true; }
@@ -253,7 +258,7 @@ const walkTo = (at, speed = 48) => dt => {
 };
 const act = fn => () => { fn(); return true; };
 const wait = (sec, each) => { let t = 0; return dt => { t += dt; each?.(t); return t >= sec; }; };
-function goHome() { closeSheet(); S.view = 'home'; invite(); cat.busy = false; ui(); const s = spot(); Object.assign(cat, { x: s.c, y: s.y1, pose: 'sit', job: null, busy: false, hop: 0 }); ui(); save(); }
+function goHome() { closeSheet(); S.view = 'home'; invite(); settle(); ui(); const s = spot(); Object.assign(cat, { x: s.c, y: s.y1, pose: 'sit', job: null, busy: false, hop: 0 }); ui(); save(); }
 
 function feed(id) {
   if (bowl) return; const i = ITEM[id]; if (S.view !== 'home') goHome();
@@ -295,7 +300,82 @@ let napping = false, napDone = 0;
 const napSlot = () => { const n = Math.floor(Date.now() / HOUR), m = Date.now() / 60000 % 60, from = 4 + rnd(n % 9973) * 48; return m >= from && m < from + 6 ? n : 0; };
 const napNow = () => { const n = napSlot(); return n && n !== napDone; };
 function goNap() { run([walkTo(() => spot().bed, 40), act(() => { napping = true; Sound.purr(); autoTip(); })], false); }
-function getUp() { if (!napping) return; napping = false; napDone = napSlot() || napDone; cat.y = Math.max(spot().y0, spot().bed[1] + 34); Object.assign(cat, { job: null, busy: false, pose: 'sit' }); idleAt = clock + 2; tipKey = ''; }
+function getUp() { if (!napping) return; napping = false; napDone = napSlot() || napDone; cat.y = Math.max(spot().y0, spot().bed[1] + 34); Object.assign(cat, { job: null, busy: false, pose: 'sit' }); idleAt = clock + 2; tipKey = ''; run([pose('stretch', 1.2)], false); }
+/* ---------- what Balou gets up to by himself. Tapping a thing in the room makes him do it right away. ---------- */
+// A jump from where he is to another spot. on: what he stands on afterwards, or nothing for the floor.
+function jumpTo(at, on = '', high = 16, sec = .45) {
+  let t = 0, from; return dt => {
+    from ||= [cat.x, cat.y]; t += dt; const u = Math.min(1, t / sec), to = at(); cat.on ||= 'air'; cat.pose = 'jump'; if (Math.abs(to[0] - from[0]) > 3) cat.dir = Math.sign(to[0] - from[0]);
+    cat.x = from[0] + (to[0] - from[0]) * u; cat.y = from[1] + (to[1] - from[1]) * u; cat.hop = Math.sin(u * Math.PI) * high; if (u < 1) return false; cat.hop = 0; cat.on = on; cat.pose = 'sit'; return true;
+  };
+}
+const pose = (p, sec, eyes = '', dir = 0) => { let first = true; const w = wait(sec); return dt => { if (first) { first = false; cat.pose = p; cat.eyes = eyes; if (dir) cat.dir = dir; } const done = w(dt); if (done) { cat.pose = 'sit'; cat.eyes = ''; } return done; }; };
+// Only his head comes in from the side of the screen, or goes out again.
+const glide = (x, sec) => { let t = 0, from; return dt => { from ??= cat.x; t = Math.min(1, t + dt / sec); cat.pose = 'peek'; cat.dir = 1; cat.eyes = ''; cat.x = from + (x - from) * t; return t === 1; }; };
+const every = (sec, fn) => { let n = 0; return t => { if (t > n * sec) fn(n++); }; };
+const doing = (p, sec, gap, fn, dir = 1) => { const e = every(gap, fn); let first = true; const w = wait(sec, e); return dt => { if (first) { first = false; cat.pose = p; cat.dir = dir; } const done = w(dt); if (done) cat.pose = 'sit'; return done; }; };
+const bits = (x, y, cols, n = 4) => { for (let i = 0; i < n; i++) room.bits.push({ x, y, vx: rand(-26, 26), vy: rand(-46, -12), c: pickOne(cols), t: 0 }); };
+const floorAt = (x, down = 0) => () => [clamp(spot().c + x, 26, V.w - 26), spot().f + 26 + down];
+const cornerX = () => spot().c + 58 - itemSprite(S.decor.corner).width / 2;
+const PERCH = { shelf: [-3, 53], post: [0, 54], bridge: [0, 24], castle: [0, 60], tower: [6, 52] };   // where he sits on each climbing thing: sideways, and how high
+const TRICKS = {
+  bed: () => { const at = () => { const [x, y] = spot().bed; return [x, y - lie(S.decor.bed)[0]]; }, bump = act(() => { room.dip = 2; Sound.tone('sine', [[0, 150], [.12, 90]], .1); }), up = act(() => { room.dip = 0; });
+    return [walkTo(floorAt(-14, 16), 60), pose('crouch', .6, '', -1), jumpTo(at, 'bed', 24), bump, wait(.1), ...[14, 18, 10].flatMap(h => [up, jumpTo(at, 'bed', h, .4), bump, wait(.09)]), up, act(() => { happyUntil = clock + 1; Sound.purr(); }), wait(1), pose('lick', 1.6), pose('sleep', 5), wait(.5), jumpTo(floorAt(-8, 22), '', 12), pose('stretch', 1.1, '', 1)]; },
+  corner() {
+    if (!S.decor.corner) return [walkTo(() => [Math.min(spot().c + 42, V.w - 44), spot().f + 14], 50), doing('scratch', 2, .3, n => { room.marks = Math.max(room.marks, Math.min(3, Math.ceil(n / 2))); room.marksAt = clock; Sound.tone('sawtooth', [[0, 900], [.1, 500]], .025); if (n) bits(cat.x + 17, cat.y - 34, ['#fff1d6', '#8ccbc8'], 2); }), act(() => chat('wallpaper')), pose('sit', 1.6, 'left'), pose('sit', 1, 'right')];
+    const [px, h] = PERCH[S.decor.corner] || [0, 50], top = () => [spot().c + 58 + px, spot().f + 16 - h], roomFor = spot().f + 16 - h - 54 > V.top - 4;
+    return [walkTo(() => [cornerX() - 14, spot().f + 20], 50), doing('scratch', 2.4, .28, n => { Sound.tone('sawtooth', [[0, 700 + n % 2 * 200], [.1, 420]], .025); if (n) bits(cat.x + 17, cat.y - 30, ['#e8c890', '#c99a5a'], 2); }), act(() => { happyUntil = clock + 1; }), wait(.6), ...roomFor ? [walkTo(floorAt(36, 10), 50), pose('crouch', .5, '', 1), jumpTo(top, 'top', 18, .55), wait(1.2), pose('sit', .8, 'left'), pose('sit', .8, 'right'), pose('lick', 1.8), wait(1), jumpTo(floorAt(24, 20), '', 10)] : []];
+  },
+  plant() {
+    const id = S.decor.plant, s = itemSprite(id), low = s.height < 50, at = () => [spot().c + 6 - (id === 'grass' ? 8 : id === 'cactus' ? 9 : s.width * .28) - (low ? 17 : 12), spot().f + 13];
+    if (id === 'cactus') return [walkTo(at, 40), pose('crouch', .8, '', 1), act(() => { cat.pose = 'eat'; }), wait(.35), act(() => { Sound.meow(); room.shake = .4; bits(cat.x + 18, cat.y - 22, ['#fff6e4', '#6db24a'], 5); chat('cactus'); }), jumpTo(() => [at()[0] - 24, spot().f + 24], '', 26, .4), pose('sit', .5, 'shut'), pose('lick', 2.4)];
+    return [walkTo(at, 40), pose('sit', .9, 'left'), doing(low ? 'eat' : 'scratch', 2.8, .65, n => { if (!n) return; room.bites = Math.min(4, room.bites + 1); room.biteAt = clock; room.shake = .25; Sound.munch(); bits(cat.x + 20, cat.y - (low ? 20 : 34), id === 'cherry' ? ['#ff9fc0', '#ffd0e0'] : ['#6db24a', '#3f8a42', '#b0dc6a'], 5); }), act(() => { happyUntil = clock + 1.5; chat('plant'); }), wait(1.6)];
+  },
+  art() {
+    const x = S.decor.art === 'lights' ? 10 : 30, swat = act(() => { room.tilt = room.tilt > 0 ? -5 : 7; room.tiltAt = clock; Sound.tap(); });
+    return [walkTo(floorAt(x, 12), 50), pose('sit', .7), ...[34, 42].flatMap(h => [pose('crouch', .45), jumpTo(floorAt(x, 12), '', h, .5), swat]), wait(.8), act(() => chat('art')), pose('sit', 1.4, 'left')];
+  },
+  window: () => [walkTo(floorAt(-32, 12), 50), pose('crouch', .5), jumpTo(() => [spot().c - 38, spot().f - 28], 'sill', 14, .5), act(() => { room.bird = .01; cat.pose = 'back'; }), wait(5.2, every(1.3, n => n && Sound.tone('square', [[0, 700], [.05, 520], [.1, 700], [.15, 520]], .02))), act(() => { cat.pose = 'jump'; Sound.meow(); }), wait(.4), act(() => { cat.pose = 'back'; }), wait(1.4), jumpTo(floorAt(-20, 18), '', 10)],
+  rug: () => [walkTo(() => { const [x, y] = spot().rug; return [x, y + 6]; }, 45), pose('crouch', .3), act(() => Sound.purr()), doing('roll', 3.4, 1.1, () => { Sound.purr(); popUp('love', cat.x + 6, cat.y - 34); }), wait(.6)],
+  bowl: () => [walkTo(() => [spot().bowl[0] - 30, spot().bowl[1] + 1], 55), pose('eat', .9, '', 1), pose('sit', .7), doing('bat', 1.6, .4, n => { room.nudge = n % 2 ? 3 : -1; Sound.tone('triangle', [[0, 1300], [.12, 1200]], .05); }), act(() => { room.nudge = 0; Sound.meow(); chat('empty'); }), wait(2)],
+  toy() {
+    const steps = []; for (let i = 0; i < 3; i++) { let to; steps.push(walkTo(() => [Math.max(26, room.toy[0] - 25), room.toy[1] - 1], i ? 100 : 55), pose('crouch', .5, '', 1), act(() => { cat.pose = 'bat'; cat.dir = 1; Sound.tap(); const s = spot(), x = room.toy[0]; to = [x < s.c ? rand(s.c + 10, V.w - 44) : rand(44, s.c - 14), rand(s.y0 + 6, V.bot - 11)]; }), wait(.7, (() => { let a; return t => { a ||= [...room.toy]; const u = Math.min(1, t / .65); room.toy = [a[0] + (to[0] - a[0]) * u, a[1] + (to[1] - a[1]) * u, Math.abs(Math.sin(u * 9.42)) * 12 * (1 - u)]; }; })())); }
+    return [...steps, walkTo(() => [Math.max(26, room.toy[0] - 34), room.toy[1] - 1], 90), pose('crouch', .5, '', 1), jumpTo(() => [room.toy[0], room.toy[1] - 3], '', 18, .35), act(() => { happyUntil = clock + 1.6; Sound.coin(); }), wait(1.6)];
+  },
+  tail: () => { const n = wait(2.6, t => { cat.pose = 'walk'; cat.dir = Math.floor(t * 7) % 2 ? 1 : -1; cat.hop = Math.abs(Math.sin(t * 11)) * 3; }); return [n, act(() => { cat.hop = 0; cat.pose = 'sit'; Sound.meow(); }), pose('sit', .5, 'left'), pose('sit', .5, 'right'), pose('sit', .4, 'shut')]; },
+  zoomies: () => { const s = spot(), dash = i => [i % 2 ? 26 : V.w - 26, s.y0 + (s.y1 - s.y0) * [.1, .7, .3, 1, .5][i]]; return [pose('crouch', .7), act(() => Sound.meow()), ...[0, 1, 2, 3, 4].flatMap(i => [walkTo(dash(i), 210), act(() => { Sound.tap(); bits(cat.x, cat.y - 2, ['#fff1d6', '#e8c890'], 3); })]), walkTo([s.c, s.y1 - 6], 150), pose('sit', 1.2, 'happy')]; },
+  wash: () => [walkTo(floorAt(-14, 30), 30), pose('lick', 3), wait(.5), pose('lick', 1.6)],
+  // Very rare. He knocks a pot down, runs out of the room, and comes back five seconds later as if nothing happened.
+  pot() {
+    const high = roomyWall(), sill = () => [spot().c - 38, spot().f - 28], at = () => high ? [potSpot()[0] - 21, potSpot()[1]] : sill();
+    return [act(() => $('stage').classList.add('heist')), walkTo(floorAt(-32, 12), 50), pose('sit', .7, 'left'), pose('sit', .7, 'right'), pose('crouch', .5), jumpTo(sill, 'sill', 14, .5), ...high ? [wait(.5), jumpTo(at, 'shelf', 12, .5)] : [], wait(.7), doing('bat', 1.7, .55, n => { room.shove = n * 2; Sound.tap(); }), pose('sit', .9),
+      act(() => { cat.pose = 'bat'; cat.dir = 1; room.mess = potSpot(); room.pot = 'falling'; room.fall = 0; }), dt => { room.fall += dt; const [x, y] = potSpot(), end = spot().f + 34, u = Math.min(1, room.fall / (high ? .7 : .45)); room.mess = [x + 6 + u * 6, y + (end - y) * u * u]; if (u < 1) return false; room.pot = 'broken'; room.shove = 0; Sound.hurt(); Sound.tone('square', [[0, 1900], [.05, 900], [.12, 1500], [.2, 400]], .06); bits(room.mess[0], end - 4, ['#ea7a55', '#6b3a20', '#4fa04a'], 14); return true; },
+      pose('sit', .7), jumpTo(floorAt(-40, 24), '', 10, .4), act(() => $('stage').classList.remove('heist')), walkTo(() => [-44, spot().f + 40], 230), act(() => { cat.pose = 'none'; }), wait(5), glide(5, .45), pose('peek', .8, 'right'), pose('peek', 1.5), pose('peek', .5, 'shut'), glide(-44, .3), act(() => { cat.pose = 'none'; }), wait(1.6), dt => { cat.eyes = Math.floor(clock * 1.2) % 2 ? 'left' : 'right'; return walkTo(() => [spot().c - 6, spot().y1 - 6], 26)(dt); }, act(() => { talk = []; chat('pot'); }), dt => { cat.eyes = Math.floor(clock * 1.1) % 2 ? 'left' : 'right'; return (cat.guilty = (cat.guilty || 0) + dt) > 6 && !(cat.guilty = 0); }, pose('lick', 2)];
+  },
+};
+const canDo = { corner: () => S.decor.corner || !room.marks, plant: () => S.decor.plant && room.bites < 4, art: () => S.decor.art, bowl: () => S.needs.food < 60, toy: () => !!room.toy, pot: () => false };
+const POT_CHANCE = .001; let recent = [];
+function trick(id) { getUp(); run(TRICKS[id](), false); cat.trick = id; recent = [id, ...recent].slice(0, 3); idleAt = clock + 9e9; }
+// Which thing in the room is under the finger.
+function thingAt([x, y]) {
+  const { f, c, rug, bowl: b } = spot(), hit = (s, sx, sy, m = 2) => s && Math.abs(x - sx) < s.width / 2 + m && y > sy - s.height - m && y < sy + m + 2, d = S.decor, q = room.toy;
+  if (room.pot === 'broken' && hit(brokenPot(), ...room.mess, 4)) return 'mess'; if (q && hit(itemSprite(d.toy), q[0], q[1], 5)) return 'toy'; if (hit(bowlSprite(), ...b, 5)) return 'bowl';
+  if (d.corner ? hit(itemSprite(d.corner), c + 58, f + 16) : x > c + 40 && y > f - 60 && y < f) return 'corner'; if (d.plant && hit(itemSprite(d.plant), c + 6, f + 9)) return 'plant'; if (d.art && (d.art === 'lights' ? y < V.top + 28 && y > V.top : hit(itemSprite(d.art), c + 34, f - 26))) return 'art';
+  if (x > c - 86 && x < c - 14 && y > f - 95 && y < f - 24) return 'window'; if (Math.hypot((x - rug[0]) / 56, (y - rug[1]) / 17) < 1) return 'rug';
+}
+function poke(p) {
+  if (bowl || cat.busy) return; const id = thingAt(p); if (!id) return;
+  if (id === 'mess') return toast('Nobody knows how that happened. Balou was somewhere else.');
+  if (cat.trick === 'pot' || cat.trick === id) return; if (id === 'plant' && room.bites > 3) return toast('He has had enough. The plant will grow back.'); Sound.tap(); trick(id);
+}
+// Everything in the room that moves or mends itself.
+function roomFrame(dt) {
+  if (play) room.toy = null; else room.toy ||= toyHome(); if (room.toy) { room.toy[0] = clamp(room.toy[0], 14, V.w - 14); room.toy[1] = Math.min(room.toy[1], V.bot - 4); }
+  const tag = $('bedtag'); if (tag) tag.style.visibility = cat.on ? 'hidden' : '';
+  room.shake -= dt; if (room.bird) room.bird = room.bird > 6.5 ? 0 : room.bird + dt; if (room.bites && clock - room.biteAt > 60) { room.bites--; room.biteAt = clock; }
+  if (room.tilt && clock - room.tiltAt > 60) room.tilt = 0; if (room.marks && clock - room.marksAt > 180) room.marks = 0;
+}
+function drawBits(dt) { for (const b of room.bits) { b.t += dt; b.vy += 120 * dt; b.x += b.vx * dt; b.y += b.vy * dt; box(b.x, b.y, 2, 2, b.c); } room.bits = room.bits.filter(b => b.t < .7); }
 /* ---------- the bed: rewards for the time away ---------- */
 const sleptHours = () => clamp((Date.now() - S.slept) / HOUR, 0, SLEEP.hours), slept = () => sleptHours() >= SLEEP.hours, restStage = () => SLEEP.stages.filter(h => sleptHours() >= h).length;
 const timeText = h => { const m = Math.max(1, Math.ceil(h * 60 - .01)), a = Math.floor(m / 60), b = m % 60; return [a && `${a} ${a === 1 ? 'hour' : 'hours'}`, b && `${b} ${b === 1 ? 'minute' : 'minutes'}`].filter(Boolean).join(' and '); };
@@ -414,7 +494,7 @@ function travel(title, text, then) {
   setTimeout(() => { v.classList.add('shut'); then(); }, quick ? 0 : 480); setTimeout(() => v.classList.add('open'), quick ? 700 : 1500); setTimeout(() => { clearInterval(walk); v.remove(); travelling = false; }, quick ? 750 : 1980);
 }
 const toCamp = () => { closeSheet(); S.view = 'camp'; tipKey = ''; ui(); save(); };
-function goCave() { if (bowl || play) return; travel('Nine Lives Below', 'Down the old path...', () => { Object.assign(cat, { job: null, busy: false }); toCamp(); }); }
+function goCave() { if (bowl || play) return; travel('Nine Lives Below', 'Down the old path...', () => { settle(); toCamp(); }); }
 function buyBoost(id) {
   if (S.boost[id]) return toast('That is packed already. One of each.'); const p = boostPrice(id, pickedDepth()), b = BOOSTS[id]; if (S.fish < p) { Sound.tap(); return toast(`You need ${p - S.fish} more gold. Gold comes from Nine Lives Below.`, 3500); }
   S.fish -= p; S.boost[id] = b.treats ? Array.from({ length: b.treats }, rollTreat) : b.charm ? rollCharms({ charms: ['lunchbox', 'sack'] }, 1)[0] : 1; Sound.coin(); hud(); drawSheet(); save();
@@ -438,6 +518,7 @@ const pickedDepth = () => Math.min(S.depth ?? S.bosses, S.bosses, DEPTH.max);
 const DO = {
   care() { openCare(!careOpen()); Sound.tap(); },
   testcoins() { testStart(); S.fish = 999999; testDone('999999 gold coins. They pay for anything.'); },
+  testpot() { goHome(); room.pot = 'shelf'; trick('pot'); },
   testpieces() { testStart(); for (const l of Object.values(PATH).flat()) if (ITEM[l[0]].r > 0 && !S.have[l[0]]) S.pieces[l[0]] = need(l[0]); S.open = ORDER.length; for (const p of ORDER) S.ing[p] = (S.ing[p] || 0) + 99; ui(); testDone('All the pieces, every place, and 99 of every ingredient.'); },
   testback() { const old = aside(); if (!old) return; try { S = load(JSON.parse(old)); localStorage.removeItem(ASIDE); } catch { return; } S.at = Date.now(); S.view = 'town'; wear(); ui(); testDone('Your real save is back.'); },
   sound() { S.sound = Sound.on = !S.sound; Sound.tap(); hud(); save(); }, stop: () => endPlay(), home: goHome,
@@ -445,7 +526,7 @@ const DO = {
   room() { if (S.fresh.length) { const i = ITEM[S.fresh.at(-1)]; if (i.slot !== 'food') tab = i.slot; S.fresh = []; } openSheet('room'); }, book: () => openSheet('book'),
   gear() { tab = 'collar'; openSheet('room'); }, trade() { offer = []; openSheet('trade'); },
   dotrade() { if (offer.length < 3) return; const r = ITEM[offer[0]].r + 1; offer.forEach(takeOne); offer = []; traded = pickItem(r, S); justMade = addPiece(traded); addXp(3); Sound.good(); save(); openSheet('traded'); },
-  town() { closeSheet(); talk = []; if (bowl) return; Object.assign(cat, { job: null, busy: false }); S.view = 'town'; ui(); save(); },
+  town() { closeSheet(); talk = []; if (bowl) return; settle(); S.view = 'town'; ui(); save(); },
   fly() { closeSheet(); Fly.start(placeId, placeId === S.hot); if (S.view !== 'fly') fill('fun', 6); S.view = 'fly'; talk = []; $('toast').classList.remove('show'); dock(); hud(); measure(); Fly.start(placeId, placeId === S.hot); ui(); save(); },
   unlock, collect: collectSleep, bed: () => openSheet('sleep'), cave: goCave, stall: () => openSheet('stall'), dive: () => openSheet('dive'), startrun: startRun,
   shallower() { S.depth = Math.max(0, pickedDepth() - 1); Sound.tap(); drawSheet(); }, deeper() { S.depth = Math.min(S.bosses, DEPTH.max, pickedDepth() + 1); Sound.tap(); drawSheet(); },
@@ -486,7 +567,7 @@ scene.addEventListener('pointerdown', e => {
   if (sheet && !$('stage').classList.contains('must')) return closeSheet();
   if (S.view === 'home' && guest && !play && !napping) { const [x, y] = guestAt(); if (Math.abs(p[0] - x) < 28 && p[1] < y + 6 && p[1] > y - 60 && Math.hypot(p[0] - cat.x, p[1] - cat.y + 25) > 30) return greet(); }
   if (S.view !== 'home') return; scene.setPointerCapture(e.pointerId); last = p;
-  if (play) { play.held = true; moveToy(p); } else if (onBed(p) && (napping || cat.pose === 'walk' || Math.abs(p[0] - cat.x) > 20 || p[1] < cat.y - 52)) { last = null; Sound.tap(); openSheet('sleep'); } else pet(p, 12);
+  if (play) { play.held = true; moveToy(p); } else if (onBed(p) && (napping || cat.pose === 'walk' || Math.abs(p[0] - cat.x) > 20 || p[1] < cat.y - 52)) { last = null; Sound.tap(); openSheet('sleep'); } else if (!pet(p, 12)) poke(p);
 });
 scene.addEventListener('pointermove', e => { if (!last) return; const p = point(e); if (play) moveToy(p); else if (S.view === 'home') pet(p, Math.hypot(p[0] - last[0], p[1] - last[1])); last = p; });
 for (const n of ['pointerup', 'pointercancel']) scene.addEventListener(n, () => { last = null; if (play) play.held = false; });
@@ -510,13 +591,19 @@ const wear = () => GEAR.forEach(k => { WORN[k] = S.decor[k]; });
 
 /* ================= the main loop ================= */
 let prev = 0, tick = 0, popAt = 0;
-function idle() { if (clock < idleAt || last) return; idleAt = clock + rand(6, 11); if (Math.random() < .7) { const s = spot(), to = [rand(34, V.w - 34), rand(s.y0, s.y1)]; run([walkTo(to, 30)], false); } }
+function idle() {
+  if (idleAt > clock + 60) idleAt = clock + rand(3, 7); if (clock < idleAt || last) return; idleAt = clock + rand(4, 8); if (guest && Math.random() < .4) return;
+  if (room.pot === 'shelf' && Math.random() < POT_CHANCE) return trick('pot');
+  if (Math.random() < .25) { const s = spot(), to = [rand(34, V.w - 34), rand(s.y0, s.y1)]; return run([walkTo(to, 30)], false); }
+  trick(pickOne(Object.keys(TRICKS).filter(k => !recent.includes(k) && (!canDo[k] || canDo[k]()))));
+}
 function homeFrame(dt) {
   if (cat.job) { if (cat.job[0]?.(dt)) cat.job?.shift(); if (cat.job && !cat.job.length) { cat.job = null; cat.busy = false; } } else if (napping) { if (!napNow()) getUp(); else { [cat.x, cat.y] = spot().bed; cat.y -= lie(S.decor.bed)[0]; cat.pose = 'sleep'; } } else if (!sheet && !play && !bowl && napNow()) goNap(); else if (!sheet) idle();
-  drawHome(S.decor, clock); if (guest) { const [x, y] = guestAt(), g = friendSprite(guest.id, Math.floor(clock * 2) % 2); shadow(x, y - 1, g.width / 3); stand(g, x, y + 2); }
-  const flip = cat.dir < 0 && !['sit', 'sleep'].includes(cat.pose), blink = clock % 4.3 < .13, eyes = clock < happyUntil ? 'happy' : blink ? 'shut' : 'open';
-  const f = cat.pose === 'walk' ? Math.floor(clock * 8) % 4 : cat.pose === 'eat' ? Math.floor(clock * 6) % 2 : cat.pose === 'sleep' ? Math.floor(clock) % 2 : cat.pose === 'sit' ? Math.floor(clock * 2.5) % 4 : Math.floor(clock * 8) % 2;
-  if (cat.pose !== 'sleep') shadow(cat.x, cat.y - 1, 15); stand(catSprite('balou', cat.pose, eyes, f), cat.x, cat.y + 1 - cat.hop, flip); if (napping && !cat.job) drawBedFront(S.decor.bed); drawBowl(bowl);
+  roomFrame(dt); drawHome(S.decor, clock); if (guest) { const [x, y] = guestAt(), g = friendSprite(guest.id, Math.floor(clock * 2) % 2); shadow(x, y - 1, g.width / 3); stand(g, x, y + 2); }
+  const flip = cat.dir < 0 && !['sit', 'sleep', 'lick', 'back', 'roll'].includes(cat.pose), blink = clock % 4.3 < .13, eyes = cat.eyes ? cat.eyes : clock < happyUntil ? 'happy' : blink ? 'shut' : 'open';
+  const f = cat.pose === 'walk' ? Math.floor(clock * 8) % 4 : cat.pose === 'eat' ? Math.floor(clock * 6) % 2 : cat.pose === 'sleep' ? Math.floor(clock) % 2 : cat.pose === 'sit' ? Math.floor(clock * 2.5) % 4 : cat.pose === 'back' ? Math.floor(clock * 1.5) % 2 : ['lick', 'bat', 'roll'].includes(cat.pose) ? Math.floor(clock * 4) % 2 : Math.floor(clock * 8) % 2;
+  if (cat.pose !== 'none') { if (cat.pose !== 'sleep' && !cat.on) shadow(cat.x, cat.y - 1, 15); stand(catSprite('balou', cat.pose, eyes, f), cat.x, cat.y + 1 - cat.hop + (cat.on === 'bed' ? room.dip : 0), flip); }
+  if (napping && !cat.job || cat.on === 'bed' || cat.on === 'air' && cat.trick === 'bed' && cat.y < spot().bed[1] + 4) drawBedFront(S.decor.bed); if (room.pot === 'falling') stand(shelfPot(), ...room.mess); drawBowl(bowl); drawBits(dt);
   if (play) { const s = itemSprite(S.decor.toy), y = play.y + Math.sin(clock * 6) * 2; const tx = play.hx + 26, ty = play.hy - 62, y0 = y - s.height / 2;
     for (let i = 0; i <= 40; i++) { const u = i / 40; box(play.x + (tx - play.x) * u, y0 + (ty - y0) * u + Math.sin(u * Math.PI) * 9, 1, 2, '#dfe3ea'); }
     for (let i = -2; i < 46; i++) { box(tx + i * .8 - 1, ty + i * 1.5 - 1, 5, 4, INK); } for (let i = 0; i < 44; i++) box(tx + i * .8, ty + i * 1.5, 3, 2, ['#ffb3d1', '#ffe28a', '#a8e6a3', '#9fd3f5'][Math.floor(i / 11)]);
@@ -527,7 +614,7 @@ function homeFrame(dt) {
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now; clock += dt; tick += dt; if (!V.g) return;
   if (talk.length && clock > talkT) nextLine();
-  if (S.view === 'home' && !napping && !sheet && !play && !bowl && clock > chatAt) { chatAt = clock + rand(45, 80); chat('home'); }
+  if (S.view === 'home' && !napping && !sheet && !play && !bowl && cat.trick !== 'pot' && clock > chatAt) { chatAt = clock + rand(45, 80); chat('home'); }
   if (S.view === 'home') homeFrame(dt); else if (S.view === 'town') { drawTown(clock, S.hot, S.open); const [x, y] = placeXY('home'); shadow(x + 27, y + 25, 13); stand(catSprite('balou', 'sit', clock % 4.3 < .13 ? 'shut' : 'open', Math.floor(clock * 2.5) % 4), x + 27, y + 27); }
   else if (S.view === 'camp') drawCamp(clock, Object.keys(S.boost).length); else if (S.view === 'fly') { if (!sheet) Fly.update(dt); Fly.draw(clock); } else if (S.view === 'dungeon') Below.frame(dt);
   if (tick > 1) { tick = 0; passTime(); if (S.view === 'home') { if (sheet === 'sleep' && SHEETS.sleep().join() !== sleepShown) drawSheet(); hud(); if (!play && !sheet) autoTip(); } if (S.view !== 'fly') save(); }

@@ -225,3 +225,6 @@ h2{font-size:29px;font-weight:400;line-height:1.1}
 .till{display:flex}.till .btn{flex:none;min-width:48px;padding:6px 7px;font-size:19px}.till .btn[aria-pressed=true]{--bg:#ffd98a}.till .go{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}.till .price{font-size:inherit}
 .shop .shead{color:#fff;text-shadow:1px 1px 0 var(--ink)}
 @media(max-width:360px){.tag2 b{font-size:14px}.till .btn{min-width:40px;font-size:17px}}
+
+/* the bubble makes room when he is up on the shelf */
+#say,#who{transition:opacity .2s}.heist #say,.heist #who{opacity:0}

@@ -8,9 +8,15 @@ const VIEW = { night: ['#141a4a', '#27346f', '#4a5a9c'], dawn: ['#f08f8a', '#ffc
 // A little shelf with books, a jar and a trailing plant.
 const shelfSprite = () => catCache.wallshelf ??= make(64, 34, p => {
   p.rect(2, 22, 60, 4, '#b87333').rect(2, 22, 60, 1, '#e8b26a').rect(8, 26, 3, 5, '#8a4f2a').rect(53, 26, 3, 5, '#8a4f2a'); let x = 5; for (const [w, h, c] of [[4, 14, '#c94a3b'], [3, 12, '#e8a53a'], [5, 15, '#3f7a6e'], [3, 13, '#7a5aa8'], [4, 11, '#d98a5e']]) { p.rect(x, 22 - h, w, h, c).rect(x, 22 - h + 2, w, 1, tone(c, 2)).rect(x + w - 1, 22 - h, 1, h, tone(c, -1)); x += w; }
-  p.poly([[26, 12], [32, 21], [27, 21]], '#5b6fa8'); p.ell(39, 16, 5, 5.5, '#c3ecf6', '#8fc8dc', '#fff').rect(36, 8, 7, 3, '#dc9a4e').ell(39, 18, 3.4, 2.6, '#a8623a'); p.rect(48, 15, 9, 7, '#ea7a55').rect(47, 14, 11, 2, '#f7a27a'); leaves(p, 52, 10, 7, 5, '#4fa04a', '#2f7a4a', '#a8d65a'); p.line([[58, 12], [60, 18], [59, 27], [61, 31]], '#4fa04a', 1).dots([[59, 17], [61, 20], [58, 23], [60, 26], [59, 30]], '#93c94f');
+  p.poly([[26, 12], [32, 21], [27, 21]], '#5b6fa8'); p.ell(39, 16, 5, 5.5, '#c3ecf6', '#8fc8dc', '#fff').rect(36, 8, 7, 3, '#dc9a4e').ell(39, 18, 3.4, 2.6, '#a8623a');
 });
 const lampSprite = () => catCache.lamp ??= make(34, 22, p => p.rect(16, 0, 2, 5, '#8a4f2a').poly([[11, 4], [22, 4], [32, 16], [1, 16]], '#d9693b').line([[9, 6], [3, 14]], '#f7a27a', 2).rect(1, 15, 32, 2, '#ffd98a').ell(16.5, 18, 4, 2.6, '#fff3c4'));
+// What Balou has been up to in his room. Nothing of it is saved, and most of it mends itself after a while. A broken pot stays until the game starts again.
+const room = { dip: 0, shake: 0, bites: 0, tilt: 0, marks: 0, bird: 0, toy: null, pot: 'shelf', bits: [] };
+const roomyWall = () => floorY() - 129 > V.top;                                    // is there space for the shelf above the window
+const potSpot = () => { const { f, c } = spot(); return roomyWall() ? [c - 32, f - 107] : [c - 20, f - 28]; };
+const toyHome = () => [spot().c - 60, V.bot - 11];
+function drawTilted(s, x, y, n) { for (let i = 0; i < s.width; i++) V.g.drawImage(s, i, 0, 1, s.height, Math.round(x - s.width / 2) + i, Math.round(y - s.height + (i / s.width - .5) * n), 1, s.height); }
 function drawHome(d, t, bowl, date = new Date()) {
   const { f, c, bed, rug } = spot(), g = V.g, day = partOfDay(date.getHours()), m = date.getMonth(), winter = m === 11 || m < 2, wx = c - 82, wy = f - 83, roomy = wy - 46 > V.top, dark = day === 'night' || day === 'dusk';
   g.drawImage(layer(['home', V.w, V.h, f, d.wall, day, winter], V.w, V.h, () => {
@@ -38,12 +44,17 @@ function drawHome(d, t, bowl, date = new Date()) {
   }), 0, 0);
   if (winter) for (let i = 0; i < 20; i++) { const x = 3 + (i * 23 + Math.sin(t + i) * 2) % 54, y = 2 + (i * 17 + t * (6 + i % 3 * 2)) % 50; if ((x < 27 || x > 31) && (y < 24 || y > 28) && x > 4 && x < 56) box(wx + x, wy + y, 1 + (i % 4 === 0), 1 + (i % 4 === 0), '#fff'); }
   if (d.art === 'lights') for (let i = 0; i < Math.ceil(V.w / 46); i++) { put(itemSprite('lights'), i * 46, V.top + 2); if (Math.floor(t * 1.5 + i) % 2) glow(i * 46 + 18, V.top + 16, 12, '#ffe08a', .4); }
-  else if (d.art) { const a = itemSprite(d.art), ax = c + 34, ay = f - 26; box(ax - a.width / 2 + 2, ay - a.height + 4, a.width - 2, a.height - 2, d.art === 'clock' || d.art === 'moonlamp' ? '#0000' : '#24123f30'); stand(a, ax, ay); if (d.art === 'moonlamp') glow(ax, ay - 21, 34, '#fff0b0', .3); }
+  else if (d.art) { const a = itemSprite(d.art), ax = c + 34, ay = f - 26; box(ax - a.width / 2 + 2, ay - a.height + 4, a.width - 2, a.height - 2, d.art === 'clock' || d.art === 'moonlamp' ? '#0000' : '#24123f30'); drawTilted(a, ax, ay, room.tilt); if (d.art === 'moonlamp') glow(ax, ay - 21, 34, '#fff0b0', .3); }
   if (roomy && d.art !== 'lights') { const lx = c + 52, ly = V.top + 4; box(lx, 0, 1, ly, '#5a2f22'); put(lampSprite(), lx - 16, ly); }
-  if (d.plant) { shadow(c + 6, f + 7, 13); stand(itemSprite(d.plant), c + 6, f + 9); }
+  if (room.bird) { const u = room.bird, x = u < 1 ? wx - 4 + u * 20 : u > 5 ? wx + 16 - (u - 5) * 24 : wx + 16 + Math.floor(u * 1.4) % 3 * 2, y = wy + 50 - (u < 1 ? (1 - u) * 26 : u > 5 ? (u - 5) * 30 : Math.floor(u * 3) % 4 === 0 ? 2 : 0); if (x > wx - 2 && y > wy + 14) stand(birdSprite(u < 1 || u > 5 ? Math.floor(t * 10) % 2 : 0), x, y); }
+  if (!d.corner && room.marks) for (let i = 0; i < 4; i++) for (let j = 0; j < Math.min(15, room.marks * 5); j++) { box(c + 58 + i * 4 - j * .3, f - 42 + j + i % 2 * 2, 2, 1, '#fff1d6'); box(c + 60 + i * 4 - j * .3, f - 42 + j + i % 2 * 2, 1, 1, '#24123f80'); }
+  if (room.pot === 'shelf') { const [x, y] = potSpot(); stand(shelfPot(), x + (room.shove || 0), y); }
+  if (d.plant) { shadow(c + 6, f + 7, 13); stand(bitten(d.plant, room.bites), c + 6 + (room.shake > 0 ? Math.round(Math.sin(t * 40)) : 0), f + 9); }
   if (d.corner) { shadow(c + 58, f + 14, 28); stand(itemSprite(d.corner), c + 58, f + 16); }
   const r = itemSprite(d.rug); box(rug[0] - r.width / 2 + 8, rug[1] + r.height / 2 - 3, r.width - 16, 3, '#24123f30'); put(r, rug[0] - r.width / 2, rug[1] - r.height / 2);
-  shadow(bed[0], bed[1] + 7, 34); stand(itemSprite(d.bed), bed[0], bed[1] + 9);
+  shadow(bed[0], bed[1] + 7, 34); stand(itemSprite(d.bed), bed[0], bed[1] + 9 + room.dip);
+  if (room.toy) { const s = itemSprite(d.toy); shadow(room.toy[0], room.toy[1], s.width / 2 - 2); stand(s, room.toy[0], room.toy[1] + 1 - (room.toy[2] || 0)); }
+  if (room.pot === 'broken') stand(brokenPot(), ...room.mess);
   // light: sun through the window, or the lamp in the evening
   if (dark) { box(0, 0, V.w, V.h, day === 'night' ? '#1b145238' : '#5a1f4a1c'); if (roomy) { glow(c + 52, V.top + 24, 92, '#ffc46a', .3); glow(c + 52, V.top + 23, 16, '#fff0b8', .6); } glow(rug[0], rug[1], 100, '#ffb35a', .2); }
   else { const col = day === 'dawn' ? '#ffd9a02e' : '#fff3c02c'; for (const [a, b] of [[4, 26], [32, 56]]) for (let y = f; y < Math.min(V.h, f + 72); y++) { const x = wx + a + (y - f) * .62 + 12; box(x, y, b - a, 1, col); } for (let i = 0; i < 12; i++) { const k = (t * 3 + i * 31) % 90; box(wx + 20 + i * 9 % 60 + k * .3, f - 30 + k, 1, 1, '#fff6cf90'); } }
@@ -55,10 +66,10 @@ const LIE = { cushion: [3], box: [13, 11], basket: [12, 13], laundry: [22, 10], 
 const lie = id => LIE[id] || [0];
 function drawBedFront(id) {
   const from = lie(id)[1], s = itemSprite(id), [x, y] = spot().bed; if (!from) return;
-  const top = Math.round(y + 9 - s.height); V.g.drawImage(s, 0, from, s.width, s.height - from, Math.round(x - s.width / 2), top + from, s.width, s.height - from);
+  const top = Math.round(y + 9 - s.height + room.dip); V.g.drawImage(s, 0, from, s.width, s.height - from, Math.round(x - s.width / 2), top + from, s.width, s.height - from);
 }
 const bowlSprite = () => catCache.bowl ??= make(34, 13, p => { p.poly([[4, 3], [29, 3], [32, 11], [1, 11]], '#d9483b').rect(1, 9, 32, 2, '#a8323f').rect(3, 2, 28, 2, '#f0805f').rect(5, 3, 24, 1, '#7a2430'); p.ell(15, 7, 3.5, 1.6, '#fff6e4').poly([[18, 7], [21, 5], [21, 9]], '#fff6e4').set(13, 7, '#7a2430'); });
-function drawBowl(bowl) { const [x, y] = spot().bowl; shadow(x, y + 1, 17); if (bowl) stand(itemSprite(bowl), x, y - 6); stand(bowlSprite(), x, y + 1); }
+function drawBowl(bowl) { let [x, y] = spot().bowl; x += room.nudge || 0; shadow(x, y + 1, 17); if (bowl) stand(itemSprite(bowl), x, y - 6); stand(bowlSprite(), x, y + 1); }
 
 /* ---------- the neighbourhood ---------- */
 const placeXY = id => [Math.round(PLACES[id].x * V.w), Math.round(V.top + 4 + PLACES[id].y * (V.bot - V.top - 8))];
