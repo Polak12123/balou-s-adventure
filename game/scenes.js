@@ -53,7 +53,7 @@ function drawHome(d, t, bowl, date = new Date()) {
   if (d.corner) { shadow(c + 58, f + 14, 28); stand(itemSprite(d.corner), c + 58, f + 16); }
   const r = itemSprite(d.rug); box(rug[0] - r.width / 2 + 8, rug[1] + r.height / 2 - 3, r.width - 16, 3, '#24123f30'); put(r, rug[0] - r.width / 2, rug[1] - r.height / 2);
   shadow(bed[0], bed[1] + 7, 34); stand(itemSprite(d.bed), bed[0], bed[1] + 9 + room.dip);
-  if (room.toy) { const s = floorToy(d.toy); shadow(room.toy[0], room.toy[1], s.width / 2 - 2); stand(s, room.toy[0], room.toy[1] + 1 - (room.toy[2] || 0)); }
+  if (room.toy) { const s = itemSprite(d.toy); shadow(room.toy[0], room.toy[1], s.width / 2 - 2); stand(s, room.toy[0], room.toy[1] + 1 - (room.toy[2] || 0)); }
   if (room.pot === 'broken') stand(brokenPot(), ...room.mess);
   // light: sun through the window, or the lamp in the evening
   if (dark) { box(0, 0, V.w, V.h, day === 'night' ? '#1b145238' : '#5a1f4a1c'); if (roomy) { glow(c + 52, V.top + 24, 92, '#ffc46a', .3); glow(c + 52, V.top + 23, 16, '#fff0b8', .6); } glow(rug[0], rug[1], 100, '#ffb35a', .2); }

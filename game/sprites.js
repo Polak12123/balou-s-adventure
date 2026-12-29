@@ -151,19 +151,6 @@ function bitten(id, n) {
 }
 // Balou's own portrait, with what he wears now.
 const balouFace = () => catCache['face' + Object.values(WORN)] ??= make(38, 42, p => { const k = dressed('balou'), body = CLOTHES[k.wear]?.[0] || { bandana: '#d8333f', mooncape: '#3b3f8f', wings: '#ffc4e4' }[k.wear]; if (body) p.ell(19, 42, 13, 7, body, tone(body, -1)); collar(p, 19, 38, k); catHead(p, 19, 27, k, 'open'); hatOn(p, 19, 27, k.hat); }, LINES.balou, RIMS.balou);
-// A plush ferret: long, floppy, with a mask and a stitched seam. It lies in his room in place of the dragonfly, which hangs on its stick.
-const ferretPlush = () => catCache.ferret ??= make(48, 26, p => {
-  const B = '#c99a63', D = '#6b442c', L = '#fff0d2';
-  p.line([[12, 19], [6, 18], [3, 13], [5, 8]], D, 5).line([[12, 18], [7, 17], [4, 13]], '#8a5c3c', 1);
-  p.ell(18, 17, 10, 6, B, '#a3743f', '#e8c28c').ell(27, 16, 8, 5.5, B, '#a3743f', '#e8c28c').ell(22, 20, 10, 2.4, L);
-  for (const x of [13, 18, 29, 33]) p.rect(x, 20, 4, 4, D).rect(x, 20, 4, 1, '#8a5c3c');
-  for (const x of [14, 18, 22, 26]) p.rect(x, 13, 2, 1, '#8a5c2f');
-  p.ell(33, 6, 2.6, 2.6, B, '#a3743f').ell(41, 6, 2.6, 2.6, B, '#a3743f').ell(33, 6, 1.2, 1.2, '#f0a3a0').ell(41, 6, 1.2, 1.2, '#f0a3a0');
-  p.ell(37, 11, 7.5, 6.5, L, '#e0c79c', '#fffaf0').ell(34, 10.5, 2.8, 2.4, D).ell(40.5, 10.5, 2.8, 2.4, D).rect(33, 7, 8, 1, B).rect(34, 6, 6, 1, B);
-  p.rect(33, 10, 2, 2, '#120c16').rect(40, 10, 2, 2, '#120c16').set(33, 10, '#fff').set(40, 10, '#fff').rect(36, 13, 3, 2, '#e07a84').rect(37, 15, 1, 1, D);
-  p.rect(30, 17, 5, 3, '#4fa0b0').rect(30, 17, 5, 1, '#8ccbd0');
-});
-const floorToy = id => id === 'dragonfly' ? ferretPlush() : itemSprite(id);
 const portrait = who => catCache['p' + who] ??= make(36, 34, p => catHead(p, 18, 20, COATS[who], 'open'), LINES[who], RIMS[who]);
 
 /* ---------- the neighbourhood ---------- */
@@ -323,6 +310,18 @@ const ART = {
   moonlamp: [40, 48, p => { p.rect(19, 0, 1, 10, '#59606e').ell(20, 27, 17, 17, '#ffe9a8', '#f0c95a', '#fffbe6'); p.ell(14, 23, 4, 3, '#f0c95a').ell(26, 32, 5, 4, '#f0c95a').ell(25, 19, 2, 2, '#f0c95a').rect(12, 29, 2, 1, INK).rect(18, 29, 2, 1, INK).rect(15, 32, 2, 1, INK); }],
   golden: [48, 52, p => { p.rect(1, 1, 46, 50, '#ffd95a').rect(1, 47, 46, 4, '#c98a10').rect(4, 4, 40, 42, '#b36b00').rect(6, 6, 36, 38, '#5a2a63'); catHead(p, 24, 28, { a: '#ffd24a', d: '#d39a22', l: '#ffeea0', w: '#fff3c0', eye: '#fff', collar: '#fff' }, 'happy'); p.dots([[9, 9], [38, 10], [10, 38]], '#fff'); }],
   lights: [48, 24, p => { p.line([[1, 3], [12, 9], [24, 11], [36, 9], [46, 3]], '#1b3138', 1); [[7, 9, '#ffd257'], [18, 14, '#ff8f7a'], [30, 14, '#9be0ef'], [41, 9, '#ffd257']].forEach(([x, y, c]) => p.ell(x, y + 1, 2.6, 3.6, c)); }],
+  // A plush ferret: long, floppy, with a mask and a stitched seam. It is the toy he starts with.
+  ferret: [48, 26, p => {
+  const B = '#c99a63', D = '#6b442c', L = '#fff0d2';
+  p.line([[12, 19], [6, 18], [3, 13], [5, 8]], D, 5).line([[12, 18], [7, 17], [4, 13]], '#8a5c3c', 1);
+  p.ell(18, 17, 10, 6, B, '#a3743f', '#e8c28c').ell(27, 16, 8, 5.5, B, '#a3743f', '#e8c28c').ell(22, 20, 10, 2.4, L);
+  for (const x of [13, 18, 29, 33]) p.rect(x, 20, 4, 4, D).rect(x, 20, 4, 1, '#8a5c3c');
+  for (const x of [14, 18, 22, 26]) p.rect(x, 13, 2, 1, '#8a5c2f');
+  p.ell(33, 6, 2.6, 2.6, B, '#a3743f').ell(41, 6, 2.6, 2.6, B, '#a3743f').ell(33, 6, 1.2, 1.2, '#f0a3a0').ell(41, 6, 1.2, 1.2, '#f0a3a0');
+  p.ell(37, 11, 7.5, 6.5, L, '#e0c79c', '#fffaf0').ell(34, 10.5, 2.8, 2.4, D).ell(40.5, 10.5, 2.8, 2.4, D).rect(33, 7, 8, 1, B).rect(34, 6, 6, 1, B);
+  p.rect(33, 10, 2, 2, '#120c16').rect(40, 10, 2, 2, '#120c16').set(33, 10, '#fff').set(40, 10, '#fff').rect(36, 13, 3, 2, '#e07a84').rect(37, 15, 1, 1, D);
+  p.rect(30, 17, 5, 3, '#4fa0b0').rect(30, 17, 5, 1, '#8ccbd0');
+}],
   dragonfly: [34, 26, p => p.ell(8, 9, 7, 5, '#bfe0f5', '#f3b6d6', '#e3f3fc').ell(25, 9, 7, 5, '#bfe0f5', '#f3b6d6', '#e3f3fc').dots([[5, 7], [9, 10], [7, 11], [24, 7], [28, 10], [26, 12]], '#a5785a').line([[14, 16], [11, 19]], '#5a3a2a').line([[19, 16], [22, 19]], '#5a3a2a').ell(16.5, 13, 3, 9, '#2fa3b8', '#1f7389', '#6fd3e0').rect(14, 4, 2, 2, INK).rect(18, 4, 2, 2, INK).rect(14, 13, 5, 1, '#1f7389').rect(14, 16, 5, 1, '#1f7389')],
   feather: [18, 34, p => p.ell(9, 13, 6, 12, '#9b59c4', '#7a3fa3', '#c795e4').rect(9, 3, 1, 25, '#f0dcfa').ell(9, 30, 2.5, 2.5, '#ffc93c')],
   yarn: [22, 22, p => p.ell(11, 11, 9, 9, '#ec4f73', '#b82f52', '#ff8ba3').line([[4, 9], [11, 5], [18, 9]], '#ffb3c3').line([[4, 14], [12, 9], [19, 13]], '#ffb3c3').line([[8, 18], [14, 13], [18, 16]], '#ffb3c3')],
@@ -370,6 +369,8 @@ const CLOTH = {
   booties: [['#9c6235','speck',.6]],
   socks: [['#d84f6a','knit',.7]],
 };
+// The dragonfly is only for playing: it hangs on the stick as long as he has no other toy.
+const stickToy = id => itemSprite(id === 'ferret' ? 'dragonfly' : id);
 function itemSprite(id) { return catCache['i' + id] ??= WALLPAPER[id] ? make(16, 16, WALLPAPER[id], null) : make(ART[id][0], ART[id][1], p => { ART[id][2](p); for (const t of CLOTH[id] || []) p.tex(...t); }); }
 
 // An item as a jigsaw: a dark outline in which the first n pieces have been filled in.

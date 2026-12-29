@@ -9,7 +9,7 @@ const FREE = ITEMS.filter(i => i.r < 0).map(i => i.id);
 /* ================= the save ================= */
 // fish: gold, the only money. It comes from Nine Lives Below and keeps its old name so that older saves still work. lv: the level of every kind of item.
 const fresh = () => ({ at: Date.now(), fish: 20, xp: 0, needs: { food: 45, fun: 50, love: 45, rest: 90 }, slept: Date.now(), rested: 0, sound: true, volume: .8, still: matchMedia('(prefers-reduced-motion:reduce)').matches, advisor: 'both', turn: 'felix',
-  have: Object.fromEntries(FREE.map(i => [i, 1])), pieces: {}, seen: {}, sets: [], fresh: [], decor: { wall: 'teal', rug: 'oval', bed: 'cushion', corner: '', plant: '', art: '', toy: 'dragonfly', collar: '', cape: '', wear: '', boots: '' },
+  have: Object.fromEntries(FREE.map(i => [i, 1])), pieces: {}, seen: {}, sets: [], fresh: [], decor: { wall: 'teal', rug: 'oval', bed: 'cushion', corner: '', plant: '', art: '', toy: 'ferret', collar: '', cape: '', wear: '', boots: '' },
   lv: Object.fromEntries(Object.keys(PATH).map(k => [k, 0])), depth: null, friends: {}, feast: 0, boost: {}, lunch: [], open: 1, ing: {}, full: 0, calm: 0, gift: '', hot: 'garden', best: {}, flights: 0, bosses: 0, view: 'home', trip: null });
 function load(raw) {
   const s = fresh(); if (!raw || typeof raw !== 'object') return s;
@@ -364,7 +364,7 @@ function trick(id) { getUp(); run(TRICKS[id](), false); cat.trick = id; recent =
 // Which thing in the room is under the finger.
 function thingAt([x, y]) {
   const { f, c, rug, bowl: b } = spot(), hit = (s, sx, sy, m = 2) => s && Math.abs(x - sx) < s.width / 2 + m && y > sy - s.height - m && y < sy + m + 2, d = S.decor, q = room.toy;
-  if (room.pot === 'broken' && hit(brokenPot(), ...room.mess, 4)) return 'mess'; if (q && hit(floorToy(d.toy), q[0], q[1], 5)) return 'toy'; if (hit(bowlSprite(), ...b, 5)) return 'bowl';
+  if (room.pot === 'broken' && hit(brokenPot(), ...room.mess, 4)) return 'mess'; if (q && hit(itemSprite(d.toy), q[0], q[1], 5)) return 'toy'; if (hit(bowlSprite(), ...b, 5)) return 'bowl';
   if (d.corner ? hit(itemSprite(d.corner), c + 58, f + 16) : x > c + 40 && y > f - 60 && y < f) return 'corner'; if (d.plant && hit(itemSprite(d.plant), c + 6, f + 9)) return 'plant'; if (d.art && (d.art === 'lights' ? y < V.top + 28 && y > V.top : hit(itemSprite(d.art), c + 34, f - 26))) return 'art';
   if (x > c - 86 && x < c - 14 && y > f - 95 && y < f - 24) return 'window'; if (Math.hypot((x - rug[0]) / 56, (y - rug[1]) / 17) < 1) return 'rug';
 }
@@ -649,7 +649,7 @@ function homeFrame(dt) {
   const f = cat.pose === 'walk' ? Math.floor(clock * 8) % 4 : cat.pose === 'eat' ? Math.floor(clock * 6) % 2 : cat.pose === 'sleep' ? Math.floor(clock) % 2 : cat.pose === 'sit' ? Math.floor(clock * 2.5) % 4 : cat.pose === 'back' ? Math.floor(clock * 1.5) % 2 : ['lick', 'bat', 'roll'].includes(cat.pose) ? Math.floor(clock * 4) % 2 : Math.floor(clock * 8) % 2;
   if (cat.pose !== 'none') { if (cat.pose !== 'sleep' && !cat.on) shadow(cat.x, cat.y - 1, 15); stand(catSprite('balou', cat.pose, eyes, f), cat.x, cat.y + 1 - cat.hop + (cat.on === 'bed' ? room.dip : 0), flip); }
   if (napping && !cat.job || cat.on === 'bed' || cat.on === 'air' && cat.trick === 'bed' && cat.y < spot().bed[1] + 4) drawBedFront(S.decor.bed); if (room.pot === 'falling') stand(shelfPot(), ...room.mess); drawBowl(bowl); drawBits(dt);
-  if (play) { const s = itemSprite(S.decor.toy), y = play.y + Math.sin(clock * 6) * 2; const tx = play.hx + 26, ty = play.hy - 62, y0 = y - s.height / 2;
+  if (play) { const s = stickToy(S.decor.toy), y = play.y + Math.sin(clock * 6) * 2; const tx = play.hx + 26, ty = play.hy - 62, y0 = y - s.height / 2;
     for (let i = 0; i <= 40; i++) { const u = i / 40; box(play.x + (tx - play.x) * u, y0 + (ty - y0) * u + Math.sin(u * Math.PI) * 9, 1, 2, '#dfe3ea'); }
     for (let i = -2; i < 46; i++) { box(tx + i * .8 - 1, ty + i * 1.5 - 1, 5, 4, INK); } for (let i = 0; i < 44; i++) box(tx + i * .8, ty + i * 1.5, 3, 2, ['#ffb3d1', '#ffe28a', '#a8e6a3', '#9fd3f5'][Math.floor(i / 11)]);
     put(s, play.x - s.width / 2, y - s.height / 2); }
