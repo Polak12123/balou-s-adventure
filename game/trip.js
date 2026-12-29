@@ -134,12 +134,14 @@ function startFight(t, kind) {
 }
 const addWet = (t, n) => { if (!has(t, 'umbrella')) t.fight.wet += n; };
 const giveCard = (f, id, n) => { while (n-- > 0) f.draw.splice(between(0, f.draw.length), 0, { id, up: 0 }); };
-const HAND = 10, HOLD = { keep: 0, fill: 0 };   // keep: cards he does not play stay in his hand. fill: a new turn only fills the hand up again, instead of adding a whole new one
+const HAND = 10;
+// Every card gets a number when it comes into the hand, so the screen knows which ones are new. made: it did not come from the draw pile.
+const toHand = (f, c, made = 0) => { c.u = f.dealt = (f.dealt || 0) + 1; if (made) c.made = 1; else delete c.made; f.hand.push(c); };
 function drawCards(t, n) {
   const f = t.fight;
   while (n-- > 0 && f.hand.length < HAND) {
-    if (!f.draw.length) { if (!f.disc.length) return; f.draw = shuffle(f.disc); f.disc = []; }
-    const c = f.draw.pop(); if (CARDS[c.id].kind === 'junk' && has(t, 'brush')) { f.block += upBy(t, 'fluffUp', 5); n++; continue; } f.hand.push(c);
+    if (!f.draw.length) { if (!f.disc.length) return; f.draw = shuffle(f.disc); f.disc = []; f.mixed = (f.mixed || 0) + 1; f.mixAt = f.dealt || 0; }
+    const c = f.draw.pop(); if (CARDS[c.id].kind === 'junk' && has(t, 'brush')) { f.block += upBy(t, 'fluffUp', 5); n++; continue; } toHand(f, c);
   }
 }
 function beginTurn(t) {
@@ -149,7 +151,7 @@ function beginTurn(t) {
   for (const e of f.foes) { e.took = 0; e.dodge = FOES[e.id].flutter || 0; }
   if (!first && b.sun) healTrip(t, Math.ceil(t.max * b.sun / 100));
   if (f.habits.motor) f.purr += f.habits.motor; if (f.habits.yarns) for (const e of alive(f)) e.tangle += knot(t, f.habits.yarns);
-  drawCards(t, 5 + chance(b.perch) + (first ? b.draw || 0 : 0) + (has(t, 'velvet') ? 1 : 0) + (f.habits.threeam || 0) - (HOLD.fill ? f.hand.length : 0));
+  drawCards(t, 5 + chance(b.perch) + (first ? b.draw || 0 : 0) + (has(t, 'velvet') ? 1 : 0) + (f.habits.threeam || 0));
 }
 const alive = f => f.foes.filter(e => e.hp > 0);
 const movesOf = e => e.raged && FOES[e.id].rage || FOES[e.id].moves;
@@ -251,7 +253,7 @@ function doMove(t, k, aims, hitOn, log) {
   if (k.befriend && k.to) { const a = k.to, n = FOES[a.id].big ? Math.min(a.hp, k.befriend) : a.hp; if (!FOES[a.id].big) a.used = 1; hurt(t, a, n, log, { k: 'hit', foe: f.foes.indexOf(a), n }); }
   if (k.storm) for (const a of aims) strike(t, a, k.storm * f.hand.length, log);
   if (k.royal) { drawCards(t, k.royal); f.energy += f.hand.reduce((s, c) => s + Math.min(3, cardOf(c).stuck ? 0 : cardOf(c).cost), 0); }
-  if (k.copy) f.hand.push(...f.hand.filter(c => CARDS[c.id].kind !== 'junk').slice(0, HAND - f.hand.length).map(c => ({ ...c })));
+  if (k.copy) for (const c of f.hand.filter(c => CARDS[c.id].kind !== 'junk').slice(0, HAND - f.hand.length)) toHand(f, { ...c }, 1);
   if (k.disarm) { let n = k.disarm; for (const a of aims) { n += a.block; a.block = 0; } f.block += n; log.add({ k: 'fluff', n }); }
   if (k.again) f.wait = { [k.slot]: k.wait };
   if (k.air) f.air = 1; if (k.free) f.free = 1;
@@ -266,14 +268,14 @@ function doMove(t, k, aims, hitOn, log) {
   if (k.fish) { t.fish += k.fish; log.add({ k: 'coins', n: k.fish }); }
   if (k.dodge) f.dodge += k.dodge; if (k.stay) f.stay = 1; if (k.sneak) f.sneak += k.sneak; if (k.purr) { f.purr += k.purr; log.add({ k: 'purr', n: k.purr }); }
   if (k.bold) { f.bold += k.bold; log.add({ k: 'bold', n: k.bold }); }
-  for (let i = k.beans || 0; i > 0 && f.hand.length < HAND; i--) f.hand.push({ id: 'bean', up: 0 });
+  for (let i = k.beans || 0; i > 0 && f.hand.length < HAND; i--) toHand(f, { id: 'bean', up: 0 }, 1);
   f.energy += k.energy || 0; if (k.draw) drawCards(t, k.draw);
 }
 
 /* ---------- the opponents' turn ---------- */
 function endTurn(t) {
   const f = t.fight, log = logger(t), fleas = f.hand.filter(c => c.id === 'flea').length;
-  const goes = c => !HOLD.keep || CARDS[c.id].kind === 'junk'; f.disc.push(...f.hand.filter(c => goes(c) && !CARDS[c.id].fades)); f.hand = f.hand.filter(c => !goes(c));   // junk never stays
+  f.disc.push(...f.hand.filter(c => !CARDS[c.id].fades)); f.hand = [];
   if (f.purr) { const n = upBy(t, 'fluffUp', f.purr); f.block += n; log.add({ k: 'fluff', n }); }
   if (!f.block && has(t, 'slipper')) { f.block = upBy(t, 'fluffUp', 6); log.add({ k: 'fluff', n: f.block }); }
   if (fleas) { t.hp = Math.max(0, t.hp - fleas * 2); log.add({ k: 'ouch', n: fleas * 2 }); getUp(t, log); if (t.hp <= 0) return log.list; }

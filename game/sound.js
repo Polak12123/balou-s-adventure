@@ -25,6 +25,11 @@ const Sound = {
   good() { [0, 90, 180].forEach((d, i) => setTimeout(() => this.tone('square', [[0, [523, 659, 784][i]], [0.16, [523, 659, 784][i] + 1]], 0.04), d)); },
   coin() { this.tone('sine', [[0, 880], [0.07, 1320], [0.2, 1330]], 0.09); },
   tap() { this.tone('sine', [[0, 420], [0.07, 560]], 0.06); },
+  // The soft swish of a card. high: how bright it sounds.
+  card(high = 1) {
+    const c = this.wake(); if (!c) return; const n = Math.floor(c.sampleRate * .09), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(i / n * 3.14) * (1 - i / n);
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = 2600 * high; f.Q.value = .8; g.gain.value = .16; s.connect(f).connect(g).connect(this.out(c)); s.start();
+  },
   munch() { this.tone('triangle', [[0, 200], [0.06, 90]], 0.16, 900); },
   purr() {
     const c = this.wake(); if (!c) return;

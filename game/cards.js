@@ -282,6 +282,19 @@ function face(id, h = CH) {
 }
 // The price in energy: a cat's head of gold. It turns green when the card costs less than usual.
 const coinArt = c => { const p = new Px(27, 27), l = tone(c, 1.8), d = tone(c, -1.3); piece(p, 0, 0, 27, 27, q => { q.poly([[3, 14], [3, 1], [12, 7]], c).poly([[23, 14], [23, 1], [14, 7]], c).ell(13, 15, 10.4, 9.8, c); clip(q, m => { m.ell(16, 18, 10.4, 9.8, d).ell(12.4, 14.2, 9.6, 9, c).ell(9, 8.6, 4, 1.4, l).line([[4, 3], [4, 11]], l).line([[22, 4], [22, 10]], d).poly([[5, 9], [5, 5], [8, 8]], '#e07a5a').poly([[21, 9], [21, 5], [18, 8]], '#c9603f'); }); }, 2, '#2c1230'); return toCanvas(p); };
+// The back of a card: a cat's head under a moon. small: the pile of cards at the bottom of the screen, n high.
+const backArt = () => {
+  const [L, T, R, B] = EDGE, p = new Px(CW + L + R, CH + T + B), box2 = (d, n, c) => { for (let j = d; j < CH - d; j++) for (let i = d; i < CW - d; i++) { const a = Math.min(i - d, CW - 1 - d - i), b = Math.min(j - d, CH - 1 - d - j); const k = typeof c === 'function' ? c(i, j) : c; if (a + b >= n && k) p.set(L + i, T + j, k); } };
+  box2(0, 5, '#1d0c24'); box2(1, 5, (i, j) => i + j < 8 || i === 1 || j === 1 ? '#fffac4' : i === CW - 2 || j === CH - 2 ? '#9c600e' : '#f2b622'); box2(4, 3, '#1d0c24');
+  box2(5, 3, (i, j) => { const u = (i + j) % 16, v = (i - j + 160) % 16, k = j / CH > bayer(i, j) ? '#4a2f86' : '#5a3a9c'; return u === 0 || v === 0 ? '#7a58c4' : u === 8 && v === 8 ? '#ffd34a' : k; });
+  box2(9, 3, (i, j) => { const e = i === 9 || j === 9 || i === CW - 10 || j === CH - 10; return e ? '#b79be0' : null; });
+  const x = L + 48, y = T + 70, big = (fn, l = '#1d0c24') => piece(p, 0, 0, p.w, p.h, fn, 1, l); big(q => q.ell(x, y, 29, 29, '#2a1c58')); big(q => q.ell(x, y, 27, 27, '#f2b622').ell(x, y, 25, 25, '#2a1c58'), '#1d0c24');
+  p.ell(x, y, 22, 22, '#ffe9a0').ell(x - 1, y - 1, 20, 20, '#fff3c8').ell(x - 12, y - 11, 3, 2.6, '#ead39a').ell(x + 13, y + 12, 3.4, 3, '#ead39a').ell(x + 14, y - 12, 2, 1.8, '#ead39a');
+  const q = new Px(W, H); head(q, 44, 34, 15, { eyes: 'open', mouth: 'smile' }); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const c = q.get(i, j); if (c) p.set(x - 44 + i, y - 31 + j, c); }
+  for (const s of [-1, 1]) { gemArt(p, x, y + s * 45, 5, METAL[3]); for (const o of [-1, 1]) gemArt(p, x + o * 32, y + s * 54, 3, METAL[5]); }
+  return toCanvas(p);
+};
+const pileArt = (n, open) => { const p = new Px(26, 27); for (let i = 0; i < n; i++) { const x = 2 + i * 2, y = 4 - i * 2 + (3 - n) * 2; p.rect(x, y, 16, 22, '#1d0c24').rect(x + 1, y + 1, 14, 20, open ? '#f2e2c0' : '#f2b622').rect(x + 2, y + 2, 12, 18, open ? '#fff6e0' : '#5a3a9c'); if (open) p.rect(x + 3, y + 3, 10, 8, '#458f4c').rect(x + 4, y + 13, 8, 1, '#b8a080').rect(x + 4, y + 16, 6, 1, '#b8a080'); else p.poly([[x + 4, y + 12], [x + 4, y + 6], [x + 7, y + 9]], '#ffd34a').poly([[x + 11, y + 12], [x + 11, y + 6], [x + 8, y + 9]], '#ffd34a').ell(x + 7.5, y + 11.5, 4, 3.4, '#ffd34a').set(x + 6, y + 11, '#2a1c58').set(x + 9, y + 11, '#2a1c58'); } return toCanvas(p); };
 const cached = (k, fn) => catCache['card' + k] ??= fn();
-return { W, H, PAINT, CW, EDGE, kindOf, face: (id, h = CH) => cached([id, h, Object.values(WORN)], () => face(id, h)), coin: less => cached('coin' + less, () => coinArt(less ? '#6fd06a' : '#ffc93c')) };
+return { W, H, PAINT, CW, CH, EDGE, kindOf, face: (id, h = CH) => cached([id, h, Object.values(WORN)], () => face(id, h)), back: () => cached('back', backArt), pile: (n, open) => cached('pile' + [n, open], () => pileArt(n, open)), coin: less => cached('coin' + less, () => coinArt(less ? '#6fd06a' : '#ffc93c')) };
 })();

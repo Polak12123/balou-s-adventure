@@ -1,7 +1,7 @@
 // The screens of Nine Lives Below: the way in, the map, the fights and the quiet rooms. It has its own layer (#below) on top of the scene.
 // The rules are in trip.js, the drawings in below-art.js, the look of the menus in below.css. game.js hands over what it needs in Below.init.
 const Below = (() => {
-  let G, root, clock = 0, shown = null, locked = false, chosen = -1, view = '', sub = null, note = '', drag = null, handKey = '', says = '', look = '';
+  let G, root, clock = 0, shown = null, locked = false, chosen = -1, view = '', sub = null, note = '', drag = null, says = '', look = '';
   const S = () => G.S, T = () => G.S.trip, F = () => shown?.fight || T().fight, HP = () => shown ? shown.hp : T().hp;
   const $ = q => root.querySelector(q), sg = id => pic(sign(id), 'sg'), plural = (n, a, b) => `${n} ${n === 1 ? a : b || a + 's'}`;
   const btn = (act, label, cls = '', off = false) => `<button class="btn ${cls}" data-b="${act}" ${off ? 'disabled' : ''}>${label}</button>`;
@@ -96,7 +96,7 @@ const Below = (() => {
   }
   // Looks again at what is under the mouse, also after the screen was drawn anew.
   function hover() {
-    if (root.hidden || drag) return; if (!mouse || locked) return peek && !peek.held ? showPeek(null) : 0; const i = slotAt(mouse.x, mouse.y); if (i >= 0) { if (peek?.i !== i || !$('.peek')) peekHand(i); return; }
+    if (root.hidden || drag) return; if (!mouse || locked) return peek && !peek.held ? showPeek(null) : 0; const i = slotAt(mouse.x, mouse.y); if (i >= 0) { if ((peek?.i !== i || !$('.peek')) && !dealing()) peekHand(i); return; }
     const e = document.elementFromPoint(mouse.x, mouse.y)?.closest('#below .bcards .bc'); if (!e) { const p = document.elementFromPoint(mouse.x, mouse.y)?.closest('#below [data-power]'); if (p) return peek?.gear === p.dataset.power && $('.peek') ? 0 : tellGear(p); return peek ? showPeek(null) : 0; } if (peek?.from !== e) { peekCard(e); peek.from = e; }
   }
 
@@ -219,15 +219,15 @@ const Below = (() => {
   function use(slot, target) { swing = false; const t = T(), l = usePower(t, slot, target); if (!l) return draw(); root.querySelector('.tell')?.remove(); root.querySelectorAll('.aim').forEach(e => e.classList.remove('aim')); blade = slot === 'weapon' ? arms().id : ''; banner(t.gear.find(g => g.slot === slot).name); Sound.good(); playback(l, afterMove); }
   function fightView() {
     const t = T(), f = F(), n = f.hand.length, wide = root.clientWidth - 22, cw = root.clientHeight < 720 ? 84 : CardArt.CW, stepX = n > 1 ? Math.min(cw + 5, (wide - cw) / (n - 1)) : 0, x0 = 9 + (wide - cw - stepX * (n - 1)) / 2, k = f.hand[chosen] && cardOf(f.hand[chosen]);
-    const sides = ['devious', 'playful', 'sweet'].map(s => `<i class="${s} ${f.sides?.[s] ? 'on' : ''}"></i>`).join(''), fresh = f.hand.length + ':' + f.turn !== handKey; handKey = f.hand.length + ':' + f.turn;
+    const sides = ['devious', 'playful', 'sweet'].map(s => `<i class="${s} ${f.sides?.[s] ? 'on' : ''}"></i>`).join('');
     return `<div class="marks2">${marks()}</div>${t.treats.length ? `<div class="treats">${treatButtons(t)}</div>` : ''}${says}
       <div class="fdock">
         ${swing ? `<div class="tell"><b>${arms().name}</b> ${cap(addsText(arms()))}. <em>Now ${mouse ? 'click' : 'tap'} an opponent.</em></div>` : k ? `<div class="tell"><b>${k.name}</b> ${describe(f.hand[chosen]).join(' ')} <em>${!canPlay({ ...t, fight: f }, f.hand[chosen]) ? k.stuck ? '' : 'Not enough energy.' : needsTarget(k) && alive(f).length > 1 ? `Now ${mouse ? 'click' : 'tap'} an opponent.` : `${mouse ? 'Click' : 'Tap'} again to play.`}</em></div>` : ''}
         <div class="frow"><div class="orb" aria-label="${f.energy} energy"><b>${f.energy}</b><span class="sides ${f.full ? 'full' : ''}" title="Devious, playful and sweet in one turn: Full Balou">${sides}</span></div>
           <div class="gear ${!locked && !f.hand.some(c => canPlay(t, c)) ? 'last' : ''}">${(t.gear || []).map(g => { const w = f.wait?.[g.slot] || 0, look = g.slot !== 'weapon' && ITEM[S().decor[g.slot]] ? S().decor[g.slot] : g.id; return `<button data-power="${g.slot}" class="${w || locked ? 'off' : 'ready'} ${swing && g.slot === 'weapon' ? 'on' : ''}" aria-disabled="${!!w}" aria-label="${g.name}: ${addsText(g)}${w ? `. Ready in ${w}` : ''}"><i>${pic(itemSprite(look))}</i>${w ? `<b>${w}</b>` : `<span>${Object.keys(POWER_SIGN).filter(x => g[x]).slice(0, 2).map(x => sg(POWER_SIGN[x])).join('')}</span>`}</button>`; }).join('')}</div>
           <button class="btn go endbtn" data-b="endturn" ${locked ? 'disabled' : ''}>End<br>turn</button></div>
-        <div class="hand" style="height:${Math.round(cw * 1.46) + 18}px">${f.hand.map((c, i) => { const mid = (n - 1) / 2, arc = Math.round(Math.pow(Math.abs(i - mid), 1.6) * 1.6), ov = i === chosen || i === n - 1 ? 0 : Math.max(0, cw - stepX - 4); return card(c, `data-hand="${i}"`, '', !canPlay({ ...t, fight: f }, c), `${i === chosen ? 'sel' : ''} ${fresh && !locked ? 'deal' : ''} ${ov > 30 ? 'thin' : ''}`, `--s:${cw / CardArt.CW};left:${x0 + stepX * i}px;top:${10 + arc}px;z-index:${i === chosen ? 30 : i + 1};--n:${i};--ov:${ov}px`); }).join('')}</div>
-        <div class="piles"><button data-pile="draw">${sg('cards')}${f.draw.length} to draw</button><button data-pile="disc">${f.disc.length} played${sg('give')}</button></div>
+        <div class="hand" style="height:${Math.round(cw * 1.46) + 18}px">${f.hand.map((c, i) => { const mid = (n - 1) / 2, arc = Math.round(Math.pow(Math.abs(i - mid), 1.6) * 1.6), ov = i === chosen || i === n - 1 ? 0 : Math.max(0, cw - stepX - 4); return card(c, `data-hand="${i}" data-u="${c.u}"`, '', !canPlay({ ...t, fight: f }, c), `${i === chosen ? 'sel' : ''} ${ov > 30 ? 'thin' : ''}`, `--s:${cw / CardArt.CW};left:${x0 + stepX * i}px;top:${10 + arc}px;z-index:${i === chosen ? 30 : i + 1};--n:${i};--ov:${ov}px`); }).join('')}</div>
+        <div class="piles"><button data-pile="draw">${pic(CardArt.pile(Math.min(3, Math.ceil(f.draw.length / 4)), 0))}<span><b>${f.draw.length}</b> to draw</span></button><button data-pile="disc"><span><b>${f.disc.length}</b> played</span>${pic(CardArt.pile(Math.min(3, Math.ceil(f.disc.length / 4)), 1))}</button></div>
       </div>`;
   }
 
@@ -235,12 +235,12 @@ const Below = (() => {
   function draw() {
     const t = T(); if (!t) return; root.hidden = false; const fight = t?.phase === 'fight' && !sub, name = sub ? 'page' : t.phase;
     let v; if (fight) v = { html: fightView() }; else if (sub) v = PAGES[sub.id](t); else v = VIEWS[t.phase](t);
-    const same = view === name + (t?.row ?? '') + (sub?.id || ''), y = same ? $('.bbody')?.scrollTop : 0; view = name + (t?.row ?? '') + (sub?.id || '');
+    const same = view === name + (t?.row ?? '') + (sub?.id || ''), y = same ? $('.bbody')?.scrollTop : 0; view = name + (t?.row ?? '') + (sub?.id || ''); const was = fight && lay();
     root.className = `in-${name}`; root.innerHTML = `<div class="btop">${top()}</div>${v.html}`; if (y) $('.bbody').scrollTop = y;
-    const d = $('.fdock') || $('.bpanel') || $('.mapbar'); V.bot = Math.round(d.offsetTop / V.css); if (fight) { const m = $('.marks2'); m.innerHTML = marks(); } v.after?.(); peek = null; hover(); G.save();
+    const d = $('.fdock') || $('.bpanel') || $('.mapbar'); V.bot = Math.round(d.offsetTop / V.css); if (fight) { const m = $('.marks2'); m.innerHTML = marks(); settle(was); } else moves.clear(); v.after?.(); peek = null; hover(); G.save();
   }
   function show() {
-    const t = T(); G.measure(); G.nextSpeaker(); shown = null; locked = false; chosen = -1; swing = false; sub = null; says = ''; look = ''; drag = null; handKey = ''; fx = []; ghosts = []; me.dx = 0;
+    const t = T(); G.measure(); G.nextSpeaker(); shown = null; locked = false; chosen = -1; swing = false; sub = null; says = ''; look = ''; drag = null; fx = []; if (t?.fight) { for (const c of t.fight.hand) c.u ??= t.fight.dealt = (t.fight.dealt || 0) + 1; known = { u: 0, mixed: t.fight.mixed || 0 }; } moves.clear(); air.innerHTML = ''; flying = { draw: 0, disc: 0 }; ghosts = []; me.dx = 0;
     if (!t) return draw();
     if (t.phase === 'map') { if (t.hp < t.max * .35) tell('mapHurt'); else if (t.bag.length > 1 && Math.random() < .5) tell('risk', t.bag.length); else if (t.row < 0 || Math.random() < .4) tell('map'); }
     if (['rest', 'stash', 'shop', 'event'].includes(t.phase) && !t.data?.meet && Math.random() < .4) tell(t.phase); if (t.phase === 'end') tell(t.data.how === 'sleepy' ? 'lost' : 'won');
@@ -257,6 +257,65 @@ const Below = (() => {
   function banner(text, cls = '') { const e = document.createElement('div'); e.className = `banner ${cls}`; e.innerHTML = `<span>${text}</span>`; $id('stage').append(e); setTimeout(() => e.remove(), 1500); }
   const $id = id => document.getElementById(id);
   function float(text, x, y, cls = '') { const e = document.createElement('span'); e.className = `num ${cls}`; e.innerHTML = text; e.style.cssText = `left:${x * V.css + (Math.random() * 16 - 8)}px;top:${y * V.css}px`; $id('stage').append(e); setTimeout(() => e.remove(), 1000); }
+
+  /* ---------- cards that fly: out of the draw pile, to the discard pile, and back again ---------- */
+  // The screen is built again after every move, so what a card is doing is kept here under its number, and picked up again where it was.
+  const air = document.createElement('div'), moves = new Map(); air.className = 'air'; let known = { u: 0, mixed: 0 }, played = null, swept = 0;
+  const centre = e => { const r = e.getBoundingClientRect(), s = root.getBoundingClientRect(); return [r.left - s.left + r.width / 2, r.top - s.top + r.height / 2]; }, pileAt = id => centre(root.querySelector(`[data-pile=${id}] .px`)), dealing = () => [...moves.values()].some(m => m.deal && performance.now() < m.t + m.time);
+  const lay = () => new Map([...root.querySelectorAll('.hand [data-u]')].map(e => [+e.dataset.u, { e, r: e.getBoundingClientRect(), x: parseFloat(e.style.left), y: parseFloat(e.style.top) }]));
+  // The number on a pile goes along with the cards in the air.
+  let flying = { draw: 0, disc: 0 };
+  function count(id, hop) { const b = root.querySelector(`[data-pile=${id}] b`), f = F(); if (!b || !f) return; b.textContent = Math.max(0, f[id].length + (id === 'draw' ? 1 : -1) * flying[id]); if (hop) b.closest('button').animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-4px)' }, { transform: 'translateY(0)' }], { duration: 130 }); }
+  function glint(x, y, n, cols, far = 26) { for (let i = 0; i < n; i++) { const e = document.createElement('i'), a = Math.random() * 6.3, d = far * (.4 + Math.random() * .8), z = 3 + Math.round(Math.random() * 3); e.style.cssText = `left:${x}px;top:${y}px;width:${z}px;height:${z}px;background:${pickOne(cols)}`; air.append(e); e.animate([{ transform: 'none' }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px)`, opacity: 1, offset: .6 }, { transform: `translate(${Math.cos(a) * d * 1.2}px,${Math.sin(a) * d * 1.2 + 10}px)`, opacity: 0 }], { duration: 300 + Math.random() * 250, easing: 'ease-out' }).onfinish = () => e.remove(); } }
+  function settle(was) {
+    const f = F(), now = performance.now(), hand = [...root.querySelectorAll('.hand [data-u]')]; root.append(air);
+    if (S().still) { known = { u: f.dealt || 0, mixed: f.mixed || 0 }; played = null; return; }
+    // Cards that left the hand.
+    const left = [...was].filter(([u]) => !hand.some(e => +e.dataset.u === u)).reverse(), out = left.filter(([u]) => played?.u !== u); left.forEach(([u, o]) => { moves.delete(u); played?.u === u ? spend(o, played.how) : discard(o, out.findIndex(q => q[0] === u)); }); if (left.length) played = null; if (out.length) swept = 1;
+    // The discard pile goes back first, if it had to be shuffled.
+    let late = 0; if (!locked && (f.mixed || 0) > known.mixed) { late = mix(f.draw.length + hand.filter(e => +e.dataset.u > f.mixAt).length); known.mixed = f.mixed; }
+    let n = 0; const list = f.hand; for (const [i, e] of hand.entries()) {
+      const u = +e.dataset.u, c = list[i], o = was.get(u);
+      if (u > known.u) { if (locked) { e.style.visibility = 'hidden'; continue; } const t = now + n++ * 70 + (u > (f.mixAt ?? 1e9) ? late : 0); moves.set(u, { deal: 1, made: c.made, t, time: 430 }); if (!c.made) { flying.draw++; const way = flying; setTimeout(() => { way.draw--; count('draw', 1); Sound.card(1 + Math.random() * .3); }, t - now); } }
+      else if (o && !moves.has(u)) { const from = o.e.style.transform || (Math.abs(o.x - parseFloat(e.style.left)) > 1 ? `translate(${o.x - parseFloat(e.style.left)}px,${o.y - parseFloat(e.style.top)}px)` : ''); if (from) moves.set(u, { from, t: now, time: 200 }); }
+      const m = moves.get(u); if (m) { if (now > m.t + m.time) moves.delete(u); else m.deal ? deal(e, m, now) : e.animate([{ transform: m.from }, { transform: 'none' }], { duration: m.time, easing: 'cubic-bezier(.2,.8,.3,1)' }).currentTime = now - m.t; }
+    }
+    if (!locked) known.u = f.dealt || 0; count('draw'); count('disc'); if (n) setTimeout(() => { if (!dealing()) hover(); }, n * 70 + late + 450);
+  }
+  // From the pile in a small arc, back side up, and it turns over on the way. Cards Balou makes himself come from him.
+  function deal(e, m, now) {
+    const r = e.parentNode.getBoundingClientRect(), s = root.getBoundingClientRect(), x = r.left - s.left + parseFloat(e.style.left) + e.offsetWidth / 2, y = r.top - s.top + parseFloat(e.style.top) + e.offsetHeight / 2, [px, py] = m.made ? [meX() * V.css, (gy() - 24) * V.css] : pileAt('draw'), dx = px - x, dy = py - y, up = m.made ? 0 : 74, at = { duration: m.time, fill: 'backwards' };
+    e.insertAdjacentHTML('beforeend', pic(CardArt.back(), 'cface cback')); const b = e.lastElementChild, z = getComputedStyle(e).zIndex; e.style.pointerEvents = 'none';
+    const go = [e.animate([{ transform: `translate(${dx}px,${dy}px) scale(.2) rotate(-40deg)`, opacity: 0, easing: 'ease-out' }, { transform: `translate(${dx * .88}px,${dy * .8 - up * .3}px) scale(.34) rotate(-30deg)`, opacity: 1, offset: .12, easing: 'ease-out' }, { transform: `translate(${dx * .42}px,${dy * .3 - up}px) scale(.86) rotate(-9deg)`, offset: .46 }, { transform: `translate(${dx * .27}px,${dy * .18 - up * .92}px) scale(0,.96) rotate(-4deg)`, offset: .58 }, { transform: `translate(${dx * .12}px,${dy * .06 - up * .6}px) scale(1.02) rotate(2deg)`, offset: .72, easing: 'ease-in' }, { transform: 'translate(0,3px) scale(1.03,.97)', offset: .92 }, { transform: 'none', opacity: 1 }], at), b.animate([{ opacity: 1 }, { opacity: 1, offset: .58 }, { opacity: 0, offset: .581 }, { opacity: 0 }], { ...at, fill: 'both' }), ...[...e.children].slice(0, -1).map(q => q.animate([{ opacity: 0 }, { opacity: 0, offset: .58 }, { opacity: 1, offset: .581 }, { opacity: 1 }], at))];
+    for (const a of go) a.currentTime = now - m.t; go[0].onfinish = () => { b.remove(); e.style.pointerEvents = ''; };
+  }
+  // Lifts a card out of the hand so it can fly by itself.
+  function lift({ e, r }) { const s = root.getBoundingClientRect(), w = e.offsetWidth || r.width; e.getAnimations().forEach(a => a.cancel()); e.querySelector('.cback')?.remove(); for (const k of ['data-hand', 'data-u']) e.removeAttribute(k); e.tabIndex = -1; e.classList.remove('off', 'thin', 'sel', 'reading'); const h = r.width ? CardArt.CH / CardArt.CW * w : r.height, x = r.left - s.left + r.width / 2, y = r.top - s.top + r.height / 2; e.style.cssText = `--s:${w / CardArt.CW};left:${x - w / 2}px;top:${y - h / 2}px;visibility:visible`; air.append(e); return [x, y, r.width / w || 1]; }
+  // Into the discard pile, one after the other, from right to left.
+  function discard(o, i) {
+    const [id] = o.e.dataset.c.split(':'), [x, y, k] = lift(o), wait = i * 48; if (CARDS[id].fades) return fade(o.e, x, y, k, wait); const [px, py] = pileAt('disc'), dx = px - x, dy = py - y; const way = flying; way.disc++;
+    o.e.animate([{ transform: `scale(${k})`, easing: 'ease-out' }, { transform: `translate(${dx * .06}px,-20px) scale(${k * .98}) rotate(4deg)`, offset: .26, easing: 'ease-in' }, { transform: `translate(${dx * .6}px,${dy * .25 - 18}px) scale(.55) rotate(24deg)`, offset: .7 }, { transform: `translate(${dx}px,${dy}px) scale(.18) rotate(52deg)` }], { duration: 360, delay: wait, fill: 'both' }).onfinish = () => { o.e.remove(); way.disc--; count('disc', 1); }; setTimeout(() => Sound.card(.7 + Math.random() * .2), wait + 60);
+  }
+  // Played: it shows itself in the middle first. Then it goes to the discard pile, or into Balou as a habit, or it is used up.
+  function spend(o, how) {
+    const side = SIDES[CARDS[o.e.dataset.c.split(':')[0]].kind] || '#fff', [x, y, k] = lift(o), W = root.clientWidth, mx = W / 2, my = $('.fdock').offsetTop - 12, dx = mx - x, dy = my - y; Sound.card(1.3); o.e.style.zIndex = 90; const way = flying; if (!how) way.disc++;
+    const a = o.e.animate([{ transform: `scale(${k})` }, { transform: `translate(${dx}px,${dy}px) scale(1.14)`, offset: .62, easing: 'ease-in' }, { transform: `translate(${dx}px,${dy}px) scale(1.08)` }], { duration: 250, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'both' });
+    a.onfinish = () => {
+      if (!air.isConnected || !$('.piles')) { o.e.remove(); if (!how) way.disc--; return; }   // the fight is over, or he looks at something else
+      if (how === 'gone') { glint(mx, my, 26, [side, '#fff6c8', '#ffffff'], 74); return fade(o.e, 0, 0, 1.08, 0, dx, dy); }
+      const [px, py] = how ? [meX() * V.css, (gy() - 26) * V.css] : pileAt('disc'), u = px - x, v = py - y; glint(mx, my, 8, [side, '#fff6c8'], 50);
+      o.e.animate([{ transform: `translate(${dx}px,${dy}px) scale(1.08)` }, { transform: `translate(${dx + (u - dx) * .45}px,${dy + (v - dy) * .3 - (how ? 30 : 10)}px) scale(.6) rotate(${how ? -16 : 24}deg)`, offset: .5 }, { transform: `translate(${u}px,${v}px) scale(.16) rotate(${how ? -30 : 60}deg)` }], { duration: 270, easing: 'ease-in', fill: 'both' }).onfinish = () => { o.e.remove(); if (how) return glint(px, py, 16, [side, '#fff6c8'], 46); way.disc--; count('disc', 1); };
+    };
+  }
+  function fade(e, x, y, k, wait, dx = 0, dy = 0) { e.animate([{ transform: `translate(${dx}px,${dy}px) scale(${k})`, filter: 'none', opacity: 1 }, { transform: `translate(${dx}px,${dy - 6}px) scale(${k * 1.06})`, filter: 'brightness(2.2) saturate(.4)', opacity: .9, offset: .35 }, { transform: `translate(${dx}px,${dy - 34}px) scale(${k * 1.16},${k * 1.02})`, filter: 'brightness(2.6) saturate(0)', opacity: 0 }], { duration: 380, delay: wait, fill: 'both' }).onfinish = () => e.remove(); }
+  // The discard pile, back to the draw pile. Gives how long the first card has to wait for it.
+  function mix(n) {
+    const [ax, ay] = pileAt('disc'), [bx, by] = pileAt('draw'), k = Math.min(9, n), way = flying; way.draw -= n; way.disc -= n; for (let i = 0; i < k; i++) {
+      const part = Math.floor(n * (i + 1) / k) - Math.floor(n * i / k);
+      const e = document.createElement('div'); e.className = 'mini'; e.innerHTML = pic(CardArt.back()); e.style.cssText = `left:${ax}px;top:${ay}px`; air.append(e); const h = 70 + (i % 3) * 22, dx = bx - ax, dy = by - ay, P = u => `translate(${dx * u}px,${dy * u - h * 4 * u * (1 - u)}px) rotate(${-360 * u - i * 9}deg) scale(${.7 + 1.2 * u * (1 - u)})`;
+      e.animate([0, .15, .3, .45, .6, .75, .9, 1].map(u => ({ transform: P(u), offset: u })), { duration: 440, delay: i * 42, fill: 'both', easing: 'ease-in-out' }).onfinish = () => { e.remove(); way.draw += part; count('draw', 1); }; setTimeout(() => { way.disc += part; count('disc'); Sound.card(.9 + i * .06); }, i * 42 + 30);
+    } return k * 42 + 300;
+  }
 
   /* ---------- movement ---------- */
   let fx = [], ghosts = [], shake = 0; const me = { dx: 0, to: 0, flash: 0, pose: 'sit', hold: 0 }, foe = [];
@@ -283,7 +342,7 @@ const Below = (() => {
       if (e.k === 'stun') { float('Stopped!', fxx, mid - 26, 'dmg'); add('stars', fxx, y - sp.height, .9); Sound.good(); shake = .2; wait = 420; } if (e.k === 'rage') { banner(`${FOES[e.fight.foes[e.foe].id].name} is furious!`, 'red'); shake = .4; Sound.hurt(); wait = 700; } if (e.k === 'again') { float('Not yet!', fxx, mid - 20); wait = 500; }
       if (e.k === 'bye' || e.k === 'flee') { const id = e.fight.foes[e.foe].id; ghosts.push({ id, x: fxx, t: 0, away: e.k === 'flee' }); burst(fxx, mid, 16, ['#fff', '#e8dcf0', '#c5b5d8'], 55, .7); if (e.k === 'bye') Sound.coin(); wait = 240; }
       if (e.k === 'charm') { float(pic(charmPic(e.id)), ME, y - 66); wait = 150; } if (e.k === 'act') { foe[e.foe] = { ...foe[e.foe], hop: .25 }; Sound.tap(); wait = 300; }
-      draw(); wait ? setTimeout(step, wait) : step();
+      draw(); if (swept) { wait = Math.max(wait, 300); swept = 0; } wait ? setTimeout(step, wait) : step();
     }; step();
   }
   function afterMove() {
@@ -293,7 +352,7 @@ const Below = (() => {
   }
   function play(i, target) {
     const t = T(), c = t.fight?.hand[i]; if (locked || !c) return; if (!canPlay(t, c)) { chosen = -1; G.toast(cardOf(c).stuck ? `${cardOf(c).name}: ${cardOf(c).text.toLowerCase()}.` : 'Not enough energy. End your turn to get more.'); return draw(); }
-    const el = root.querySelector(`[data-hand="${i}"]`); if (el) { const r = el.getBoundingClientRect(), st = root.getBoundingClientRect(), g = el.cloneNode(true); g.className += ' fly'; g.style.cssText += `;left:${r.left - st.left}px;top:${r.top - st.top}px;transform:none`; $id('stage').append(g); setTimeout(() => g.remove(), 380); }
+    played = { u: c.u, how: CARDS[c.id].hab ? 'habit' : cardOf(c).once || CARDS[c.id].fades ? 'gone' : '' };
     if (!cardOf(c).hit && !cardOf(c).flop) { me.pose = cardOf(c).block ? 'crouch' : 'sit'; me.hold = .3; } playback(playCard(t, i, target), afterMove);
   }
   function pick(i) {

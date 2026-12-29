@@ -1,6 +1,6 @@
 // Plays Nine Lives Below thousands of times with players of different strength, playstyle and choices, and shows how far they get.
 //   node tools/playtest.js [runs per player] [levels:depths ...]     for example: node tools/playtest.js 100 0:0 100:4,8
-// Set anything in DEPTH for a try with D='{"hp":0.2}', numbers of opponents with F='{"boss":1.1}', what happens to the hand with H='{"keep":1,"fill":1}'. SHOW=rooms also lists every opponent, SHOW=weapons every weapon.
+// Set anything in DEPTH for a try with D='{"hp":0.2}', numbers of opponents with F='{"boss":1.1}'. SHOW=rooms also lists every opponent, SHOW=weapons every weapon.
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads'), fs = require('fs'), vm = require('vm'), path = require('path'), os = require('os');
 
 // The players. atk, def and yarn: how much they like attacks, defense and tangles. err: how often they just do something. gear: how often they think of their powers.
@@ -24,13 +24,13 @@ if (isMainThread) {
   for (let k = 0; k < n; k++) { const w = new Worker(__filename, { workerData: 1 }); const next = () => i < jobs.length ? w.postMessage(jobs[i++]) : (w.postMessage(null), --open || report(out)); w.on('message', r => { out.push(...r); next(); }); next(); }
 } else {
   const dir = path.join(__dirname, '..', 'game') + '/'; let src = ['catalog', 'below-data', 'boosts', 'trip'].map(f => fs.readFileSync(dir + f + '.js', 'utf8')).join('\n').replace(/const logger = .*/, 'const logger = t => ({ list: [], add() {} });');
-  const box = { ALLARMS: process.env.SHOW === 'weapons', STYLES, BUILDS, EXTRAS, Math, JSON, console, D: JSON.parse(process.env.D || '{}'), FF: JSON.parse(process.env.F || '{}'), HH: JSON.parse(process.env.H || '{}') }; vm.createContext(box); vm.runInContext(src + '\n(' + player + ')(this)', box);
+  const box = { ALLARMS: process.env.SHOW === 'weapons', STYLES, BUILDS, EXTRAS, Math, JSON, console, D: JSON.parse(process.env.D || '{}'), FF: JSON.parse(process.env.F || '{}') }; vm.createContext(box); vm.runInContext(src + '\n(' + player + ')(this)', box);
   parentPort.on('message', j => j ? parentPort.postMessage(box.play(j)) : process.exit(0));
 }
 
 // Everything below runs next to the rules of the game.
 function player(self) {
-  Object.assign(DEPTH, self.D); Object.assign(HOLD, self.HH); ['hp', 'hit'].forEach(k => (FF[k] || []).forEach((n, i) => { FLOORS[i][k] = n; })); for (const id in FOES) { const F = FOES[id], q = FLOORS.findIndex(f => f.boss.includes(id)), e = FLOORS.findIndex(f => f.elite.includes(id)), k = (q >= 0 ? (FF.boss || 1) * (FF['boss' + q] || 1) : e >= 0 ? (FF.elite || 1) * (FF['elite' + e] || 1) : FF.fight || 1) * (FF[id] || 1); if (!F.pop) F.hp = F.hp.map(x => Math.round(x * k)); }
+  Object.assign(DEPTH, self.D); ['hp', 'hit'].forEach(k => (FF[k] || []).forEach((n, i) => { FLOORS[i][k] = n; })); for (const id in FOES) { const F = FOES[id], q = FLOORS.findIndex(f => f.boss.includes(id)), e = FLOORS.findIndex(f => f.elite.includes(id)), k = (q >= 0 ? (FF.boss || 1) * (FF['boss' + q] || 1) : e >= 0 ? (FF.elite || 1) * (FF['elite' + e] || 1) : FF.fight || 1) * (FF[id] || 1); if (!F.pop) F.hp = F.hp.map(x => Math.round(x * k)); }
   let S;   // the style of this player
   const dmg = (t, a) => { const m = moveOf(a); return m.hit ? foeHit(t, a, m) * (m.times || 1) : 0; };
   function worth(t, c, e) {
