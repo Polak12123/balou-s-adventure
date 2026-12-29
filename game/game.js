@@ -7,10 +7,10 @@ const NEEDS = [['food', 'Feed', '#e4574c'], ['fun', 'Play', '#9b59c4'], ['love',
 const FREE = ITEMS.filter(i => i.r < 0).map(i => i.id);
 
 /* ================= the save ================= */
-// fish: gold coins, which pay for anything. It keeps its old name so that older saves still work. purse: the coins of every place. lv: the level of every kind of item.
+// fish: gold, the only money. It comes from Nine Lives Below and keeps its old name so that older saves still work. lv: the level of every kind of item.
 const fresh = () => ({ at: Date.now(), fish: 20, xp: 0, needs: { food: 45, fun: 50, love: 45, rest: 90 }, slept: Date.now(), restFrom: Date.now(), rested: 0, sound: true, advisor: 'both', turn: 'felix',
   have: Object.fromEntries(FREE.map(i => [i, 1])), pieces: {}, seen: {}, sets: [], fresh: [], decor: { wall: 'teal', rug: 'oval', bed: 'cushion', corner: '', plant: '', art: '', toy: 'dragonfly', collar: '', cape: '', boots: '' },
-  lv: Object.fromEntries(Object.keys(PATH).map(k => [k, 0])), purse: {}, depth: null, friends: {}, feast: 0, boost: {}, lunch: [], open: 1, ing: {}, full: 0, calm: 0, gift: '', hot: 'garden', best: {}, flights: 0, bosses: 0, view: 'home', trip: null });
+  lv: Object.fromEntries(Object.keys(PATH).map(k => [k, 0])), depth: null, friends: {}, feast: 0, boost: {}, lunch: [], open: 1, ing: {}, full: 0, calm: 0, gift: '', hot: 'garden', best: {}, flights: 0, bosses: 0, view: 'home', trip: null });
 function load(raw) {
   const s = fresh(); if (!raw || typeof raw !== 'object') return s;
   const num = v => Number.isFinite(v) && v >= 0;
@@ -27,7 +27,7 @@ function load(raw) {
     if (!raw.lv && own.length) for (const id of PATH[slot][0]) { s.have[id] ||= 1; s.seen[id] = 1; }
     for (const l of PATH[slot]) for (const id of l.slice(1)) if (s.pieces[id]) { s.pieces[l[0]] = (s.pieces[l[0]] || 0) + s.pieces[id]; delete s.pieces[id]; }
   }
-  for (const p in PLACES) if (num(raw.purse?.[p])) s.purse[p] = raw.purse[p];
+  for (const p in PLACES) if (num(raw.purse?.[p])) s.fish += raw.purse[p];   // every place used to have its own coins
   if (s.feast > DINNER.length) s.feast = 5;   // the birthday feast of older versions
   for (const id in BOOSTS) if (raw.boost?.[id]) s.boost[id] = raw.boost[id];
   if (Array.isArray(raw.lunch)) s.lunch = raw.lunch.filter(id => ITEM[id]?.slot === 'food' && ITEM[id].r >= 0).slice(0, LUNCH);
@@ -73,12 +73,13 @@ function complete(id) {
 /* ---------- upgrades ---------- */
 const nextLead = slot => { const n = S.lv[slot]; return n < topLevel(slot) && n % LEVELS === 0 ? PATH[slot][n / LEVELS][0] : ''; };   // the item at the next step up, when he is at the edge of one
 const lacks = slot => { const id = nextLead(slot); return id && ITEM[id].r > 0 && !S.have[id] ? Math.max(0, need(id) - (S.pieces[id] || 0)) : 0; };
-const wallet = place => (S.purse[place] || 0) + S.fish;   // gold coins fill up what is missing
-function pay(place, n) { if (wallet(place) < n) { toast(`You need ${n - wallet(place)} more coins from the ${PLACES[place].name.toLowerCase()}.`); return false; } const own = Math.min(n, S.purse[place] || 0); S.purse[place] = (S.purse[place] || 0) - own; S.fish -= n - own; return true; }
+function pay(n) { if (S.fish < n) { Sound.tap(); toast(`You need ${n - S.fish} more gold. Gold comes from Nine Lives Below.`, 3500); return false; } S.fish -= n; return true; }
+// The easiest level is free when he can't pay, so there is always a way to earn gold again.
+const feeFor = d => !d && S.fish < entryFee(0) ? 0 : entryFee(d);
 let times = 1;   // how many levels one tap buys: 1, 10, or 0 for as many as he can pay
 function plan(slot) {
   const n = S.lv[slot], room = n % LEVELS ? LEVELS - n % LEVELS : 1, most = times ? Math.min(times, room) : room; let levels = 0, cost = 0;
-  while (levels < most) { const c = levelCost(n + levels); if (!times && levels && cost + c > wallet(placeOf(slot))) break; cost += c; levels++; } return { levels, cost };
+  while (levels < most) { const c = levelCost(n + levels); if (!times && levels && cost + c > S.fish) break; cost += c; levels++; } return { levels, cost };
 }
 // Pieces that are still missing for the next rarity can be bought, but only with gold. How many follows the x1, x10 and Max buttons.
 const pieceCount = (id, miss) => times ? Math.min(times, miss) : clamp(Math.floor(S.fish / PIECE_PRICE[ITEM[id].r]), 1, miss);
@@ -91,19 +92,11 @@ function buyPieces(id, miss) {
 function upgrade(slot) {
   const n = S.lv[slot]; if (n >= topLevel(slot)) return; const miss = lacks(slot), id = nextLead(slot);
   if (miss) return buyPieces(id, miss);
-  const p = plan(slot); if (!pay(placeOf(slot), p.cost)) return; S.lv[slot] = n + p.levels;
+  const p = plan(slot); if (!pay(p.cost)) return; S.lv[slot] = n + p.levels;
   if (id) { const tier = PATH[slot][n / LEVELS]; if (S.pieces[id]) { S.pieces[id] -= Math.min(S.pieces[id], need(id)); if (!S.pieces[id]) delete S.pieces[id]; } const left = S.pieces[id]; for (const x of tier) if (!S.have[x]) complete(x); if (left) S.pieces[id] = left; S.fresh = S.fresh.filter(x => !tier.includes(x)); if (!(ITEM[S.decor[slot]]?.r > ITEM[id].r)) S.decor[slot] = id; wear(); addXp(10 + n / 10); Sound.good(); toast(`${ITEM[id].name}! ${RARITY[ITEM[id].r].name} 1.${effectText(id) ? ` ${effectText(id)}.` : ''}`, 4000); }
   else { Sound.coin(); if (S.lv[slot] % LEVELS === 0) { Sound.good(); toast(`${levelName(S.lv[slot])}! ${S.lv[slot] < topLevel(slot) ? 'The next step is a new rarity.' : 'This is as good as it gets.'}`, 3500); } }
   hud(); drawSheet(); save();
 }
-// The way into Nine Lives Below takes coins of any place: the fish market first, then whichever has the most, and gold last.
-const allCoins = () => S.fish + ORDER.reduce((n, p) => n + (S.purse[p] || 0), 0);
-function payAny(n) {
-  if (allCoins() < n) { toast(`You need ${n - allCoins()} more coins. Fly to earn some.`); return null; }
-  const paid = {}; for (const p of [...ORDER].sort((a, b) => (b === 'market') - (a === 'market') || (S.purse[b] || 0) - (S.purse[a] || 0))) { const x = Math.min(n, S.purse[p] || 0); if (x) { paid[p] = x; S.purse[p] -= x; n -= x; } }
-  if (n) { paid.gold = n; S.fish -= n; } return paid;
-}
-function refund(paid) { for (const p in paid) if (p === 'gold') S.fish += paid[p]; else S.purse[p] = (S.purse[p] || 0) + paid[p]; }
 /* ---------- places, ingredients and cooking ---------- */
 const rank = place => ORDER.indexOf(place), isOpen = place => rank(place) < S.open, ing = r => S.ing[ORDER[r]] || 0;
 const ingTag = (r, n) => `<span class="price">${ic('ing-' + ORDER[r])}${n}</span>`;
@@ -175,15 +168,14 @@ const effectHtml = id => effectText(id) ? `<span class="${isSpecial(id) ? 'speci
 const hours = h => h < 1 ? `${Math.max(1, Math.round(h * 60))} minutes` : `${Math.round(h)} ${Math.round(h) === 1 ? 'hour' : 'hours'}`;
 // He eats when there is room, or when the food keeps him full for longer than the last meal does.
 const canEat = i => S.needs.food <= 93 || i.r >= 0 && Date.now() + fullHours(i) * HOUR > S.full + HOUR / 4;
-const priceTag = (n, place) => `<span class="price">${ic(place ? 'coin-' + place : 'coin')}${n}</span>`;
-const purseRow = l => `<div class="purse">${l.map(p => `<span title="${p ? PLACES[p].name : 'Gold'} coins">${ic(p ? 'coin-' + p : 'coin')}${p ? S.purse[p] || 0 : S.fish}</span>`).join('')}</div>`;
+const priceTag = n => `<span class="price">${ic('coin')}${n}</span>`;
 const slotName = slot => SLOTS.find(s => s[0] === slot)[1];
 const wornIn = slot => ITEM[S.decor[slot]]?.friend || !S.decor[slot] ? PATH[slot][Math.max(0, Math.ceil(S.lv[slot] / LEVELS) - 1)][0] : S.decor[slot];
 const mainPower = (slot, n) => { const k = gearPower(slot, n), x = Object.keys(GEAR_POWER[slot].base)[0], more = Object.keys(ADD_TEXT).filter(y => k[y]).length - 1; return ADD_TEXT[x](k[x]) + (more ? `, and ${more} more ${more === 1 ? 'effect' : 'effects'}` : ''); };
 // One kind of item in the shop: its level, what the levels give, and the button for more.
 function upgradeRow(slot) {
   const n = S.lv[slot], full = n >= topLevel(slot), id = nextLead(slot), miss = lacks(slot), p = full || miss ? null : plan(slot), show = id || wornIn(slot), r = full ? PATH[slot].length - 1 : Math.floor(n / LEVELS), now = n ? GEAR.includes(slot) ? mainPower(slot, n) : bonusText(levelBonus(slot, n)) : '';
-  return `<button class="btn opt up" ${rar(r)} data-up="${slot}" ${full ? 'disabled' : ''}><i class="im">${miss ? pic(pieceSprite(id, need(id) - miss)) : itemPic(show)}</i><span><b>${slotName(slot)}</b> ${levelName(n)}<i class="lvl"><i style="width:${full ? 100 : n % LEVELS || (n && id ? 100 : 0)}%"></i></i><small>${id ? `${n ? 'Next' : 'First'}: ${ITEM[id].name}, <em>${RARITY[ITEM[id].r].name.toLowerCase()} 1</em>${miss ? `. ${need(id) - miss} of ${need(id)} pieces` : ''}` : now}</small></span><span class="pay">${full ? 'Best!' : miss ? PIECE_PRICE[ITEM[id].r] ? `${priceTag(pieceCount(id, miss) * PIECE_PRICE[ITEM[id].r])}<small>+${pieceCount(id, miss)} ${pieceCount(id, miss) === 1 ? 'piece' : 'pieces'}</small>` : '<small>Find the pieces</small>' : `${priceTag(p.cost, placeOf(slot))}<small>+${p.levels} ${p.levels === 1 ? 'level' : 'levels'}</small>`}</span></button>`;
+  return `<button class="btn opt up" ${rar(r)} data-up="${slot}" ${full ? 'disabled' : ''}><i class="im">${miss ? pic(pieceSprite(id, need(id) - miss)) : itemPic(show)}</i><span><b>${slotName(slot)}</b> ${levelName(n)}<i class="lvl"><i style="width:${full ? 100 : n % LEVELS || (n && id ? 100 : 0)}%"></i></i><small>${id ? `${n ? 'Next' : 'First'}: ${ITEM[id].name}, <em>${RARITY[ITEM[id].r].name.toLowerCase()} 1</em>${miss ? `. ${need(id) - miss} of ${need(id)} pieces` : ''}` : now}</small></span><span class="pay">${full ? 'Best!' : miss ? PIECE_PRICE[ITEM[id].r] ? `${priceTag(pieceCount(id, miss) * PIECE_PRICE[ITEM[id].r])}<small>+${pieceCount(id, miss)} ${pieceCount(id, miss) === 1 ? 'piece' : 'pieces'}</small>` : '<small>Find the pieces</small>' : `${priceTag(p.cost)}<small>+${p.levels} ${p.levels === 1 ? 'level' : 'levels'}</small>`}</span></button>`;
 }
 // For testing only: remove testRow and the DO.test buttons before the game is released. The real save is put aside first.
 const ASIDE = 'balou.before', aside = () => { try { return localStorage.getItem(ASIDE); } catch { return null; } };
@@ -301,7 +293,7 @@ const onBed = p => { const [x, y] = spot().bed, w = itemSprite(S.decor.bed); ret
 /* ================= top and bottom of the screen ================= */
 function hud() {
   if (S.view === 'dungeon') return;
-  if (S.view === 'fly') { const w = Fly.s; $('hud').innerHTML = `<div class="me gates"><b>${w.n}</b><small>${Fly.worth() > 1 ? `${Fly.worth()} coins a gate` : 'Best: ' + (S.best[w.place] || 0)}</small></div>${chip('ing-' + w.place, w.food)}${chip('coin-' + w.place, w.got)}`; return; }
+  if (S.view === 'fly') { const w = Fly.s; $('hud').innerHTML = `<div class="me gates"><b>${w.n}</b><small>${Fly.worth() > 1 ? `Every find counts ${Fly.worth()} times` : 'Best: ' + (S.best[w.place] || 0)}</small></div>${chip('ing-' + w.place, w.food)}`; return; }
   const l = level();
   $('hud').innerHTML = `<div class="me"><b>Balou</b>${bar(l.x, l.n, `Friend level ${l.l}`, '#d98a00')}</div><button class="chip" data-do="sound" aria-label="Sound ${S.sound ? 'on' : 'off'}">${ic(S.sound ? 'on' : 'off')}</button>${chip('coin', S.fish, 'aria-label="Coins"')}`;
   for (const [k] of NEEDS) { const b = $('n-' + k); if (b) { b.querySelector('i').style.width = S.needs[k] + '%'; b.classList.toggle('low', S.needs[k] < 30); b.setAttribute('aria-label', `${b.innerText.trim()}, ${Math.round(S.needs[k])} percent`); } }
@@ -348,18 +340,18 @@ const SHEETS = {
     return ["Balou's bed", `${full ? '<p class="come"><b>The rewards are ready!</b></p>' : `<p class="come">Come back in <b>${timeText(SLEEP.hours - h)}</b> to collect all the rewards.</p>`}${bar(h, SLEEP.hours, '', '#5b70d6')}<p style="margin-top:12px">While you are away, Balou dreams of food. In ${SLEEP.hours} hours he dreams up <b>${dreamCount(S.lv.bed)} ingredients</b>, and a better bed gives more. It goes on when the app is closed.</p><div class="shead"><b>Dreams so far</b></div>${list.length ? `<div class="purse">${list.map(p => `<span title="${INGREDIENT[p][0]}">${ic('ing-' + p)}+${got[p]}</span>`).join('')}</div>` : '<p>Nothing yet.</p>'}
       <p><b>Well rested:</b> ${bonusText(restedBonus(S.lv.bed))} on the next run in Nine Lives Below. ${S.rested ? 'Active!' : ready ? 'Ready!' : `Ready in ${timeText(left)}.`}</p><button class="btn ${list.length || ready ? 'go' : ''} wide" data-do="collect" ${list.length || ready ? '' : 'disabled'}>Collect</button>${!full && list.length ? '<p class="small">You can also collect now. The dreams start again after that.</p>' : ''}`];
   },
-  stall: () => ["Mickey and Felix's stall", `<p>Help for the next run. Everything works once, and he can take one of each. They only take gold.</p>${purseRow([''])}<div class="grid">${Object.keys(BOOSTS).map(id => `<button class="box ${S.boost[id] ? 'packed' : ''}" data-boost="${id}"><span class="im">${boostPic(id)}</span>${BOOSTS[id].name}<small>${cap(boostText(id))}</small>${S.boost[id] ? '<span><b>Packed!</b></span>' : priceTag(boostPrice(id, pickedDepth()))}</button>`).join('')}</div><button class="btn go wide" data-do="dive">Ready to go in</button>`],
+  stall: () => ["Mickey and Felix's stall", `<p>Help for the next run. Everything works once, and he can take one of each. They only take gold.</p><div class="grid">${Object.keys(BOOSTS).map(id => `<button class="box ${S.boost[id] ? 'packed' : ''}" data-boost="${id}"><span class="im">${boostPic(id)}</span>${BOOSTS[id].name}<small>${cap(boostText(id))}</small>${S.boost[id] ? '<span><b>Packed!</b></span>' : priceTag(boostPrice(id, pickedDepth()))}</button>`).join('')}</div><button class="btn go wide" data-do="dive">Ready to go in</button>`],
   dive: () => {
     const d = pickedDepth(), rules = rulesAt(d), food = DINNERS.filter(i => lunchLeft(i.id) > 0), b = Object.keys(S.boost), gear = gearOf(S);
     return ['Nine Lives Below', `${S.bosses ? `<div class="lvrow"><button class="btn" data-do="shallower" aria-label="Easier" ${d ? '' : 'disabled'}>-</button><b>Level ${d + 1}</b><button class="btn" data-do="deeper" aria-label="Harder" ${d >= Math.min(DEPTH.max, S.bosses) ? 'disabled' : ''}>+</button></div>` : ''}<p>Three floors, a boss on every one. After each boss: go home with your loot, or go deeper for better loot. If Balou loses, the loot of this run is gone.</p>${rules.length ? `<div class="rules">${rules.map(r => `<p><b>${r.name}.</b> ${r.text}.</p>`).join('')}</div>` : ''}
       <div class="shead"><b>Lunch bag</b><small>${S.lunch.length} of ${LUNCH}</small></div>${S.lunch.length || food.length ? `<div class="lunch">${S.lunch.map(id => `<button class="btn on" data-lunch="${id}" data-out="1" aria-label="Take out ${ITEM[id].name}" ${rar(ITEM[id].r)}>${itemPic(id)}<span>Packed<small>${bonusText(DINNER[ITEM[id].r])}</small></span></button>`).join('')}${S.lunch.length < LUNCH ? food.map(i => `<button class="btn" data-lunch="${i.id}" ${rar(i.r)}>${itemPic(i.id)}<span>${i.name} (${lunchLeft(i.id)})<small>${bonusText(DINNER[i.r])}</small></span></button>`).join('') : ''}</div>` : '<p>Cooked dinners can come along. Every one makes him stronger. Cook some at home first.</p>'}
       ${S.feast ? `<p><b>Eaten at home:</b> ${bonusText(DINNER[S.feast - 1])}.</p>` : ''}${S.rested ? `<p><b>Well rested:</b> ${bonusText(restedBonus(S.lv.bed))}.</p>` : ''}${b.length ? `<p><b>Boosts:</b> ${b.map(id => BOOSTS[id].name).join(', ')}.</p>` : ''}
       <details><summary>Everything that helps him</summary><p>${cap(bonusText(runBonus())) || 'Nothing yet. Feed and cuddle Balou, or upgrade furniture.'}</p>${gear.map(g => `<p><b>${g.name}:</b> ${addsText(g)}</p>`).join('')}</details>
-      <button class="btn go wide" data-do="startrun">Go in for ${priceTag(entryFee(d))}</button><p class="small">You have ${allCoins()} coins in all. Any coins will do: fish market coins go first, gold goes last.</p>`];
+      <button class="btn go wide" data-do="startrun">${feeFor(d) ? `Go in for ${priceTag(feeFor(d))}` : 'Go in for free'}</button><p class="small">${feeFor(d) ? `You have ${S.fish} gold.` : 'Not enough gold? Then Mickey and Felix let him in for free.'}</p>`];
   },
   feed: () => ["Balou's kitchen", `<div class="stove">${ic('pot')}<p>${S.full > Date.now() ? `<b>Balou is full for ${hours((S.full - Date.now()) / HOUR)} more.</b> ` : ''}Cook with what he finds while flying. Better dinners last longer and make him stronger in Nine Lives Below.</p></div>${pantry()}${[ITEM.kibble, ...DINNERS.filter(i => i.r <= S.open || S.have[i.id])].map(dinnerRow).join('')}${S.open < ORDER.length ? `<p>Better ingredients: open the <b>${PLACES[ORDER[S.open]].name.toLowerCase()}</b>. ${goalText()}</p>` : ''}${tradeRows()}`],
   room: () => [GEAR.includes(tab) ? "Balou's gear" : "Balou's room", `<div class="tabs">${SLOTS.filter(s => s[0] !== 'food').map(([id, n]) => `<button class="btn" data-tab="${id}" aria-pressed="${id === tab}">${n}</button>`).join('')}</div>${upgradeRow(tab)}${bonusBox(tab)}<p>Pick any look you have unlocked:</p><div class="grid">${(CAN_BE_EMPTY.includes(tab) ? [`<button class="box" data-put="" aria-pressed="${!S.decor[tab]}"><span class="im"></span>Nothing</button>`] : []).concat(ITEMS.filter(i => i.slot === tab && S.have[i.id]).map(i => `<button class="box" ${rar(i.r)} data-put="${i.id}" aria-pressed="${S.decor[tab] === i.id}"><span class="im">${itemPic(i.id)}</span>${i.name}${i.friend ? '<small>A gift</small>' : i.r >= 0 ? `<small>${RARITY[i.r].name}</small>` : ''}</button>`)).join('')}</div>`],
-  store: () => ['Shop', `<p>Every place has its own coins. Gold coins from Nine Lives Below pay for anything, also for missing pieces.</p>${timesRow()}${Object.keys(PLACES).filter(p => PLACES[p].pays && p !== 'market').sort((a, b) => rank(a) - rank(b)).sort((a, b) => (b === placeId) - (a === placeId)).map(p => `<div class="shead"><b>${PLACES[p].name}</b>${purseRow([p, ''])}</div>${PLACES[p].pays.map(upgradeRow).join('')}`).join('')}${testRow()}`],
+  store: () => ['Shop', `<p>Everything costs gold, and gold comes from Nine Lives Below. It also pays for missing pieces.</p>${timesRow()}<div class="shead"><b>Gear</b><small>Powers to use in a fight</small></div>${GEAR.map(upgradeRow).join('')}<div class="shead"><b>Furniture</b><small>Always helps</small></div>${Object.keys(PATH).filter(k => !GEAR.includes(k)).map(upgradeRow).join('')}${testRow()}`],
   book: () => { const n = FINDS.filter(i => S.seen[i.id]).length; return ['Scrapbook', `<p>${n} of ${FINDS.length} complete. Every item has 100 levels in each rarity. After level 100 it needs pieces for the next rarity: find them in Nine Lives Below, or buy them with gold in the shop. A full page gives 500 gold coins, and godlike finds do not count for that.</p><button class="btn go wide" data-do="trade" style="margin-bottom:14px">Trade up pieces</button>${SLOTS.map(([id, name]) => { const l = FINDS.filter(i => i.slot === id); return `<p><b>${name}</b>, ${l.filter(i => S.seen[i.id]).length} of ${l.length}</p><div class="grid">${l.map(i => S.seen[i.id] ? `<div class="box" ${rar(i.r)}><span class="im">${itemPic(i.id)}</span>${i.name}<small>${RARITY[i.r].name}</small>${effectHtml(i.id)}</div>` : `<div class="box ${i.r ? '' : 'un'}" ${rar(i.r)}>${progress(i)}${S.pieces[i.id] ? i.name : '?'}<small>${RARITY[i.r].name}</small>${countText(i)}</div>`).join('')}</div>`; }).join('')}`]; },
   trade: () => {
     const r = offer.length ? ITEM[offer[0]].r : -1, list = FINDS.filter(i => i.r < TRADE_UP_TO && spare(i.id) > 0 && (r < 0 || i.r === r)).sort((a, b) => a.r - b.r);
@@ -369,14 +361,13 @@ const SHEETS = {
   traded: () => [justMade ? ITEM[traded].slot === 'food' ? 'Dinner!' : 'All pieces found!' : 'A new piece!', `<div class="grid">${findBox(traded, justMade && effectText(traded) ? `<span>${effectText(traded)}</span>` : '', 1, true)}</div><button class="btn go wide" data-do="trade">Trade again</button>`],
   advisor: () => ['Who gives advice?', `<div class="grid">${[['mickey', 'Mickey', 'Wise, dry, cuddly'], ['felix', 'Felix', 'Bouncy and brave'], ['both', 'Both', 'They take turns']].map(([id, n, t]) => `<button class="box" data-advisor="${id}" aria-pressed="${S.advisor === id}"><span class="im">${id === 'both' ? `<span style="display:flex;--k:.9">${pic(portrait('mickey'))}${pic(portrait('felix'))}</span>` : pic(portrait(id))}</span>${n}<small>${t}</small></button>`).join('')}</div>`],
   place: () => {
-    const p = PLACES[placeId], r = rank(placeId), l = p.pays.map(slotName), what = `<div class="stove">${ic('ing-' + placeId)}<p><b ${rar(r)} class="rare">${RARITY[r].name}</b> ingredient: ${INGREDIENT[placeId][1]}. ${r < 5 ? `Cooks ${RARITY[r].name.toLowerCase()} dinners, or ${RARITY[r + 1].name.toLowerCase()} ones if you use more.` : 'Cooks the best dinner there is.'}</p></div>`;
+    const p = PLACES[placeId], r = rank(placeId), what = `<div class="stove">${ic('ing-' + placeId)}<p><b ${rar(r)} class="rare">${RARITY[r].name}</b> ingredient: ${INGREDIENT[placeId][1]}. ${r < 5 ? `Cooks ${RARITY[r].name.toLowerCase()} dinners, or ${RARITY[r + 1].name.toLowerCase()} ones if you use more.` : 'Cooks the best dinner there is.'}</p></div>`;
     if (!isOpen(placeId)) return [p.name, `${what}${r === S.open ? `<p>${goalText()}</p><button class="btn go wide" data-do="unlock" ${ing(r - 1) < UNLOCK[r] ? 'disabled' : ''}>Unlock ${ingTag(r - 1, UNLOCK[r])}</button>` : `<p>Locked. First open the ${PLACES[ORDER[S.open]].name.toLowerCase()}.</p>`}`];
-    const coins = placeId === 'market' ? 'The coins here buy ingredients at the stall, and pay for the way into <b>Nine Lives Below</b>' : `The coins here pay for <b>${l[0].toLowerCase()}</b> and <b>${l[1].toLowerCase()}</b>`;
-    return [p.name, `${what}<p>${placeId === S.hot ? '<b>Lucky place: coins and ingredients count double here!</b> ' : ''}${coins}. One bump and the flight is over, but he keeps everything.</p><div class="purse"><span>${ic('ing-' + placeId)}${ing(r)}</span><span>${ic('coin-' + placeId)}${S.purse[placeId] || 0}</span>${S.best[placeId] ? `<span>Best: ${S.best[placeId]} gates</span>` : ''}</div><button class="btn go wide" data-do="fly">Fly!</button>${placeId === 'market' ? `<div class="shead"><b>Stall</b></div><div class="grid">${ORDER.slice(0, S.open).map((q, k) => `<button class="box" ${rar(k)} data-stall="${k}"><span class="im">${ic('ing-' + q)}</span>${INGREDIENT[q][0]}<small>You have ${ing(k)}</small>${priceTag(STALL[k], 'market')}</button>`).join('')}</div>` : ''}`];
+    return [p.name, `${what}<p>${placeId === S.hot ? '<b>Lucky place: ingredients count double here!</b> ' : ''}Every ${FLY.step} gates, an ingredient counts once more. One bump and the flight is over, but he keeps everything.</p><div class="purse"><span>${ic('ing-' + placeId)}${ing(r)}</span>${S.best[placeId] ? `<span>Best: ${S.best[placeId]} gates</span>` : ''}</div><button class="btn go wide" data-do="fly">Fly!</button>`];
   },
   flown: () => {
-    const w = Fly.s, up = PLACES[w.place].pays.filter(k => k !== 'food'), can = up.filter(k => S.lv[k] < topLevel(k) && !lacks(k) && levelCost(S.lv[k]) <= (S.purse[w.place] || 0)).map(slotName), dish = DINNERS.filter(i => canCook(i.r)).pop();
-    return [w.n === 1 ? '1 gate' : `${w.n} gates`, `<p>${w.record ? '<b>New record!</b> ' : `Best: ${S.best[w.place] || 0}. `}Balou brought home:</p><div class="purse"><span>${ic('ing-' + w.place)}+${w.food}<small>of ${S.ing[w.place]}</small></span><span>${ic('coin-' + w.place)}+${w.got}<small>of ${S.purse[w.place]}</small></span></div>${rank(w.place) === S.open - 1 && S.open < ORDER.length ? ing(S.open - 1) >= UNLOCK[S.open] ? `<button class="btn wide" data-do="unlock">Open the ${PLACES[ORDER[S.open]].name.toLowerCase()} for ${ingTag(S.open - 1, UNLOCK[S.open])}</button>` : `<p><b>Next place: ${PLACES[ORDER[S.open]].name.toLowerCase()}.</b> ${goalText()}</p>` : ''}${dish ? `<p>He has enough to cook <b>${dish.name.toLowerCase()}</b>.</p>` : ''}${can.length ? `<p>You can upgrade ${can.join(' and ').toLowerCase()}.</p>` : ''}<button class="btn go wide" data-do="fly">Fly again</button><div class="row"><button class="btn" data-do="kitchen">Kitchen</button><button class="btn" data-do="shop">Shop</button><button class="btn" data-do="town">Map</button></div>`];
+    const w = Fly.s, dish = DINNERS.filter(i => canCook(i.r)).pop();
+    return [w.n === 1 ? '1 gate' : `${w.n} gates`, `<p>${w.record ? '<b>New record!</b> ' : `Best: ${S.best[w.place] || 0}. `}Balou brought home:</p><div class="purse"><span>${ic('ing-' + w.place)}+${w.food}<small>of ${S.ing[w.place]}</small></span></div>${rank(w.place) === S.open - 1 && S.open < ORDER.length ? ing(S.open - 1) >= UNLOCK[S.open] ? `<button class="btn wide" data-do="unlock">Open the ${PLACES[ORDER[S.open]].name.toLowerCase()} for ${ingTag(S.open - 1, UNLOCK[S.open])}</button>` : `<p><b>Next place: ${PLACES[ORDER[S.open]].name.toLowerCase()}.</b> ${goalText()}</p>` : ''}${dish ? `<p>He has enough to cook <b>${dish.name.toLowerCase()}</b>.</p>` : ''}<button class="btn go wide" data-do="fly">Fly again</button><div class="row"><button class="btn" data-do="kitchen">Kitchen</button><button class="btn" data-do="town">Map</button></div>`];
   },
 };
 /* ================= meeting someone ================= */
@@ -411,13 +402,13 @@ const lunchLeft = id => (S.have[id] || 0) - S.lunch.filter(x => x === id).length
 // Everything that counts for the next run: home, dinners and boosts.
 function runBonus() { const b = dungeonBonus(); for (const id of S.lunch) addBonus(b, DINNER[ITEM[id].r]); for (const id in S.boost) addBonus(b, BOOSTS[id].b || {}); return b; }
 function startRun() {
-  if (travelling) return; S.lunch = S.lunch.filter((id, i) => S.lunch.slice(0, i + 1).filter(x => x === id).length <= (S.have[id] || 0)); const d = pickedDepth(), paid = payAny(entryFee(d)); if (!paid) return;
+  if (travelling) return; S.lunch = S.lunch.filter((id, i) => S.lunch.slice(0, i + 1).filter(x => x === id).length <= (S.have[id] || 0)); const d = pickedDepth(), paid = feeFor(d); if (!pay(paid)) return;
   const t = newTrip(runBonus(), gearOf(S), d), k = S.boost; if (Array.isArray(k.snacks)) addTreats(t, k.snacks); if (CHARMS[k.charm]) addCharm(t, k.charm); if (k.spare) addCharm(t, 'spare');
   Object.assign(t, { paid, feast: S.feast, rested: S.rested, boost: S.boost, lunch: S.lunch }); for (const id of S.lunch) S.have[id]--; Object.assign(S, { trip: t, feast: 0, rested: 0, boost: {}, lunch: [] }); fill('food', -8); save(); travel(FLOORS[0].name, `Level ${d + 1}`, goBelow);
 }
 // Back out before the first room: everything he paid and packed comes back.
 function undoRun() {
-  const t = S.trip; refund(typeof t.paid === 'number' ? { market: t.paid } : t.paid || {}); for (const id of t.lunch || []) S.have[id] = (S.have[id] || 0) + 1;
+  const t = S.trip; S.fish += typeof t.paid === 'number' ? t.paid : Object.values(t.paid || {}).reduce((a, b) => a + b, 0); for (const id of t.lunch || []) S.have[id] = (S.have[id] || 0) + 1;
   Object.assign(S, { feast: t.feast || S.feast, rested: t.rested || S.rested, boost: t.boost || {}, lunch: t.lunch || [], trip: null }); fill('food', 8);
 }
 const pickedDepth = () => Math.min(S.depth ?? S.bosses, S.bosses, DEPTH.max);
@@ -455,7 +446,6 @@ $('stage').addEventListener('click', e => {
   if ('put' in d) { S.decor[tab] = d.put; wear(); toast('Looks good! All his bonuses stay on.'); Sound.tap(); drawSheet(); return save(); }
   if (d.cook) return cook(d.cook, +d.from);
   if (d.trade) return tradeUp(+d.trade);
-  if (d.stall) { const r = +d.stall, n = STALL[r]; if ((S.purse.market || 0) < n) return toast(`You need ${n - (S.purse.market || 0)} more fish market coins.`); S.purse.market -= n; S.ing[ORDER[r]] = ing(r) + 1; Sound.coin(); drawSheet(); marks(); return save(); }
   if (d.boost) return buyBoost(d.boost);
   if (d.lunch) { const i = S.lunch.indexOf(d.lunch); if (d.out) S.lunch.splice(i, 1); else S.lunch.push(d.lunch); Sound.tap(); drawSheet(); return save(); }
   if (d.up) return upgrade(d.up);
@@ -484,9 +474,9 @@ addEventListener('keydown', e => {
 
 Fly.onEvent = (k, v) => {
   const w = Fly.s;
-  if (k === 'flap') Sound.flap(); if (k === 'coin') Sound.coin(); if (k === 'food') Sound.munch(); if (k === 'gate') { Sound.tap(); if (w.n % FLY.step === 0) { toast(`${w.n} gates! Now ${Fly.worth()} coins each.`, 1300); Sound.good(); } } if (k === 'bump') { Sound.hurt(); Sound.meow(); }
+  if (k === 'flap') Sound.flap(); if (k === 'food') Sound.munch(); if (k === 'gate') { Sound.tap(); if (w.n % FLY.step === 0) { toast(`${w.n} gates! Every find now counts ${Fly.worth()} times.`, 1500); Sound.good(); } } if (k === 'bump') { Sound.hurt(); Sound.meow(); }
   if (k !== 'over') return k !== 'flap' && hud();
-  S.purse[w.place] = (S.purse[w.place] || 0) + w.got; S.flights++; w.record = w.n > (S.best[w.place] || 0); if (w.record) S.best[w.place] = w.n; addXp(1 + Math.floor(w.n / 5));
+  S.flights++; w.record = w.n > (S.best[w.place] || 0); if (w.record) S.best[w.place] = w.n; addXp(1 + Math.floor(w.n / 5));
   S.ing[w.place] = (S.ing[w.place] || 0) + w.food;
   const others = ORDER.slice(0, S.open).filter(p => p !== S.hot); if (S.flights % 5 === 0 && others.length) S.hot = pickOne(others);
   save(); openSheet('flown', true); $('stage').classList.remove('fly'); tipKey = ''; autoTip(true); measure();

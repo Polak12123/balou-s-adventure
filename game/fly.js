@@ -1,8 +1,8 @@
 // A flight: Balou flaps his paper wings between the obstacles, one tap is one flap. One bump and it is over.
-// The further he gets, the more coins every gate is worth. All coins are his to keep.
+// He collects the ingredient of the place. The further he gets, the more each one counts. Everything he finds is his to keep.
 const Fly = {
   s: null, onEvent: () => {},
-  start(place, lucky) { this.s = { place, lucky, x: 0, y: this.floor() * .5, v: 0, t: 0, flap: 0, gates: [], coins: [], pops: [], n: 0, got: 0, next: V.w * .9, mid: .5, food: 0, far: Math.max(0, ORDER.indexOf(place)) * FLY.far, on: false, over: false, end: 0 }; },
+  start(place, lucky) { this.s = { place, lucky, x: 0, y: this.floor() * .5, v: 0, t: 0, flap: 0, gates: [], finds: [], pops: [], n: 0, next: V.w * .9, mid: .5, food: 0, far: Math.max(0, ORDER.indexOf(place)) * FLY.far, on: false, over: false, end: 0 }; },
   floor: () => V.h - 30, top: () => V.top + 4, catX: () => Math.round(V.w * .3),
   hard() { return Math.min(1, this.s.n / FLY.hardAt + this.s.far); },
   speed() { return FLY.speed[0] + (FLY.speed[1] - FLY.speed[0]) * this.hard(); },
@@ -12,9 +12,7 @@ const Fly = {
     const s = this.s, lo = this.top(), hi = this.floor(), gap = FLY.gap[0] + (FLY.gap[1] - FLY.gap[0]) * this.hard(), room = hi - lo - gap - 24, old = s.mid * room;
     const at = Math.max(0, Math.min(room, old + (Math.random() * 2 - 1) * Math.min(room, FLY.shift[0] + (FLY.shift[1] - FLY.shift[0]) * this.hard()))); s.mid = at / room;
     const o = { x: V.w + 24, y: lo + 12 + at + gap / 2, gap, sway: s.gates.length && s.n >= FLY.swayAt && Math.random() < .4 ? 9 : 0, t: Math.random() * 6 }; s.gates.push(o);
-    // Loose coins: one in the opening, or a little row on the way to the next one.
-    if (Math.random() < FLY.food || s.gates.length === 2 && !s.food) { s.coins.push({ x: o.x, y: 0, o, food: 1, off: (Math.random() < .5 ? -1 : 1) * gap * .2 }); return; }
-    const luck = Math.random() / FLY.loose; if (luck < .8) s.coins.push({ x: o.x, y: o.y, o }); else if (luck < 1) for (let i = 0; i < 3; i++) s.coins.push({ x: o.x + 32 + i * 15, y: o.y + Math.sin(i / 2 * Math.PI) * -10 });
+    if (Math.random() < FLY.food || s.gates.length === 2 && !s.food) s.finds.push({ x: o.x, y: 0, o, food: 1, off: (Math.random() < .5 ? -1 : 1) * gap * .2 });
   },
   mid: o => o.y + (o.sway ? Math.sin(o.t * 2) * o.sway : 0),
   update(dt) {
@@ -26,29 +24,24 @@ const Fly = {
     if (s.y < 14) { s.y = 14; s.v = Math.max(0, s.v); }
     for (const o of s.gates) {
       o.x -= dx; o.t += dt; const m = this.mid(o);
-      if (!o.done && o.x < cx - 14) { o.done = true; const w = this.worth(); s.n++; s.got += w; s.pops.push({ x: cx, y: s.y - 22, t: 0 }); this.onEvent('gate', w); }
+      if (!o.done && o.x < cx - 14) { o.done = true; s.n++; this.onEvent('gate'); }
       if (Math.abs(o.x - cx) < 14 + FLY.body[0] && (s.y - FLY.body[1] < m - o.gap / 2 || s.y + FLY.body[1] > m + o.gap / 2)) return this.bump();
     }
-    for (const c of s.coins) { c.x -= dx; if (Math.hypot(c.x - cx, (c.o ? this.mid(c.o) + (c.off || 0) : c.y) - s.y) < (c.food ? 22 : 19)) { c.gone = true; if (c.food) { const n = s.lucky ? 2 : 1; s.food += n; s.pops.push({ x: c.x, y: s.y - 18, t: 0, food: 1 }); this.onEvent('food', n); continue; } const w = s.lucky ? 2 : 1; s.got += w; this.onEvent('coin', w); } }
-    s.gates = s.gates.filter(o => o.x > -30); s.coins = s.coins.filter(c => !c.gone && c.x > -20);
+    for (const c of s.finds) { c.x -= dx; if (Math.hypot(c.x - cx, this.mid(c.o) + c.off - s.y) < 22) { const n = this.worth(); c.gone = true; s.food += n; for (let i = 0; i < Math.min(n, 3); i++) s.pops.push({ x: c.x + i * 7, y: s.y - 18 - i * 5, t: 0 }); this.onEvent('food', n); } }
+    s.gates = s.gates.filter(o => o.x > -30); s.finds = s.finds.filter(c => !c.gone && c.x > -20);
     if (s.y > this.floor() - 8) this.bump();
   },
   bump() { const s = this.s; s.over = true; s.v = -150; s.end = .9; this.onEvent('bump'); },
   draw(t) {
     const s = this.s, g = this.floor(), cx = this.catX(); drawPlace(s.place, s.x * .8, g, t);
     for (const o of s.gates) { const m = this.mid(o); this.column(s.place, o.x, -4, m - o.gap / 2, false); this.column(s.place, o.x, m + o.gap / 2, g + 2, true); }
-    for (const c of s.coins) if (c.food) this.treat(c.x, this.mid(c.o) + c.off + Math.round(Math.sin(t * 4) * 1.5)); else this.coin(c.x, c.o ? this.mid(c.o) : c.y, t);
+    for (const c of s.finds) this.treat(c.x, this.mid(c.o) + c.off + Math.round(Math.sin(t * 4) * 1.5));
     const f = s.over ? 1 : s.flap > .11 ? 2 : s.flap > 0 ? 1 : 0; const sp = flySprite(f, s.over ? 'shut' : s.flap > 0 ? 'happy' : 'open'); put(sp, cx - 28, s.y - 25);
     if (s.over) for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; box(cx + 8 + Math.cos(a) * 15, s.y - 22 + Math.sin(a) * 4, 3, 3, '#ffc93c'); }
-    for (const p of s.pops) if (p.food) this.treat(p.x, p.y - p.t * 26); else this.coin(p.x, p.y - p.t * 26, 0);
+    for (const p of s.pops) this.treat(p.x, p.y - p.t * 26);
     if (!s.on) { const y = s.y + 38 + Math.floor(t * 3) % 2 * 2; box(cx - 7, y, 14, 16, INK); box(cx - 6, y + 1, 12, 14, '#fff6e4'); box(cx - 1, y + 3, 2, 5, INK); for (let i = 0; i < 5; i++) box(cx - i, y - 9 + i, i * 2 + 1, 1, '#fff'); }
   },
   treat(x, y) { const p = icon('ing-' + this.s.place); glow(x, y, 17, '#fff6c0', .6); stand(p, x, y + p.height / 2); },
-  coin(x, y, t) {
-    const [c, d, l] = PLACES[this.s.place].coin, i = Math.floor(t * 7 + x * .02) % 4, w = [6, 4, 1.4, 4][i] || 6;
-    glow(x, y, 13, l.length === 7 ? l : '#fff0b0', .35);
-    stand(catCache[['spin', this.s.place, w]] ??= make(18, 18, p => { p.ell(9, 9, w + .4, 6.6, d).ell(9 - (w > 2 ? .5 : 0), 8.5, w, 6, c, d, l); if (w === 6) p.ell(9, 10.5, 2.4, 1.9, tone(d, -1)).dots([[6, 8], [8, 6], [10, 6], [12, 8]], tone(d, -1)); else if (w === 4) p.rect(9, 6, 1, 6, d); p.set(9 - Math.floor(w / 2), 5, '#fff'); }), x, y + 9);
-  },
   // One half of a gate. up: it stands on the ground. Every place has its own.
   column(place, x, y0, y1, up) {
     const h = Math.round(y1 - y0), H = V.h; if (h <= 0) return;

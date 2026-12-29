@@ -1,14 +1,14 @@
 // The game's content and numbers. Change things here to rebalance the game or rewrite the texts.
-// pieces: how many puzzle pieces it takes to go up to this rarity. cost: coins for level 1 and level 100 of this rarity.
+// pieces: how many puzzle pieces it takes to go up to this rarity. cost: gold for level 1 and level 100 of this rarity.
 // from: how far Balou must be before pieces show up at all. One step is one room in Nine Lives Below.
 // color is for frames, text is the same colour made dark enough to read.
 const RARITY = [
-  { name: 'Common', color: '#8b9096', text: '#5d6268', cost: [5, 25], pieces: 1, from: 0 },
-  { name: 'Rare', color: '#3aa04a', text: '#23752f', cost: [30, 60], pieces: 3, from: 0 },
-  { name: 'Ultra rare', color: '#8f45cf', text: '#7a35b5', cost: [60, 100], pieces: 5, from: 0 },
-  { name: 'Epic', color: '#e6a800', text: '#8a6200', cost: [100, 160], pieces: 8, from: 2 },
-  { name: 'Legendary', color: '#d62828', text: '#b51d1d', cost: [170, 270], pieces: 12, from: 4 },
-  { name: 'Godlike', color: '#ff63b8', text: '#c01873', cost: [300, 500], pieces: 20, from: 5 },
+  { name: 'Common', color: '#8b9096', text: '#5d6268', cost: [3, 12], pieces: 1, from: 0 },
+  { name: 'Rare', color: '#3aa04a', text: '#23752f', cost: [15, 30], pieces: 3, from: 0 },
+  { name: 'Ultra rare', color: '#8f45cf', text: '#7a35b5', cost: [30, 50], pieces: 5, from: 0 },
+  { name: 'Epic', color: '#e6a800', text: '#8a6200', cost: [50, 80], pieces: 8, from: 2 },
+  { name: 'Legendary', color: '#d62828', text: '#b51d1d', cost: [85, 135], pieces: 12, from: 4 },
+  { name: 'Godlike', color: '#ff63b8', text: '#c01873', cost: [150, 250], pieces: 20, from: 5 },
 ];
 const PIECE_PRICE = [0, 150, 300, 600, 1200, 0];   // gold coins for one piece, by rarity. 0: not for sale, so godlike pieces can only be found
 const TRADE_UP_TO = 4;   // three pieces of one rarity become one piece of the next, up to legendary. Godlike can only be found.
@@ -111,31 +111,28 @@ const FLOOR = 8;
 // The neighbourhood. x and y are places on the map, from 0 to 1.
 const PLACES = {
   home: { name: 'Home', x: .5, y: .1 },
-  garden: { name: 'Garden', x: .24, y: .36, fly: true, pays: ['plant', 'rug'], coin: ['#6cc05e', '#3f8a42', '#b9eba0'] },
-  roofs: { name: 'Rooftops', x: .76, y: .36, fly: true, pays: ['corner', 'art'], coin: ['#d9705c', '#a8483a', '#f3ab98'] },
-  market: { name: 'Fish market', x: .24, y: .61, fly: true, pays: ['food'], coin: ['#ff8fa3', '#cc5a74', '#ffd0d9'] },
-  alley: { name: 'Alley', x: .76, y: .61, fly: true, pays: ['collar', 'boots'], coin: ['#a9bccb', '#72879a', '#e2ecf3'] },
-  park: { name: 'Park', x: .24, y: .865, fly: true, pays: ['toy', 'bed'], coin: ['#f0913a', '#b9621b', '#ffc88a'] },
-  harbour: { name: 'Harbour', x: .76, y: .865, fly: true, pays: ['cape', 'wall'], coin: ['#4f93e6', '#2f63ad', '#a8cdfa'] },
+  garden: { name: 'Garden', x: .24, y: .36, fly: true },
+  roofs: { name: 'Rooftops', x: .76, y: .36, fly: true },
+  market: { name: 'Fish market', x: .24, y: .61, fly: true },
+  alley: { name: 'Alley', x: .76, y: .61, fly: true },
+  park: { name: 'Park', x: .24, y: .865, fly: true },
+  harbour: { name: 'Harbour', x: .76, y: .865, fly: true },
 };
 // The order in which places unlock. The first is common, the last godlike, and each has its own ingredient: [name, one of it].
 const ORDER = ['garden', 'roofs', 'market', 'alley', 'park', 'harbour'];
 const INGREDIENT = { garden: ['Catnip', 'catnip'], roofs: ['Nest eggs', 'nest eggs'], market: ['Little fish', 'little fish'], alley: ['Sweet cream', 'sweet cream'], park: ['Golden mushrooms', 'golden mushrooms'], harbour: ['Star shrimp', 'star shrimp'] };
 const UNLOCK = [null, 30, 80, 160, 300, 500];   // how many ingredients of the place before it opens a place
 const TRADE_UP = 100;   // this many ingredients can be traded for one of the next rarity
-const STALL = [8, 14, 22, 34, 50, 75];   // what one ingredient costs at the fish market, in fish market coins, by rarity
-// Which place has the coins for a kind of item. The way into Nine Lives Below costs coins of any place.
-const placeOf = slot => Object.keys(PLACES).find(p => PLACES[p].pays?.includes(slot));
 const FLY = {
   gravity: 560, flap: 178, fall: 235,             // pixels per second
   speed: [64, 104], gap: [104, 74], hardAt: 40,   // from the first gate to gate 40
   apart: 108, shift: [55, 105], swayAt: 20,             // distance between gates, how far the opening may move, gates that sway
-  step: 25, loose: .4, food: .32, far: .05,       // every 25 gates, a gate is worth one coin more. Chance of loose coins and of an ingredient at a gate. far: how much harder every next place is
+  step: 25, food: .45, far: .05,                  // every 25 gates, an ingredient counts once more. food: the chance of an ingredient at a gate. far: how much harder every next place is
   body: [9, 8],                                   // half the size of what can bump
 };
 // Every boss Balou has calmed makes Nine Lives Below one level deeper: tougher animals and more coins.
 const DEPTH = { max: 199, luck: .4, hp: .15, hit: .1, coins: .05, godlike: 2, salmon: .35 };   // godlike: from this many bosses on, every boss gives a godlike piece. salmon: the chance that the boss also has godlike food
-const entryFee = depth => 30 + 10 * depth;   // fish market coins
+const entryFee = depth => 30 + 10 * depth;   // gold
 
 // What Mickey and Felix sell in front of the cave, for gold. Everything works for one run, and he can take one of each.
 // b: bonuses as in BONUS_TEXT. treats, charm and spare are handled when the run starts. pic: which drawing, from below-art.js.
@@ -161,7 +158,7 @@ const TIPS = {
   fresh: { felix: ["New stuff! Put it up, I want to climb on it!"], mickey: ["There is something new to place. Have a look under Room."] },
   ready: { felix: ["Balou looks ready. Race you to Nine Lives Below!", "Let's go outside! We need ingredients!", "Legendary things exist. I chased one once!"],
     mickey: ["Everything looks good. Fly for dinner, or try the cave.", "Below, he can go home from any sunny spot. No shame in that.", "Furniture always helps below. Gear only helps if you tap it.", "Every level counts. Even the small ones."] },
-  town: { felix: ["Pick a place and FLY! The sparkly one pays double!", "Further means more coins and more dinner. Go go go!", "New place, new ingredient! Unlock them ALL!"], mickey: ["The sparkle marks a lucky place. Coins and ingredients count double there.", "Every 25 gates, a gate is worth one coin more.", "Every place has its own ingredient. Rarer ones make better dinners.", "Save up ingredients to open the next place. Then stop eating them."] },
+  town: { felix: ["Pick a place and FLY! The sparkly one pays double!", "Further means more dinner. Go go go!", "New place, new ingredient! Unlock them ALL!"], mickey: ["The sparkle marks a lucky place. Ingredients count double there.", "Every 25 gates, an ingredient counts once more.", "Every place has its own ingredient. Rarer ones make better dinners.", "Save up ingredients to open the next place. Then stop eating them."] },
   camp: { felix: ["Welcome to our stall! Everything is great! I tasted some of it!", "Claw polish! So shiny! So slashy!", "Is it scary in there? It is. Go go go!"], mickey: ["We sell help. No refunds.", "More dinner, more floors. Pack a good lunch.", "After a boss he can go home with everything. Think about it.", "I will be right here. Felix too, unfortunately."] },
   fly: { felix: ["Flap!"], mickey: ["Small taps."] },
   flown: { felix: ["AGAIN! AGAIN!", "You were so close! Closer than last time! Probably!", "I would have flown into the first one. On purpose."], mickey: ["Calm taps. It is not a race.", "Look at the next gate, not at Balou.", "Gear first, wallpaper later. That is my advice.", "Missing a piece? Find it in Nine Lives Below, or buy it with gold."] },
