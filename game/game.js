@@ -7,10 +7,12 @@ const NEEDS = [['food', 'Feed', '#e4574c'], ['fun', 'Play', '#9b59c4'], ['love',
 const FREE = ITEMS.filter(i => i.r < 0).map(i => i.id);
 
 /* ================= the save ================= */
+// Balou starts with every common thing, at common 1. The furniture stands in his room and he has the wooden sword with him; clothes wait in his wardrobe.
+const START = Object.values(PATH).flatMap(l => l[0]), STARTED = { corner: PATH.corner[0][0], plant: PATH.plant[0][0], art: PATH.art[0][0], weapon: PATH.weapon[0][0] };
 // fish: gold, the only money. It comes from Nine Lives Below and keeps its old name so that older saves still work. lv: the level of every kind of item.
 const fresh = () => ({ at: Date.now(), fish: 20, xp: 0, needs: { food: 45, fun: 50, love: 45, rest: 90 }, slept: Date.now(), rested: 0, sound: true, volume: .8, still: matchMedia('(prefers-reduced-motion:reduce)').matches, advisor: 'both', turn: 'felix',
-  have: Object.fromEntries(FREE.map(i => [i, 1])), pieces: {}, seen: {}, sets: [], fresh: [], decor: { wall: 'teal', rug: 'oval', bed: 'cushion', corner: '', plant: '', art: '', toy: 'ferret', collar: '', cape: '', wear: '', boots: '', weapon: '' }, armed: false,
-  lv: Object.fromEntries(Object.keys(PATH).map(k => [k, 0])), depth: null, friends: {}, feast: 0, boost: {}, orders: {}, due: 0, redo: 0, lunch: [], open: 1, ing: {}, full: 0, calm: 0, gift: '', hot: 'garden', best: {}, flights: 0, bosses: 0, gifts: 1, box: null, view: 'home', trip: null });
+  have: Object.fromEntries([...FREE, ...START].map(i => [i, 1])), pieces: {}, seen: Object.fromEntries(START.map(i => [i, 1])), sets: [], fresh: [], decor: { wall: 'teal', rug: 'oval', bed: 'cushion', toy: 'ferret', collar: '', cape: '', wear: '', boots: '', ...STARTED }, armed: false,
+  lv: Object.fromEntries(Object.keys(PATH).map(k => [k, 1])), depth: null, friends: {}, feast: 0, boost: {}, orders: {}, due: 0, redo: 0, lunch: [], open: 1, ing: {}, full: 0, calm: 0, gift: '', hot: 'garden', best: {}, flights: 0, bosses: 0, gifts: 1, box: null, view: 'home', trip: null });
 function load(raw) {
   const s = fresh(); if (!raw || typeof raw !== 'object') return s;
   const num = v => Number.isFinite(v) && v >= 0;
@@ -25,11 +27,10 @@ function load(raw) {
   // Wearables used to share a place with the hats. The hat level stays, and pieces for the old cape count for the hat that took its place.
   const old = raw.lv && !('wear' in raw.lv); if (old && s.pieces.mooncape) { s.pieces.piratehat = (s.pieces.piratehat || 0) + s.pieces.mooncape; delete s.pieces.mooncape; }
   for (const slot in PATH) {
-    const n = raw.lv?.[slot], own = PATH[slot].flat().filter(id => s.have[id]);
-    s.lv[slot] = num(n) ? Math.min(topLevel(slot), Math.floor(n)) : own.length ? 1 : 0;   // before there were levels: keep every item, start at common 1
-    if (!raw.lv && own.length) for (const id of PATH[slot][0]) { s.have[id] ||= 1; s.seen[id] = 1; }
+    const n = raw.lv?.[slot];
+    s.lv[slot] = num(n) ? clamp(Math.floor(n), 1, topLevel(slot)) : 1;   // before there were levels, and before everything started at common 1
     if (slot === 'cape') for (let r = 0; r <= tierOf(s.lv.cape); r++) for (const id of PATH.cape[r]) { s.have[id] ||= 1; s.seen[id] = 1; }
-    if (slot === 'weapon') { if (s.lv.weapon) for (const id of PATH.weapon[0]) { s.have[id] ||= 1; s.seen[id] = 1; } continue; }   // the first level brings one of every kind
+    if (slot === 'weapon') continue;
     for (const l of PATH[slot]) for (const id of l.slice(1)) if (s.pieces[id]) { s.pieces[l[0]] = (s.pieces[l[0]] || 0) + s.pieces[id]; delete s.pieces[id]; }
   }
   for (const p in PLACES) if (num(raw.purse?.[p])) s.fish += raw.purse[p];   // every place used to have its own coins
@@ -42,7 +43,7 @@ function load(raw) {
   const lvl = levelAt(s.xp).l; for (const i of ITEMS) if (i.level <= lvl) s.have[i.id] = 1;
   if (num(raw.gifts)) s.gifts = clamp(Math.floor(raw.gifts), 1, lvl); if (raw.box && num(raw.box.l) && (raw.box.id === '' || ITEM[raw.box.id])) s.box = { l: raw.box.l, id: raw.box.id };   // an older save: the gifts of all his levels are waiting
   for (const id in FRIENDS) { const f = raw.friends?.[id]; if (num(f?.p) && num(f?.met)) s.friends[id] = { p: f.p, met: f.met }; }
-  for (const k in s.decor) { const v = raw.decor?.[k]; if (v === '' && CAN_BE_EMPTY.includes(k) || ITEM[v]?.slot === k && s.have[v]) s.decor[k] = v; }
+  for (const k in s.decor) { const v = raw.decor?.[k]; if (v === '' && CAN_BE_EMPTY.includes(k) && (raw.lv?.[k] || !STARTED[k]) || ITEM[v]?.slot === k && s.have[v]) s.decor[k] = v; }
   if (ITEM[raw.decor?.cape]?.slot === 'wear' && s.have[raw.decor.cape]) s.decor.wear = raw.decor.cape;
   if (Array.isArray(raw.sets)) s.sets = raw.sets.filter(x => SLOTS.some(y => y[0] === x));
   if (Array.isArray(raw.fresh)) s.fresh = raw.fresh.filter(x => ITEM[x]);
@@ -215,20 +216,19 @@ function offerOf(slot) {
 const warePic = (slot, o) => o.miss ? pic(pieceSprite(o.id, need(o.id) - o.miss)) : itemPic(o.show);
 function shopItem(slot) {
   const o = offerOf(slot), name = slotName(slot);
-  return `<button class="ware ${S.fish < o.cost ? 'dear' : ''}" ${rar(o.r)} data-pick="${slot}" aria-pressed="${picked === slot}" aria-label="${slotName(slot)}, ${levelName(o.n)}${o.cost ? `, ${o.cost} gold` : ''}"><i class="im">${warePic(slot, o)}</i><span class="tag2"><b>${name}</b><em>${o.n ? levelName(o.n) : 'New'}</em>${o.cost ? priceTag(o.cost) : `<span class="price">${o.full ? 'Best!' : 'Find it'}</span>`}</span></button>`;
+  return `<button class="ware ${S.fish < o.cost ? 'dear' : ''}" ${rar(o.r)} data-pick="${slot}" aria-pressed="${picked === slot}" aria-label="${slotName(slot)}, ${levelName(o.n)}${o.cost ? `, ${o.cost} gold` : ''}"><i class="im">${warePic(slot, o)}</i><span class="tag2"><b>${name}</b><em>${levelName(o.n)}</em>${o.cost ? priceTag(o.cost) : `<span class="price">${o.full ? 'Best!' : 'Find it'}</span>`}</span></button>`;
 }
 // The weapons in the shop: only the common one of every kind. Better ones are earned in Nine Lives Below.
 const shopArms = () => Object.keys(KINDS).map(k => ITEMS.find(i => i.kind === k && !i.r));
 function armWare(i) {
-  const o = offerOf('weapon'), on = carries() === i.id, has = S.lv.weapon && S.have[i.id], name = KINDS[i.kind].name;
-  return `<button class="ware ${on ? 'with' : ''} ${!has && S.fish < o.cost ? 'dear' : ''}" ${rar(i.r)} data-pick="${i.id}" aria-pressed="${picked === i.id}" aria-label="${name}, ${i.name}${on ? ', with Balou' : has ? ', yours' : `, ${o.cost} gold`}"><i class="im">${itemPic(i.id)}</i><span class="tag2"><b>${name}</b><em>${i.name}</em><span class="price">${on ? 'With him' : has ? 'Yours' : ic('coin') + o.cost}</span></span></button>`;
+  const on = carries() === i.id, name = KINDS[i.kind].name;
+  return `<button class="ware ${on ? 'with' : ''}" ${rar(i.r)} data-pick="${i.id}" aria-pressed="${picked === i.id}" aria-label="${name}, ${i.name}, ${on ? 'with Balou' : 'yours'}"><i class="im">${itemPic(i.id)}</i><span class="tag2"><b>${name}</b><em>${i.name}</em><span class="price">${on ? 'With him' : 'Yours'}</span></span></button>`;
 }
 function armCounter(i) {
-  const o = offerOf('weapon'), has = S.lv.weapon && S.have[i.id], k = has && gearPower('weapon', S.lv.weapon, [], i.id), on = carries() === i.id;
-  const about = has ? `${cap(weaponText(k))}. Every ${k.wait > 1 ? `${k.wait} turns` : 'turn'}.` : `${TRICK_TEXT[i.id]}. You get all five kinds at once.`;
-  const next = !has ? '' : o.miss ? `Next: ${RARITY[ITEM[o.id].r].name.toLowerCase()} 1. ${ITEM[o.id].name}, ${need(o.id) - o.miss} of ${need(o.id)} pieces` : 'Levels count for all weapons';
-  return `<div class="counter"><div class="onit" ${rar(o.r)}><i class="im">${itemPic(i.id)}</i><div><b>${i.name}</b> <em>${levelName(o.n)}</em>${has ? `<i class="lvl"><i style="width:${o.done}%"></i></i>` : ''}<small>${about}</small>${next ? `<small>${next}</small>` : ''}</div></div>
-    <div class="till">${has ? `<button class="btn along" data-arm="${i.id}" aria-pressed="${on}" ${on ? 'disabled' : ''}>${on ? 'With him' : 'Take along'}</button>` : ''}${has && !o.miss && !o.full ? [[1, 'x1'], [10, 'x10'], [0, 'Max']].map(([n, t]) => `<button class="btn" data-times="${n}" aria-pressed="${times === n}">${t}</button>`).join('') : ''}<button class="btn go" data-up="weapon" ${o.cost ? '' : 'disabled'}>${o.cost ? `<span>${!has ? 'Get all five' : `${o.miss ? 'Buy ' : ''}${o.gain}`}</span>${priceTag(o.cost)}` : o.full ? 'Best there is!' : 'Only found below'}</button></div></div>`;
+  const o = offerOf('weapon'), k = gearPower('weapon', S.lv.weapon, [], i.id), on = carries() === i.id;
+  const next = o.miss ? `Next: ${RARITY[ITEM[o.id].r].name.toLowerCase()} 1. ${ITEM[o.id].name}, ${need(o.id) - o.miss} of ${need(o.id)} pieces` : 'Levels count for all weapons';
+  return `<div class="counter"><div class="onit" ${rar(o.r)}><i class="im">${itemPic(i.id)}</i><div><b>${i.name}</b> <em>${levelName(o.n)}</em><i class="lvl"><i style="width:${o.done}%"></i></i><small>${cap(weaponText(k))}. Every ${k.wait > 1 ? `${k.wait} turns` : 'turn'}.</small><small>${next}</small></div></div>
+    <div class="till"><button class="btn along" data-arm="${i.id}" aria-pressed="${on}" ${on ? 'disabled' : ''}>${on ? 'With him' : 'Take along'}</button>${!o.miss && !o.full ? [[1, 'x1'], [10, 'x10'], [0, 'Max']].map(([n, t]) => `<button class="btn" data-times="${n}" aria-pressed="${times === n}">${t}</button>`).join('') : ''}<button class="btn go" data-up="weapon" ${o.cost ? '' : 'disabled'}>${o.cost ? `<span>${o.miss ? 'Buy ' : ''}${o.gain}</span>${priceTag(o.cost)}` : o.full ? 'Best there is!' : 'Only found below'}</button></div></div>`;
 }
 function counter() {
   if (ITEM[picked]?.slot === 'weapon') return armCounter(ITEM[picked]);
@@ -523,7 +523,6 @@ function weaponRows() {
 function pickArm(id) {
   const i = ITEM[id]; if (S.have[id]) { S.decor.weapon = id; wear(); Sound.tap(); hud(); drawSheet(); return save(); }
   const left = need(id) - (S.pieces[id] || 0), price = PIECE_PRICE[i.r];
-  if (!S.lv.weapon) return toast('Get the first weapon level above. It brings one weapon of every kind.', 3500);
   if (S.lv.weapon < i.r * LEVELS) return toast(`For this one, his weapons must be ${RARITY[i.r - 1].name.toLowerCase()} 100 first.`, 3500);
   if (left < 1) return toast(`All pieces are there! Now make his weapons ${RARITY[i.r].name.toLowerCase()} 1, at the top.`, 3500);
   if (!price) return toast(`Godlike pieces can only be found in Nine Lives Below. ${left} to go.`, 3500);
@@ -549,7 +548,7 @@ const SHEETS = {
       <div class="shead"><b>Boost for the next run below</b></div><ul class="rest">${SLEEP.stages.map((x, k) => `<li class="${stage > k ? 'on' : ''}"><b>${x} hours</b><span>${bonusText(restedBonus(S.lv.bed, k + 1))}</span></li>`).join('')}</ul><button class="btn ${list.length ? 'go' : ''} wide" data-do="collect" ${list.length ? '' : 'disabled'}>${full || !list.length ? 'Claim' : 'Claim now'}</button><p class="small">${full ? 'They stay here until you claim them. Then the 24 hours start again.' : 'Claiming starts the 24 hours again.'}</p>`];
   },
   stall: () => ["Mickey and Felix's stall", `<p>Help for the next run. ${MOST_BOOSTS} boosts fit in his bag, and after every run there are others.</p>${pantry()}${Object.keys(S.orders).map(boostRow).join('')}${Object.keys(S.boost).some(id => !S.orders[id]) ? `<p><b>In his bag:</b> ${Object.keys(S.boost).map(id => BOOSTS[id].name).join(', ')}.</p>` : ''}<button class="btn wide" id="redo" data-do="redo" ${S.redo > Date.now() ? 'disabled' : ''}>${redoText()}</button><button class="btn go wide" data-do="dive">Ready to go in</button>`],
-  arms: () => ['Weapons', `<p>${S.lv.weapon ? 'One weapon comes along. Tap it in a fight, then it hits for free.' : `Balou has no weapon yet. The first level costs ${levelCost(0)} gold, and brings one of every kind.`}</p>${upgradeRow('weapon')}<div class="shead"><b>Which one comes along?</b></div>${armTabs()}${weaponRows()}${S.lv.weapon ? armSwitch() : ''}${S.view === 'camp' ? '<button class="btn go wide" data-do="dive" style="margin-top:10px">Ready to go in</button>' : ''}`],
+  arms: () => ['Weapons', `<p>One weapon comes along. Tap it in a fight, then it hits for free.</p>${upgradeRow('weapon')}<div class="shead"><b>Which one comes along?</b></div>${armTabs()}${weaponRows()}${S.lv.weapon ? armSwitch() : ''}${S.view === 'camp' ? '<button class="btn go wide" data-do="dive" style="margin-top:10px">Ready to go in</button>' : ''}`],
   dive: () => {
     const d = pickedDepth(), rules = rulesAt(d), food = DINNERS.filter(i => lunchLeft(i.id) > 0), b = Object.keys(S.boost), gear = gearOf(S);
     return ['Nine Lives Below', `${S.bosses ? `<div class="lvrow"><button class="btn" data-do="shallower" aria-label="Easier" ${d ? '' : 'disabled'}>-</button><b>Level ${d + 1}</b><button class="btn" data-do="deeper" aria-label="Harder" ${d >= Math.min(DEPTH.max, S.bosses) ? 'disabled' : ''}>+</button></div>` : ''}<p>Three long floors and a short, dangerous last one, each with a boss. After each boss: go home with your loot, or go deeper for better loot. If Balou loses, the loot of this run is gone.${S.bosses >= DEPTH.max ? '' : ' The third boss opens the next level.'}</p>${rules.length ? `<div class="rules">${rules.map(r => `<p><b>${r.name}.</b> ${r.text}.</p>`).join('')}</div>` : ''}
