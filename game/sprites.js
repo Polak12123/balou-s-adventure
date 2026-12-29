@@ -70,12 +70,13 @@ function catHead(p, x, y, k, eyes) {
 }
 // What Balou wears. The game fills this in from the save.
 const WORN = { collar: '', cape: '', boots: '' };
-const COLLAR_COLOR = { oldcollar: '#8a5a34', bellcollar: '#3aa04a', fishbone: '#e8eef2', starcollar: '#3b4fc4' };
-const BOOT_COLOR = { socks: '#d84f6a', rainboots: '#ffd23c', booties: '#7d4a27', thunder: '#5ad1f0' };
+const COLLAR_COLOR = { oldcollar: '#8a5a34', bellcollar: '#3aa04a', fishbone: '#e8eef2', starcollar: '#3b4fc4', heartcollar: '#ffc93c' };
+const BOOT_COLOR = { socks: '#d84f6a', rainboots: '#ffd23c', booties: '#7d4a27', thunder: '#5ad1f0', cloudboots: '#ffd9ef' };
 const dressed = who => who !== 'balou' ? COATS[who] : { ...COATS.balou, collar: COLLAR_COLOR[WORN.collar], boot: BOOT_COLOR[WORN.boots], hat: WORN.cape };
 function hatOn(p, x, y, hat) {
   if (hat === 'strawhat') p.ell(x, y - 10, 14, 3, '#e8c15a', '#c4952f').rect(x - 6, y - 16, 13, 6, '#f2d27a').rect(x - 6, y - 12, 13, 2, '#c93a4c');
   if (hat === 'crown') p.poly([[x - 8, y - 9], [x - 9, y - 18], [x - 4, y - 13], [x, y - 20], [x + 4, y - 13], [x + 9, y - 18], [x + 8, y - 9]], '#ffc93c').rect(x - 8, y - 11, 17, 2, '#d39a22').rect(x - 1, y - 14, 2, 2, '#d62828');
+  if (hat === 'wizard') p.ell(x, y - 10, 13, 2.5, '#5a3a9c').poly([[x - 7, y - 10], [x + 2, y - 23], [x + 8, y - 10]], '#6d49b8').rect(x - 6, y - 12, 13, 2, '#ffc93c').set(x + 1, y - 16, '#ffe28a');
   if (hat === 'halo') p.ell(x, y - 18, 9, 2.5, '#ffd9ef').ell(x, y - 18, 6, 1, '#ff63b8');
   if (hat === 'bandana') p.poly([[x - 12, y - 7], [x, y - 12], [x + 12, y - 7], [x + 11, y - 4], [x, y - 9], [x - 11, y - 4]], '#d62828').dots([[x - 6, y - 8], [x, y - 10], [x + 6, y - 8]], '#fff');
 }
@@ -96,14 +97,14 @@ function catSprite(who, pose, eyes = 'open', f = 0) {
       p.ell(33, 47, 20, 10.5 + (f % 2) * .6, k.a, k.d, k.l).rect(36, 37, 2, 6, k.d).rect(42, 38, 2, 6, k.d).rect(47, 41, 2, 5, k.d);
       p.line([[52, 48], [48, 55], [38, 56], [28, 55]], k.d, 5); catHead(p, 22, 43, k, 'shut');
     } else {   // walk, crouch, jump, eat: seen from the side, facing right
-      const low = pose === 'crouch' ? 4 : 0, s = pose === 'walk' ? [3, 0, -3, 0][f % 4] : 0, j = pose === 'jump' ? 6 : 0, lift = pose === 'walk' && f % 2 ? -1 : 0;
+      const low = pose === 'crouch' ? 4 : pose === 'slide' ? 8 : 0, s = pose === 'walk' ? [3, 0, -3, 0][f % 4] : 0, j = pose === 'jump' ? 6 : 0, lift = pose === 'walk' && f % 2 ? -1 : 0;
       p.line([[12, 38 + low], [7, 33 + low], [6, 25 + low], [8 + (f % 2), 20 + low]], k.d, 4);
       const leg = (x, dx, c) => p.line([[x, 42 + low], [x + dx, 55 - (j ? 3 : 0)]], c, 5).rect(x + dx - 2, 55 - (j ? 3 : 0), 7, 3, foot);
       leg(19, -s - j, k.d); leg(41, s + j, k.d);
       p.ell(28, 39 + low + lift, 18, 8.5, k.a, k.d, k.l).rect(17, 31 + low + lift, 2, 5, k.d).rect(23, 30 + low + lift, 2, 5, k.d).rect(29, 30 + low + lift, 2, 5, k.d);
       if (cape) p.poly([[37, 31 + low + lift], [40, 40 + low + lift], [12, 46 + low + lift], [9, 34 + low + lift]], '#3b3f8f').dots([[16, 40 + low], [24, 37 + low], [30, 41 + low]], '#ffe28a');
       leg(15, s - j, k.a); leg(36, -s + j, k.a);
-      if (pose === 'eat') catHead(p, 45, 40 + f % 2, k, eyes); else { collar(p, 41, 34 + low + lift, k); catHead(p, 43, 24 + low + lift, k, eyes); hatOn(p, 43, 24 + low + lift, k.hat); }
+      if (pose === 'eat') catHead(p, 45, 40 + f % 2, k, eyes); else if (pose === 'slide') { catHead(p, 46, 43, k, eyes); } else { collar(p, 41, 34 + low + lift, k); catHead(p, 43, 24 + low + lift, k, eyes); hatOn(p, 43, 24 + low + lift, k.hat); }
     }
   }, COATS[who].rim);
 }
@@ -132,6 +133,11 @@ const WALK_ART = {
   barrel: [26, 32, p => p.ell(13, 17, 11, 14, '#a5673a', '#7d4a27', '#c98a55').rect(2, 10, 22, 2, '#586470').rect(2, 23, 22, 2, '#586470')],
   nest: [30, 20, p => { p.ell(15, 7, 4, 5, '#fff', '#d5dde3').ell(9, 8, 4, 5, '#bfe3ef', '#93c3d5').ell(21, 8, 4, 5, '#fff', '#d5dde3').ell(15, 14, 13, 5, '#a5703a', '#7d4a27'); for (let x = 4; x < 27; x += 4) p.line([[x, 12], [x + 3, 16]], '#d9a566'); }],
   leafpile: [38, 22, p => { p.ell(19, 18, 17, 15, '#d9702f', '#a84c1c', '#f39a55'); for (let i = 0; i < 14; i++) p.rect(5 + i * 11 % 28, 8 + i * 5 % 12, 3, 2, ['#ffc93c', '#c93a4c', '#f6ab4a'][i % 3]); p.rect(0, 20, 38, 2, null); }],
+  clothes: [40, 60, p => p.rect(0, 2, 40, 1, '#fff').rect(3, 3, 14, 40, '#63aebf').rect(3, 3, 14, 3, '#8fd3e0').rect(3, 20, 14, 3, '#fff').rect(21, 3, 16, 30, '#ec8fa8').rect(18, 5, 5, 12, '#ec8fa8').rect(35, 5, 4, 12, '#ec8fa8').rect(26, 3, 6, 3, '#b85070').rect(6, 0, 2, 5, '#d9a566').rect(13, 0, 2, 5, '#d9a566').rect(24, 0, 2, 5, '#d9a566').rect(33, 0, 2, 5, '#d9a566').rect(23, 33, 12, 10, '#ffd23c')],
+  wires: [40, 60, p => { p.line([[0, 6], [20, 12], [39, 6]], '#2b1b2e', 1).line([[0, 14], [20, 22], [39, 14]], '#2b1b2e', 1).rect(17, 2, 6, 40, '#59606e').rect(8, 26, 24, 4, '#8fa0ad').rect(11, 34, 18, 4, '#8fa0ad').rect(15, 40, 10, 4, '#d62828'); }],
+  branch: [44, 60, p => { p.line([[43, 4], [30, 16], [20, 30]], '#7d5130', 5).line([[31, 15], [12, 18]], '#7d5130', 3).ell(12, 22, 10, 8, '#4fa653', '#33803f', '#7cc863').ell(24, 34, 11, 9, '#4fa653', '#33803f', '#7cc863').ell(34, 22, 8, 7, '#4fa653', '#33803f', '#7cc863'); }],
+  sign: [40, 60, p => { p.rect(8, 0, 1, 18, '#59606e').rect(31, 0, 1, 18, '#59606e').rect(2, 17, 36, 26, '#d9a566').rect(2, 17, 36, 3, '#efc68d').rect(2, 40, 36, 3, '#a5703a'); fishShape(p, 18, 30); }],
+  net: [44, 60, p => { p.rect(0, 1, 44, 3, '#8a5a34'); for (let i = 0; i < 9; i++) p.line([[2 + i * 5, 4], [7 + i * 3.6, 40]], '#e6cf9c').line([[42 - i * 5, 4], [37 - i * 3.6, 40]], '#e6cf9c'); fishShape(p, 20, 36, '#ff8a5c', '#d9602f', '#ffc0a0'); }],
   puddle: [28, 10, p => p.ell(14, 5, 12, 3.5, '#4aa8dc', '#2c7fb8', '#a5dcf4').rect(8, 3, 5, 1, '#e0f5ff')],
   gap: [26, 14, p => p.rect(2, 1, 22, 13, '#1a1424').rect(2, 1, 22, 2, '#3b2b4a').rect(2, 1, 2, 13, '#3b2b4a')],
   pipe: [20, 24, p => p.rect(5, 8, 10, 15, '#8fa0ad').rect(12, 8, 3, 15, '#6b7a87').rect(3, 3, 14, 6, '#b4c1cb').rect(5, 4, 10, 2, INK)],
@@ -182,6 +188,7 @@ const WALLPAPER = {
   honey: p => p.rect(0, 0, 16, 16, '#dd9c30').rect(0, 0, 8, 16, '#eab14a').rect(8, 0, 1, 16, '#c4851f'),
   stars: p => p.rect(0, 0, 16, 16, '#2f4a92').rect(4, 2, 1, 5, '#ffd86b').rect(2, 4, 5, 1, '#ffd86b').set(12, 11, '#a9c0f2').set(9, 14, '#6f8bd0').set(13, 2, '#6f8bd0'),
   galaxy: p => p.rect(0, 0, 16, 16, '#2a1244').ell(5, 6, 4, 2.5, '#7a2f8f').ell(12, 12, 3, 2, '#b8407f').set(4, 5, '#ffb3e0').set(12, 3, '#fff').rect(9, 8, 1, 3, '#ffe28a').rect(8, 9, 3, 1, '#ffe28a').set(2, 13, '#fff').set(14, 7, '#c9a0ff'),
+  forest: p => p.rect(0, 0, 16, 16, '#2f6b4f').poly([[4, 2], [8, 10], [0, 10]], '#3f8a62').rect(4, 10, 1, 3, '#7d5130').poly([[12, 6], [15, 13], [9, 13]], '#4a9d6e').rect(12, 13, 1, 2, '#7d5130'),
   aurora: p => { p.rect(0, 0, 16, 16, '#182a5c'); for (let x = 0; x < 16; x++) { const y = Math.round(5 + Math.sin(x / 16 * 6.283) * 2.5); p.rect(x, y, 1, 3, '#3fd0a4').rect(x, y + 3, 1, 2, '#2a8f96').set(x, y - 1, '#a6f5cf'); } p.set(3, 13, '#fff').set(11, 12, '#cfd9ff'); },
 };
 const ringArt = (p, a, d) => { p.ell(15, 9, 13, 7.5, a, d).ell(15, 8, 9, 4, '#000'); p.d.forEach((c, i) => { if (c === '#000') p.d[i] = null; }); return p; };
@@ -191,6 +198,9 @@ const ART = {
   fishrug: [116, 34, p => p.poly([[80, 17], [112, 2], [106, 17], [112, 32]], '#256d9c').ell(48, 17, 45, 14.5, '#3a94c9', '#256d9c', '#7cc6ea').line([[32, 5], [36, 17], [32, 29]], '#a5dcf4', 2).line([[52, 4], [57, 17], [52, 30]], '#a5dcf4', 2).ell(17, 13, 4, 3, '#fff').rect(16, 12, 2, 3, INK)],
   paw: [112, 34, p => p.ell(56, 17, 54, 15, '#eadcf2', '#cdb7da').ell(56, 22, 15, 7, '#8e58ad').ell(37, 14, 6, 4, '#8e58ad').ell(49, 9, 6, 4, '#8e58ad').ell(63, 9, 6, 4, '#8e58ad').ell(75, 14, 6, 4, '#8e58ad')],
   moon: [112, 34, p => p.ell(56, 17, 54, 15, '#27306e', '#1b2252').ell(50, 17, 26, 11, '#ffe28a', '#eebf4e').ell(60, 14, 22, 9, '#27306e').dots([[14, 16], [22, 22], [80, 10], [88, 20], [96, 14], [74, 24]], '#fff').rect(85, 12, 1, 5, '#ffe28a').rect(83, 14, 5, 1, '#ffe28a')],
+  rainbow: [112, 32, p => { ['#d62828', '#f39a3c', '#ffd23c', '#4aa85a', '#3a7fd0', '#8f45cf'].forEach((c, i) => p.ell(56, 16, 54 - i * 8, 14.5 - i * 2.2, c)); p.ell(56, 16, 7, 2, '#fff'); }],
+  sunrug: [116, 34, p => { p.ell(58, 17, 55, 15, '#f28a2e', '#c9641a'); for (let i = 0; i < 12; i++) p.line([[58, 17], [58 + Math.cos(i * .524) * 48, 17 + Math.sin(i * .524) * 12.5]], '#ffd23c', 2); p.ell(58, 17, 24, 8, '#ffe48a', '#ffc93c').rect(50, 14, 3, 3, INK).rect(63, 14, 3, 3, INK).line([[52, 20], [58, 22], [64, 20]], INK); }],
+  ship: [80, 62, p => p.poly([[3, 34], [76, 34], [64, 56], [16, 56]], '#8a5a34').rect(3, 34, 74, 4, '#c98a55').rect(12, 44, 54, 2, '#6b4425').rect(24, 48, 5, 5, '#ffc93c').rect(38, 48, 5, 5, '#ffc93c').rect(52, 48, 5, 5, '#ffc93c').rect(39, 3, 3, 32, '#6b4425').poly([[20, 8], [61, 8], [66, 29], [15, 29]], '#fff1dc').ell(40, 18, 5, 4, INK).rect(33, 11, 3, 3, INK).rect(38, 9, 4, 3, INK).rect(44, 11, 3, 3, INK).rect(42, 1, 12, 5, '#d62828').rect(20, 56, 40, 4, '#6b4425')],
   cushion: [66, 26, p => p.ell(33, 15, 31, 10, '#8656a8', '#5f3a7d', '#a878c8').ell(33, 11, 22, 5, '#b58ad2')],
   box: [70, 34, p => p.poly([[7, 8], [1, 16], [5, 18], [9, 12]], '#dcae78').poly([[62, 8], [68, 16], [64, 18], [60, 12]], '#dcae78').rect(7, 8, 56, 24, '#c99459').rect(9, 5, 52, 5, '#80552b').rect(7, 28, 56, 4, '#ab793f').ell(46, 23, 4, 3, '#80552b').rect(41, 17, 2, 3, '#80552b').rect(45, 16, 2, 3, '#80552b').rect(49, 17, 2, 3, '#80552b')],
   basket: [70, 32, p => { p.poly([[2, 9], [67, 9], [60, 30], [9, 30]], '#b5793d'); for (let y = 12; y < 30; y += 4) for (let x = 5 + y % 8; x < 64; x += 8) p.rect(x, y, 4, 2, '#8b5626'); p.ell(35, 9, 33, 6, '#d69a58', '#b5793d').ell(35, 9, 28, 4, '#fff3e2'); }],
@@ -202,6 +212,9 @@ const ART = {
   bellcollar: [30, 24, p => ringArt(p, '#3aa04a', '#23752f').ell(15, 19, 3.5, 3.5, '#ffc93c').rect(14, 20, 2, 2, INK)],
   fishbone: [30, 24, p => ringArt(p, '#e8eef2', '#b4c1cb').line([[8, 19], [21, 19]], '#fff', 1).rect(10, 17, 1, 5, '#fff').rect(13, 17, 1, 5, '#fff').rect(16, 17, 1, 5, '#fff').ell(22, 19, 2.5, 2.5, '#fff')],
   starcollar: [30, 24, p => ringArt(p, '#3b4fc4', '#28378f').poly([[15, 13], [17, 17], [21, 17], [18, 19], [19, 22], [15, 20], [11, 22], [12, 19], [9, 17], [13, 17]], '#ffd23c')],
+  heartcollar: [30, 24, p => ringArt(p, '#ffc93c', '#c98a10').ell(12, 18, 3, 3, '#d62828').ell(18, 18, 3, 3, '#d62828').poly([[9, 19], [21, 19], [15, 23]], '#d62828').set(11, 17, '#fff')],
+  wizard: [36, 32, p => p.ell(18, 26, 16, 4, '#5a3a9c', '#3f2673').poly([[9, 25], [20, 2], [27, 25]], '#6d49b8').rect(10, 21, 17, 3, '#ffc93c').dots([[18, 12], [22, 17], [15, 18]], '#ffe28a').rect(20, 8, 1, 3, '#ffe28a').rect(19, 9, 3, 1, '#ffe28a')],
+  cloudboots: [32, 28, p => { shoesArt(p, '#ffeaf6', '#fff', '#f2a6d2'); p.ell(5, 21, 4, 3, '#fff').ell(26, 21, 4, 3, '#fff').ell(15, 22, 3, 2.5, '#fff').dots([[7, 9], [20, 9]], '#ff63b8'); }],
   bandana: [34, 22, p => p.poly([[2, 4], [31, 4], [17, 20]], '#d62828').rect(2, 3, 30, 3, '#a81c1c').dots([[10, 9], [17, 8], [24, 9], [14, 13], [20, 13], [17, 17]], '#fff')],
   strawhat: [38, 20, p => p.ell(19, 14, 17, 4, '#e8c15a', '#c4952f').ell(19, 9, 9, 7, '#f2d27a').rect(10, 10, 19, 3, '#c93a4c')],
   mooncape: [34, 32, p => p.poly([[11, 2], [22, 2], [32, 29], [1, 29]], '#3b3f8f').rect(11, 1, 12, 3, '#ffe28a').ell(17, 17, 5, 5, '#ffe28a').ell(19, 15, 4, 4, '#3b3f8f').dots([[9, 23], [25, 24], [14, 9], [26, 18]], '#fff')],
@@ -215,9 +228,13 @@ const ART = {
   tower: [54, 92, p => { p.ell(27, 86, 25, 4.5, '#e6a800', '#b07a10'); for (const [x, y] of [[9, 8], [37, 40]]) { p.rect(x, y, 8, 86 - y, '#dcb27c').rect(x + 6, y, 2, 86 - y, '#c1935a'); for (let j = y + 3; j < 84; j += 4) p.rect(x, j, 8, 1, '#b58850'); } p.rect(5, 60, 44, 22, '#f0b92c').rect(5, 60, 44, 3, '#ffe48a').ell(27, 72, 8, 8, '#6b4300').rect(4, 36, 46, 6, '#ffd24a').rect(2, 4, 30, 6, '#ffd24a').rect(46, 42, 1, 9, '#fff').ell(46.5, 53, 3, 3, '#ec4f73'); }],
   castle: [62, 96, p => { p.rect(7, 40, 48, 52, '#b9a7d6').rect(47, 40, 8, 52, '#9682ba'); for (let x = 7; x < 52; x += 10) p.rect(x, 34, 6, 7, '#b9a7d6'); p.rect(3, 24, 14, 68, '#cfc0e6').rect(45, 24, 14, 68, '#cfc0e6').rect(55, 24, 4, 68, '#a996cb').poly([[1, 25], [10, 6], [19, 25]], '#e4574c').poly([[43, 25], [52, 6], [61, 25]], '#e4574c').rect(10, 2, 1, 6, INK).rect(11, 2, 6, 3, '#ffc93c').rect(52, 2, 1, 6, INK).rect(53, 2, 6, 3, '#ffc93c').ell(31, 80, 9, 12, '#3c2b57').rect(22, 80, 18, 12, '#3c2b57').rect(8, 36, 4, 7, '#3c2b57').rect(50, 36, 4, 7, '#3c2b57').ell(31, 54, 4, 4, '#ffd86b'); }],
   grass: [30, 34, p => { for (const [x, a, c] of [[8, -4, '#58a846'], [12, -2, '#86c95e'], [15, 0, '#58a846'], [18, 2, '#86c95e'], [22, 4, '#58a846']]) p.line([[x, 22], [x + a, 4 + Math.abs(a)]], c, 2); pots(p, 4, 20, 22, '#fff', '#ddd6cc'); p.rect(7, 26, 16, 2, '#e4574c'); }],
+  cactus: [32, 44, p => { p.ell(16, 18, 7, 16, '#4a9d4e', '#2f7d45', '#8fd06a').line([[9, 20], [4, 20], [4, 13]], '#4a9d4e', 4).line([[23, 16], [27, 16], [27, 9]], '#4a9d4e', 4).ell(16, 3, 3, 2, '#ff8fa3').dots([[13, 10], [18, 13], [14, 18], [19, 22], [13, 26]], '#fff'); pots(p, 5, 30, 22, '#ea7a55', '#d6603f'); }],
+  bonsai: [60, 56, p => p.line([[30, 44], [24, 34], [34, 26], [26, 16]], '#6b4425', 5).line([[33, 27], [44, 22]], '#6b4425', 3).ell(23, 12, 16, 8, '#3f9250', '#2a6c42', '#7cc863').ell(46, 20, 12, 6, '#3f9250', '#2a6c42', '#7cc863').ell(12, 26, 10, 5, '#3f9250', '#2a6c42', '#7cc863').line([[22, 34], [13, 29]], '#6b4425', 2).rect(10, 44, 40, 8, '#2f5fa5').rect(8, 42, 44, 4, '#5a86c4').rect(13, 52, 5, 2, '#2f5fa5').rect(42, 52, 5, 2, '#2f5fa5')],
   palm: [46, 74, p => { p.line([[23, 60], [22, 40], [24, 26]], '#8a5a34', 4); for (const q of [[2, 34], [44, 34], [5, 18], [41, 18], [14, 5], [32, 5]]) p.line([[23, 26], [(23 + q[0]) / 2, Math.min(24, q[1]) - 2], q], '#3f9250', 5).line([[23, 25], [(23 + q[0]) / 2, Math.min(24, q[1]) - 3], q], '#6dbd5d', 1); pots(p, 10, 58, 26, '#ea7a55', '#d6603f'); }],
   cherry: [52, 76, p => { p.line([[26, 62], [25, 48], [28, 36]], '#7d5130', 4).line([[26, 46], [16, 34]], '#7d5130', 3).ell(16, 26, 13, 11, '#f7a8c4', '#e07fa5', '#ffd3e2').ell(36, 26, 13, 11, '#f7a8c4', '#e07fa5', '#ffd3e2').ell(26, 15, 15, 12, '#f7a8c4', '#e88cb0', '#ffd3e2').dots([[14, 24], [22, 12], [32, 18], [38, 28], [26, 26], [18, 32]], '#fff'); pots(p, 13, 61, 26, '#5a86c4', '#3f679f'); }],
   picture: [48, 38, p => { p.rect(1, 1, 46, 36, '#f7c64c').rect(1, 34, 46, 3, '#d39a22').rect(5, 5, 38, 28, '#dff2f7'); fishShape(p, 22, 19); p.dots([[11, 11], [13, 9], [36, 27]], '#3a94c9'); }],
+  clock: [36, 50, p => { p.poly([[5, 12], [6, 1], [14, 7]], '#2d2933').poly([[30, 12], [29, 1], [21, 7]], '#2d2933').ell(17.5, 19, 15, 15, '#2d2933').ell(17.5, 19, 11, 11, '#fff6e4').rect(17, 11, 2, 9, INK).rect(17, 19, 7, 2, INK).dots([[17, 9], [17, 28], [8, 19], [27, 19]], '#c93a4c').line([[18, 34], [16, 41], [22, 47]], '#2d2933', 3); }],
+  moonlamp: [40, 48, p => { p.rect(19, 0, 1, 10, '#59606e').ell(20, 27, 17, 17, '#ffe9a8', '#f0c95a', '#fffbe6'); p.ell(14, 23, 4, 3, '#f0c95a').ell(26, 32, 5, 4, '#f0c95a').ell(25, 19, 2, 2, '#f0c95a').rect(12, 29, 2, 1, INK).rect(18, 29, 2, 1, INK).rect(15, 32, 2, 1, INK); }],
   golden: [48, 52, p => { p.rect(1, 1, 46, 50, '#ffd95a').rect(1, 47, 46, 4, '#c98a10').rect(4, 4, 40, 42, '#b36b00').rect(6, 6, 36, 38, '#5a2a63'); catHead(p, 24, 28, { a: '#ffd24a', d: '#d39a22', l: '#ffeea0', w: '#fff3c0', eye: '#fff', collar: '#fff' }, 'happy'); p.dots([[9, 9], [38, 10], [10, 38]], '#fff'); }],
   lights: [48, 24, p => { p.line([[1, 3], [12, 9], [24, 11], [36, 9], [46, 3]], '#1b3138', 1); [[7, 9, '#ffd257'], [18, 14, '#ff8f7a'], [30, 14, '#9be0ef'], [41, 9, '#ffd257']].forEach(([x, y, c]) => p.ell(x, y + 1, 2.6, 3.6, c)); }],
   dragonfly: [34, 26, p => p.ell(8, 9, 7, 5, '#bfe0f5', '#f3b6d6', '#e3f3fc').ell(25, 9, 7, 5, '#bfe0f5', '#f3b6d6', '#e3f3fc').dots([[5, 7], [9, 10], [7, 11], [24, 7], [28, 10], [26, 12]], '#a5785a').line([[14, 16], [11, 19]], '#5a3a2a').line([[19, 16], [22, 19]], '#5a3a2a').ell(16.5, 13, 3, 9, '#2fa3b8', '#1f7389', '#6fd3e0').rect(14, 4, 2, 2, INK).rect(18, 4, 2, 2, INK).rect(14, 13, 5, 1, '#1f7389').rect(14, 16, 5, 1, '#1f7389')],
@@ -235,6 +252,20 @@ const ART = {
   cake: [30, 26, p => { p.rect(3, 12, 24, 12, '#ffc93c').rect(3, 20, 24, 4, '#d39a22').rect(3, 10, 24, 4, '#fff6dc').rect(6, 14, 2, 2, '#fff6dc').rect(14, 14, 2, 3, '#fff6dc').rect(22, 14, 2, 2, '#fff6dc'); fishShape(p, 13, 6, '#ffb52e', '#d3801a', '#ffe79a'); }],
 };
 function itemSprite(id) { return catCache['i' + id] ??= WALLPAPER[id] ? make(16, 16, WALLPAPER[id], null) : make(...ART[id]); }
+
+// An item as a jigsaw: a dark outline in which the first n pieces have been filled in.
+const GRID = { 1: [1, 1], 3: [3, 1], 5: [5, 1], 8: [4, 2], 12: [4, 3], 20: [5, 4] };
+function pieceSprite(id, n) {
+  const total = RARITY[ITEM[id].r].pieces; return catCache['j' + id + n] ??= (() => {
+    let src = itemSprite(id); if (WALLPAPER[id]) { const c = document.createElement('canvas'); c.width = 48; c.height = 32; const g = c.getContext('2d'); for (let i = 0; i < 6; i++) g.drawImage(src, i % 3 * 16, i > 2 ? 16 : 0); src = c; }
+    const c = document.createElement('canvas'), w = c.width = src.width, h = c.height = src.height, g = c.getContext('2d'), [cols, rows] = GRID[total], step = { 1: 1, 3: 2, 5: 2, 8: 3, 12: 5, 20: 7 }[total];
+    g.drawImage(src, 0, 0); const d = g.getImageData(0, 0, w, h), open = new Set(Array.from({ length: n }, (_, i) => (i * step + 1) % total)), at = (x, y) => Math.min(rows - 1, Math.floor(y * rows / h)) * cols + Math.min(cols - 1, Math.floor(x * cols / w));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (!d.data[i + 3]) continue; const k = at(x, y), edge = x && at(x - 1, y) !== k || y && at(x, y - 1) !== k; if (!open.has(k)) d.data.set(edge ? [139, 127, 142, 255] : [84, 70, 88, 255], i); else if (edge && n < total) d.data.set([255, 246, 228, 255], i); }
+    g.putImageData(d, 0, 0); return c;
+  })();
+}
+// A single loose piece, in the colour of its rarity.
+const piecePic = id => catCache['q' + ITEM[id].r] ??= make(22, 22, p => { const c = RARITY[ITEM[id].r].color; p.rect(3, 6, 13, 13, c).ell(9, 4, 2.5, 2.5, c).ell(18, 12, 2.5, 2.5, c).rect(4, 7, 11, 1, '#ffffff80'); p.d.forEach((v, i) => { const x = i % 22, y = Math.floor(i / 22); if ((x - 9) ** 2 + (y - 18) ** 2 < 5 || (x - 4) ** 2 + (y - 12) ** 2 < 5) p.d[i] = null; }); });
 
 const ICON = {
   fish: () => make(22, 14, p => fishShape(p, 9, 7)),

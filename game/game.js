@@ -8,7 +8,7 @@ const FREE = ITEMS.filter(i => i.r < 0).map(i => i.id);
 
 /* ================= the save ================= */
 const fresh = () => ({ at: Date.now(), fish: 20, xp: 0, needs: { food: 45, fun: 50, love: 45, rest: 90 }, sleeping: false, sound: true, advisor: 'both', turn: 'felix',
-  have: Object.fromEntries(FREE.map(i => [i, 1])), seen: {}, sets: [], fresh: [], decor: { wall: 'teal', rug: 'oval', bed: 'cushion', corner: '', plant: '', art: '', toy: 'dragonfly', collar: '', cape: '', boots: '' },
+  have: Object.fromEntries(FREE.map(i => [i, 1])), pieces: {}, seen: {}, sets: [], fresh: [], decor: { wall: 'teal', rug: 'oval', bed: 'cushion', corner: '', plant: '', art: '', toy: 'dragonfly', collar: '', cape: '', boots: '' },
   gift: '', hot: 'garden', best: {}, bosses: 0, view: 'home', walk: null, trip: null });
 function load(raw) {
   const s = fresh(); if (!raw || typeof raw !== 'object') return s;
@@ -19,7 +19,7 @@ function load(raw) {
   if (raw.advisor in ADVISORS) s.advisor = raw.advisor;
   if (PLACES[raw.hot]?.search) s.hot = raw.hot;
   for (const k in s.needs) if (num(raw.needs?.[k])) s.needs[k] = Math.min(100, raw.needs[k]);
-  for (const i of FINDS) { if (raw.seen?.[i.id]) s.seen[i.id] = 1; if (raw.have?.[i.id] > 0) s.have[i.id] = raw.have[i.id]; }
+  for (const i of FINDS) { if (raw.seen?.[i.id]) s.seen[i.id] = 1; if (raw.have?.[i.id] > 0) s.have[i.id] = raw.have[i.id]; if (raw.pieces?.[i.id] > 0) s.pieces[i.id] = raw.pieces[i.id]; }
   for (const k in s.decor) { const v = raw.decor?.[k]; if (v === '' && CAN_BE_EMPTY.includes(k) || ITEM[v]?.slot === k && s.have[v]) s.decor[k] = v; }
   if (Array.isArray(raw.sets)) s.sets = raw.sets.filter(x => SLOTS.some(y => y[0] === x));
   if (Array.isArray(raw.fresh)) s.fresh = raw.fresh.filter(x => ITEM[x]);
@@ -41,13 +41,21 @@ const fill = (k, n) => { S.needs[k] = clamp(S.needs[k] + n, 0, 100); };
 const level = () => { let l = 1, x = S.xp, n = 30; while (x >= n) { x -= n; l++; n += 15; } return { l, x, n }; };
 function addXp(n) { const a = level().l; S.xp += n; const b = level().l; if (b > a) { S.fish += 10; Sound.good(); toast(`Friend level ${b}! You get 10 fish, and Balou gets braver.`); } }
 
-// Puts a find in the house. Extra copies can be traded up.
-function addFind(id) {
-  const i = ITEM[id]; S.seen[id] = 1; if (!S.have[id] && i.slot !== 'food') S.fresh.push(id); S.have[id] = (S.have[id] || 0) + 1;
-  if (!S.sets.includes(i.slot) && FINDS.filter(f => f.slot === i.slot && f.r <= TRADE_UP_TO).every(f => S.seen[f.id])) { S.sets.push(i.slot); S.fish += 60; setTimeout(() => toast(`Scrapbook page full: ${SLOTS.find(s => s[0] === i.slot)[1]}! You get 60 fish.`, 4000), 600); }
+// Puts one piece in the house. Returns true when it completes the item.
+const need = id => RARITY[ITEM[id].r]?.pieces || 1;
+const done = id => ITEM[id].slot !== 'food' && !!S.have[id];
+function addPiece(id) {
+  const i = ITEM[id]; S.pieces[id] = (S.pieces[id] || 0) + 1;
+  if (S.pieces[id] < need(id) || done(id) && i.r > 0) return false;   // pieces of finished items stay loose, to trade up
+  delete S.pieces[id]; S.seen[id] = 1; if (!S.have[id] && i.slot !== 'food') S.fresh.push(id); S.have[id] = (S.have[id] || 0) + 1;
+  if (!S.sets.includes(i.slot) && FINDS.filter(f => f.slot === i.slot && f.r <= TRADE_UP_TO).every(f => S.seen[f.id])) { S.sets.push(i.slot); S.fish += 60; setTimeout(() => toast(`Scrapbook page full: ${SLOTS.find(s => s[0] === i.slot)[1]}! You get 60 fish.`, 4000), 4300); }
+  return true;
 }
-// Copies that can be traded: food, and anything Balou has more than one of. The last copy always stays.
-const spare = id => Math.max(0, (S.have[id] || 0) - (ITEM[id].slot === 'food' ? 0 : 1)) - offer.filter(x => x === id).length;
+function putAway(bag) { const made = [...new Set(bag.filter(addPiece))].filter(i => ITEM[i].r > 0); if (made.length) { Sound.good(); toast(`Completed: ${made.map(i => ITEM[i].name).join(', ')}!`, 4000); } }
+// What can be traded: loose pieces, spare food, and extra copies. A finished item is never touched.
+const loose = id => (S.pieces[id] || 0) + Math.max(0, (S.have[id] || 0) - (ITEM[id].slot === 'food' ? 0 : 1));
+const spare = id => loose(id) - offer.filter(x => x === id).length;
+const takeOne = id => { if (S.pieces[id]) { if (!--S.pieces[id]) delete S.pieces[id]; } else S.have[id]--; };
 let offer = [];
 function dungeonBonus() {
   const b = {}; for (const k in S.decor) addBonus(b, BONUS[S.decor[k]] || {});
@@ -62,7 +70,17 @@ const chip = (id, v, more = '') => `<span class="chip" ${more}>${ic(id)}${v}</sp
 const bar = (v, max, text, c) => `<span class="bar" ${c ? `style="--c:${c}"` : ''}><i style="width:${clamp(v / max * 100, 0, 100)}%"></i>${text ? `<span>${text}</span>` : ''}</span>`;
 function itemPic(id) { return ITEM[id].slot === 'wall' ? `<div class="wall" style="background-image:url(${url(itemSprite(id))})"></div>` : pic(itemSprite(id)); }
 const rar = r => r < 0 ? '' : `style="--rc:${RARITY[r].color};--rt:${RARITY[r].text}"`;
-const findBox = (id, extra = '') => `<div class="box" ${rar(ITEM[id].r)}><div class="im">${itemPic(id)}</div>${ITEM[id].name}<small>${RARITY[ITEM[id].r].name}</small>${extra}</div>`;
+// A box for finds in a bag: how many pieces, and how far the item will be with them.
+function findBox(id, extra = '', n = 1, added = false) {
+  const i = ITEM[id], all = need(id); if (all === 1) return `<div class="box" ${rar(i.r)}><div class="im">${itemPic(id)}</div>${i.name}${n > 1 ? ` x${n}` : ''}<small>${RARITY[i.r].name}</small>${extra}</div>`;
+  if (done(id) && !(added && traded && justMade)) return `<div class="box" ${rar(i.r)}><div class="im">${pic(piecePic(id))}</div>${i.name}<small>${RARITY[i.r].name}</small><span>${n} to trade</span></div>`;
+  const have = added && justMade ? all : Math.min(all, (S.pieces[id] || 0) + (added ? 0 : n));
+  return `<div class="box" ${rar(i.r)}><div class="im">${pic(pieceSprite(id, have))}</div>${i.name}<small>${RARITY[i.r].name}</small><span>${have === all ? 'Complete!' : `${have} of ${all} pieces`}</span>${extra}</div>`;
+}
+const findBoxes = bag => [...new Set(bag)].sort((a, b) => ITEM[b].r - ITEM[a].r).map(i => findBox(i, '', bag.filter(x => x === i).length)).join('');
+// How an unfinished item looks in the room and the scrapbook.
+const progress = i => `<span class="im">${need(i.id) > 1 ? pic(pieceSprite(i.id, Math.min(need(i.id), S.pieces[i.id] || 0))) : itemPic(i.id)}</span>`;
+const countText = i => need(i.id) > 1 ? `<span>${S.pieces[i.id] || 0} of ${need(i.id)}</span>` : '';
 const priceTag = n => `<span class="price">${ic('fish')}${n}</span>`;
 
 /* ================= Mickey and Felix ================= */
@@ -178,7 +196,7 @@ function dock() {
   if (S.view === 'home') d.innerHTML = play ? '<button class="btn go wide" id="stop" data-do="stop">Stop playing</button>'
     : `<button class="btn go wide" data-do="town">Go outside</button><div class="needs">${NEEDS.map(([k, n, c]) => `<button id="n-${k}" data-do="${k}">${ic(k)}${bar(0, 100, '', c)}<span>${k === 'rest' && S.sleeping ? 'Wake' : n}</span></button>`).join('')}<button data-do="room">${ic('room')}<i></i><span>Room</span></button><button data-do="book">${ic('book')}<i></i><span>Finds</span></button></div>`;
   else if (S.view === 'town') d.innerHTML = `<div class="turn"><span class="energy" id="restnow" style="flex:1">Rest: ${Math.round(S.needs.rest)} of 100</span><button class="btn" data-do="home">Back home</button></div>`;
-  else if (S.view === 'walk') d.innerHTML = '<div class="turn"><span id="hint">Tap things to search. Tap anywhere else to hop.</span><button class="btn" data-do="walkhome">Go home</button></div>';
+  else if (S.view === 'walk') d.innerHTML = '<div class="turn"><span id="hint">Tap things to search. Tap an empty spot to jump, swipe down to slide.</span><button class="btn" data-do="walkhome">Go home</button></div>';
   else if (S.trip?.phase === 'fight') fightDock(); else d.innerHTML = '';
 }
 // Works out how many big pixels fit, and where the free space between the menus is.
@@ -206,34 +224,34 @@ const SHEETS = {
   room: () => [GEAR.includes(tab) ? "Balou's gear" : "Balou's room", `<div class="tabs">${SLOTS.filter(s => s[0] !== 'food').map(([id, n]) => `<button class="btn" data-tab="${id}" aria-pressed="${id === tab}">${n}</button>`).join('')}</div><div class="grid">${(CAN_BE_EMPTY.includes(tab) ? [`<button class="box" data-put="" aria-pressed="${!S.decor[tab]}"><span class="im"></span>Nothing</button>`] : []).concat(ITEMS.filter(i => i.slot === tab).map(i => {
     const own = S.have[i.id], price = i.r >= 0 && RARITY[i.r].price, what = `${i.name}${i.r >= 0 ? `<small>${RARITY[i.r].name}</small>` : ''}`;
     if (own) return `<button class="box" ${rar(i.r)} data-put="${i.id}" aria-pressed="${S.decor[tab] === i.id}"><span class="im">${itemPic(i.id)}</span>${what}${BONUS[i.id] ? `<span>${bonusText(BONUS[i.id])}</span>` : ''}</button>`;
-    return price ? `<button class="box" ${rar(i.r)} data-buy="${i.id}"><span class="im">${itemPic(i.id)}</span>${what}${priceTag(price)}</button>` : `<div class="box un" ${rar(i.r)}><span class="im">${itemPic(i.id)}</span>${what}<span>Find it</span></div>`;
+    return price ? `<button class="box ${i.r ? '' : 'un'}" ${rar(i.r)} data-buy="${i.id}">${progress(i)}${what}${countText(i)}<span class="price">${i.r ? 'Piece' : ''}${ic('fish')}${price}</span></button>` : `<div class="box" ${rar(i.r)}>${progress(i)}${what}${countText(i)}</div>`;
   })).join('')}</div>`],
-  book: () => { const n = FINDS.filter(i => S.seen[i.id]).length; return ['Scrapbook', `<p>${n} of ${FINDS.length} found. A full page gives 60 fish. Godlike finds do not count for that.</p><button class="btn go wide" data-do="trade" style="margin-bottom:14px">Trade up spare finds</button>${SLOTS.map(([id, name]) => { const l = FINDS.filter(i => i.slot === id); return `<p><b>${name}</b>, ${l.filter(i => S.seen[i.id]).length} of ${l.length}</p><div class="grid">${l.map(i => S.seen[i.id] ? findBox(i.id, BONUS[i.id] ? `<span>${bonusText(BONUS[i.id])}</span>` : '') : `<div class="box un" ${rar(i.r)}><span class="im">${itemPic(i.id)}</span>?<small>${RARITY[i.r].name}</small></div>`).join('')}</div>`; }).join('')}`]; },
+  book: () => { const n = FINDS.filter(i => S.seen[i.id]).length; return ['Scrapbook', `<p>${n} of ${FINDS.length} complete. Rare things come in pieces: 3 for rare, 5 for ultra rare, 8 for epic, 12 for legendary and 20 for godlike. A full page gives 60 fish, and godlike finds do not count for that.</p><button class="btn go wide" data-do="trade" style="margin-bottom:14px">Trade up pieces</button>${SLOTS.map(([id, name]) => { const l = FINDS.filter(i => i.slot === id); return `<p><b>${name}</b>, ${l.filter(i => S.seen[i.id]).length} of ${l.length}</p><div class="grid">${l.map(i => S.seen[i.id] ? `<div class="box" ${rar(i.r)}><span class="im">${itemPic(i.id)}</span>${i.name}<small>${RARITY[i.r].name}</small>${BONUS[i.id] ? `<span>${bonusText(BONUS[i.id])}</span>` : ''}</div>` : `<div class="box ${i.r ? '' : 'un'}" ${rar(i.r)}>${progress(i)}${S.pieces[i.id] ? i.name : '?'}<small>${RARITY[i.r].name}</small>${countText(i)}</div>`).join('')}</div>`; }).join('')}`]; },
   trade: () => {
     const r = offer.length ? ITEM[offer[0]].r : -1, list = FINDS.filter(i => i.r < TRADE_UP_TO && spare(i.id) > 0 && (r < 0 || i.r === r)).sort((a, b) => a.r - b.r);
-    return ['Trade up', `<p>Give three spares of one rarity and get one find of the next. It goes up to legendary. Godlike can only be found.</p><div class="grid">${[0, 1, 2].map(n => offer[n] ? `<button class="box" ${rar(r)} data-unoffer="${n}"><span class="im">${itemPic(offer[n])}</span>${ITEM[offer[n]].name}<small>Take back</small></button>` : '<div class="box"><span class="im" style="opacity:.4">?</span>Empty</div>').join('')}</div>
-    <button class="btn go wide" data-do="dotrade" ${offer.length < 3 ? 'disabled' : ''}>${r < 0 ? 'Pick three spares' : `Trade for one ${RARITY[r + 1].name.toLowerCase()} find`}</button><p style="margin-top:12px"><b>Your spares</b></p>${list.length ? `<div class="grid">${list.map(i => `<button class="box" ${rar(i.r)} data-offer="${i.id}" ${offer.length > 2 ? 'disabled' : ''}><span class="im">${itemPic(i.id)}</span>${i.name}<small>${RARITY[i.r].name}, ${spare(i.id)} spare</small></button>`).join('')}</div>` : '<p>Nothing here yet. Extra copies of finds and spare food can be traded.</p>'}`];
+    return ['Trade up', `<p>Give three pieces of one rarity and get one piece of the next. Common finds count as a piece. Godlike pieces can only be found.</p><div class="grid">${[0, 1, 2].map(n => offer[n] ? `<button class="box" ${rar(r)} data-unoffer="${n}"><span class="im">${ITEM[offer[n]].r ? pic(piecePic(offer[n])) : itemPic(offer[n])}</span>${ITEM[offer[n]].name}<small>Take back</small></button>` : '<div class="box"><span class="im" style="opacity:.4">?</span>Empty</div>').join('')}</div>
+    <button class="btn go wide" data-do="dotrade" ${offer.length < 3 ? 'disabled' : ''}>${r < 0 ? 'Pick three' : `Trade for one ${RARITY[r + 1].name.toLowerCase()} piece`}</button><p style="margin-top:12px"><b>What you can trade</b></p>${list.length ? `<div class="grid">${list.map(i => `<button class="box" ${rar(i.r)} data-offer="${i.id}" ${offer.length > 2 ? 'disabled' : ''}><span class="im">${i.r ? pic(piecePic(i.id)) : itemPic(i.id)}</span>${i.name}<small>${RARITY[i.r].name}, ${spare(i.id)} ${i.r ? (spare(i.id) === 1 ? "piece" : "pieces") : "spare"}</small></button>`).join('')}</div>` : '<p>Nothing here yet. Loose pieces, spare food and extra copies can be traded.</p>'}`];
   },
-  traded: () => ['A new find!', `<div class="grid">${findBox(traded, BONUS[traded] ? `<span>${bonusText(BONUS[traded])}</span>` : '')}</div><button class="btn go wide" data-do="trade">Trade again</button>`],
+  traded: () => [justMade ? 'Item complete!' : 'A new piece!', `<div class="grid">${findBox(traded, justMade && BONUS[traded] ? `<span>${bonusText(BONUS[traded])}</span>` : '', 1, true)}</div><button class="btn go wide" data-do="trade">Trade again</button>`],
   advisor: () => ['Who gives advice?', `<div class="grid">${[['mickey', 'Mickey', 'Wise, dry, cuddly'], ['felix', 'Felix', 'Bouncy and brave'], ['both', 'Both', 'They take turns']].map(([id, n, t]) => `<button class="box" data-advisor="${id}" aria-pressed="${S.advisor === id}"><span class="im">${id === 'both' ? `<span style="display:flex;--k:.9">${pic(portrait('mickey'))}${pic(portrait('felix'))}</span>` : pic(portrait(id))}</span>${n}<small>${t}</small></button>`).join('')}</div>`],
-  place: () => { const p = PLACES[placeId]; return [p.name, `<p>${placeId === S.hot ? 'This is the lucky place right now! Rare finds are more likely. ' : ''}Balou walks by himself. Search things by tapping them, and tap anywhere else to hop over trouble. He has ${WALK.hearts} hearts and keeps everything he finds.</p>${S.best[placeId] ? `<p>Best walk here: ${S.best[placeId]} m</p>` : ''}<button class="btn go wide" data-do="walk" ${S.needs.rest < WALK.rest ? 'disabled' : ''}>${S.needs.rest < WALK.rest ? `Too tired, needs ${WALK.rest} rest` : `Start walking (${WALK.rest} rest)`}</button>`]; },
-  walkend: () => { const w = S.walk; return [`Balou walked ${w.m} m`, `<p>${w.record ? 'That is a new record here! ' : ''}He keeps it all: ${w.fish} fish${w.bag.length ? ' and these finds.' : '.'}</p><div class="grid">${w.bag.map(i => findBox(i)).join('')}</div><button class="btn go wide" data-do="walkdone">Nice!</button>`]; },
+  place: () => { const p = PLACES[placeId]; return [p.name, `<p>${placeId === S.hot ? 'This is the lucky place right now! Rare finds are more likely. ' : ''}Balou walks by himself. Tap things to search them. Tap an empty spot to jump, and swipe down to slide under things. On a computer the arrow keys work too. He has ${WALK.hearts} hearts and keeps everything he finds.</p>${S.best[placeId] ? `<p>Best walk here: ${S.best[placeId]} m</p>` : ''}<button class="btn go wide" data-do="walk" ${S.needs.rest < WALK.rest ? 'disabled' : ''}>${S.needs.rest < WALK.rest ? `Too tired, needs ${WALK.rest} rest` : `Start walking (${WALK.rest} rest)`}</button>`]; },
+  walkend: () => { const w = S.walk; return [`Balou walked ${w.m} m`, `<p>${w.record ? 'That is a new record here! ' : ''}He keeps it all: ${w.fish} fish${w.bag.length ? ' and these finds.' : '.'}</p><div class="grid">${findBoxes(w.bag)}</div><button class="btn go wide" data-do="walkdone">Nice!</button>`]; },
   cellar: () => { const b = dungeonBonus(), ok = S.needs.rest >= DUNGEON_REST; return ['Nine Lives Below', `<p>Play cat moves as cards and choose your route down to the boss. Between rooms you can go home with your loot, or risk it for better loot. If Balou runs out of courage, he loses everything he found on that run. Things at home are always safe.</p><p><b>Gear and home bonuses:</b> ${bonusText(b) || 'none yet. Feed and cuddle Balou, or put some finds to use.'}</p><button class="btn wide" data-do="gear" style="margin-bottom:12px">Change gear</button><button class="btn go wide" data-do="enter" ${ok ? '' : 'disabled'}>${ok ? `Go in (${DUNGEON_REST} rest)` : `Too tired, needs ${DUNGEON_REST} rest`}</button>`]; },
   deck: () => ['Your cards', `<div class="cards">${S.trip.deck.map(c => cardHtml(c)).join('')}</div>${S.trip.charms.length ? `<p><b>Lucky charms:</b> ${S.trip.charms.map(c => `${CHARMS[c].name} (${charmText(c)})`).join(', ')}</p>` : ''}<p><b>Purple</b> cards are Balou being devious, <b>green</b> ones playful and <b>pink</b> ones sweet.</p><p><b>Calm</b> lowers grump. <b>Fluff</b> stops hits until your next turn. <b>Charm</b>: takes 50% more. <b>Dizzy</b>: hits 25% softer. <b>Wet</b>: 25% less fluff. <b>Bold</b>: +1 on every hit.</p>`],
   map: () => mapSheet(),
-  reward: () => { const d = S.trip.data, best = bestCard(d.cards); return [d.kind === 'boss' ? 'The boss is calm!' : 'All calm again!', `<p>You get ${d.fish} fish${d.finds.length ? ' and a find.' : '.'}${d.charms.length ? ` Lucky charm: ${CHARMS[d.charms[0]].name} (${charmText(d.charms[0])}).` : ''}</p>${d.finds.length ? `<div class="grid">${d.finds.map(i => findBox(i)).join('')}</div>` : ''}${d.kind === 'boss' ? '<button class="btn go wide" data-do="won">Go home as a hero</button>' : `<p><b>Learn a new move for this trip:</b></p><div class="cards">${d.cards.map((c, i) => cardHtml(c, `data-learn="${i}"`, i === best ? mark() : '')).join('')}</div><button class="btn wide" data-do="next">Learn nothing</button>`}`]; },
+  reward: () => { const d = S.trip.data, best = bestCard(d.cards); return [d.kind === 'boss' ? 'The boss is calm!' : 'All calm again!', `<p>You get ${d.fish} fish${d.finds.length ? d.finds.length > 1 ? ` and ${d.finds.length} pieces.` : ' and a find.' : '.'}${d.charms.length ? ` Lucky charm: ${CHARMS[d.charms[0]].name} (${charmText(d.charms[0])}).` : ''}</p>${d.finds.length ? `<div class="grid">${findBoxes(d.finds)}</div>` : ''}${d.kind === 'boss' ? '<button class="btn go wide" data-do="won">Go home as a hero</button>' : `<p><b>Learn a new move for this trip:</b></p><div class="cards">${d.cards.map((c, i) => cardHtml(c, `data-learn="${i}"`, i === best ? mark() : '')).join('')}</div><button class="btn wide" data-do="next">Learn nothing</button>`}`]; },
   rest: () => { const t = S.trip, n = Math.ceil(t.max * .35), low = t.hp < t.max * .5 || !bold() && t.hp < t.max * .7; return ['A sunny spot', `<button class="btn opt" data-do="nap"><span>Nap<small>Get ${Math.min(n, t.max - t.hp)} courage back (now ${t.hp}/${t.max})</small></span>${low ? mark() : ''}</button><button class="btn opt" data-do="train"><span>Practise<small>Make one card better for this trip</small></span>${low ? '' : mark()}</button>`]; },
   train: () => ['Practise which card?', `<div class="cards">${S.trip.deck.map((c, i) => c.up ? '' : cardHtml({ ...c, up: 1 }, `data-train="${i}"`)).join('')}</div><p>The cards show what they become.</p>`],
   forget: () => ['Forget which card?', `<div class="cards">${S.trip.deck.map((c, i) => cardHtml(c, `data-forget="${i}"`)).join('')}</div>`],
   stash: () => { const d = S.trip.data, best = d.charms.indexOf(d.charms.find(c => (bold() ? ['ribbon', 'tin', 'marble'] : ['scarf', 'stone', 'sock', 'bell', 'zip']).includes(c)) ?? d.charms[0]); return ['A hidden stash!', `<div class="grid">${findBox(d.find)}</div><p><b>Take one lucky charm:</b></p>${d.charms.map((c, i) => `<button class="btn opt" data-charm="${c}"><span>${CHARMS[c].name}<small>${charmText(c)}</small></span>${i === best ? mark() : ''}</button>`).join('')}`]; },
-  shop: () => { const t = S.trip, d = t.data; return ['The stray trader', `<p>"Psst. Fish for goods?" You have ${t.fish} fish from this trip.</p><div class="cards">${d.cards.map((c, i) => c.sold ? '' : `<div class="shopcard">${cardHtml(c, `data-shop="${i}"`, '', c.price > t.fish)}${priceTag(c.price)}</div>`).join('')}</div>${d.find.sold ? '' : `<button class="btn opt" data-do="buyfind" ${d.find.price > t.fish ? 'disabled' : ''}><span>${ITEM[d.find.id].name}<small>${RARITY[ITEM[d.find.id].r].name} find</small></span>${priceTag(d.find.price)}</button>`}${d.forgot ? '' : `<button class="btn opt" data-do="forget" ${d.forget > t.fish ? 'disabled' : ''}><span>Forget a card<small>Take it out of your deck</small></span>${priceTag(d.forget)}</button>`}<button class="btn go wide" data-do="next">Move on</button>`]; },
+  shop: () => { const t = S.trip, d = t.data; return ['The stray trader', `<p>"Psst. Fish for goods?" You have ${t.fish} fish from this trip.</p><div class="cards">${d.cards.map((c, i) => c.sold ? '' : `<div class="shopcard">${cardHtml(c, `data-shop="${i}"`, '', c.price > t.fish)}${priceTag(c.price)}</div>`).join('')}</div>${d.find.sold ? '' : `<button class="btn opt" data-do="buyfind" ${d.find.price > t.fish ? 'disabled' : ''}><span>${ITEM[d.find.id].name}<small>${RARITY[ITEM[d.find.id].r].name} ${ITEM[d.find.id].r ? 'piece' : 'find'}</small></span>${priceTag(d.find.price)}</button>`}${d.forgot ? '' : `<button class="btn opt" data-do="forget" ${d.forget > t.fish ? 'disabled' : ''}><span>Forget a card<small>Take it out of your deck</small></span>${priceTag(d.forget)}</button>`}<button class="btn go wide" data-do="next">Move on</button>`]; },
   event: () => { const t = S.trip, e = EVENTS[t.data.id]; if (t.data.done) return [e.title, `<p>${t.data.done}</p>${t.data.find ? `<div class="grid">${findBox(t.data.find)}</div>` : ''}<button class="btn go wide" data-do="next">Move on</button>`]; return [e.title, `<p>${e.text}</p>${e.options.map((o, i) => `<button class="btn opt" data-event="${i}" ${o.fish < 0 && t.fish < -o.fish || o.hp < 0 && t.hp <= -o.hp ? 'disabled' : ''}><span>${o.label}<small>${o.note}</small></span>${i === (bold() ? 0 : 1) ? mark() : ''}</button>`).join('')}`]; },
-  end: () => { const t = S.trip, d = t.data; return [{ boss: 'Balou did it!', home: 'Home with the loot', sleepy: 'Balou ran home, sleepy' }[d.how], `<p>${d.how === 'sleepy' ? d.lost.length || d.fishLost ? `The loot from this run is gone: ${d.lost.length} ${d.lost.length === 1 ? 'find' : 'finds'} and ${d.fishLost} fish. ` : 'He had not found anything yet. ' : ''}${t.fish || t.bag.length ? `He brings home ${t.fish} fish${t.bag.length ? ' and these finds.' : '.'}` : ''}</p><div class="grid">${t.bag.map(i => findBox(i)).join('')}</div><button class="btn go wide" data-do="tripdone">${d.how === 'sleepy' && !t.bag.length ? 'Back home' : 'Put it all away'}</button>`]; },
+  end: () => { const t = S.trip, d = t.data; return [{ boss: 'Balou did it!', home: 'Home with the loot', sleepy: 'Balou ran home, sleepy' }[d.how], `<p>${d.how === 'sleepy' ? d.lost.length || d.fishLost ? `The loot from this run is gone: ${d.lost.length} ${d.lost.length === 1 ? 'find' : 'finds'} and ${d.fishLost} fish. ` : 'He had not found anything yet. ' : ''}${t.fish || t.bag.length ? `He brings home ${t.fish} fish${t.bag.length ? ' and these finds.' : '.'}` : ''}</p><div class="grid">${findBoxes(t.bag)}</div><button class="btn go wide" data-do="tripdone">${d.how === 'sleepy' && !t.bag.length ? 'Back home' : 'Put it all away'}</button>`]; },
 };
 function drawSheet() { if (!sheet) return; const [title, html] = SHEETS[sheet](); $('sheetTitle').textContent = title; $('body').innerHTML = html; }
 
 /* ================= the dungeon ================= */
-let shown = null, chosen = -1, locked = false, placeId = 'garden', traded = 'post', anim = { foe: -1, me: 0, t: 0 };
+let shown = null, chosen = -1, locked = false, placeId = 'garden', traded = 'post', justMade = false, anim = { foe: -1, me: 0, t: 0 };
 const NODE_NAMES = { fight: 'Trouble', elite: 'Big trouble', rest: 'Sunny spot', stash: 'Stash', shop: 'Trader', event: 'Surprise', boss: 'Boss' };
 function mapSheet() {
   const t = S.trip, rh = 62, h = ROWS * rh + 6, can = reachable(t), best = bestNode(t, can), X = (r, c) => r === ROWS - 1 ? 50 : 14 + c * 24 + (r * 7 + c * 5) % 5 - 2, Y = r => h - 32 - r * rh; let lines = '', nodes = '';
@@ -296,7 +314,7 @@ function playback(list, done) {
 function afterMove() {
   const t = S.trip;
   if (t.hp <= 0) { endTrip(t, 'sleepy'); Sound.meow(); return showTrip(); }
-  if (!alive(t.fight).length) { winFight(t, S.seen); addXp(4); Sound.good(); return showTrip(); }
+  if (!alive(t.fight).length) { winFight(t, S); addXp(4); Sound.good(); return showTrip(); }
   save(); autoTip(); ui();
 }
 function playHand(i, target) { if (locked) return; const c = S.trip.fight.hand[i]; if (!c) return; if (cardOf(c).cost > S.trip.fight.energy) return toast('Not enough energy. End your turn to get more.'); const list = playCard(S.trip, i, target); chosen = -1; save(); playback(list, afterMove); }
@@ -308,17 +326,17 @@ const DO = {
   food: () => !bowl && openSheet('feed'), fun: startPlay, love: () => run([walkTo(() => spot().front, 62), act(() => toast('Stroke Balou with your finger.')), wait(9)]), rest: toBed,
   room() { if (S.fresh.length) { const i = ITEM[S.fresh.at(-1)]; if (i.slot !== 'food') tab = i.slot; S.fresh = []; } openSheet('room'); }, book: () => openSheet('book'),
   gear() { tab = 'collar'; openSheet('room'); }, trade() { offer = []; openSheet('trade'); },
-  dotrade() { if (offer.length < 3) return; const r = ITEM[offer[0]].r + 1; offer.forEach(i => S.have[i]--); offer = []; const pool = FINDS.filter(i => i.r === r), nu = pool.filter(i => !S.seen[i.id]); traded = pickOne(nu.length && Math.random() < .65 ? nu : pool).id; addFind(traded); addXp(3); Sound.good(); save(); openSheet('traded'); },
+  dotrade() { if (offer.length < 3) return; const r = ITEM[offer[0]].r + 1; offer.forEach(takeOne); offer = []; traded = pickItem(r, S); justMade = addPiece(traded); addXp(3); Sound.good(); save(); openSheet('traded'); },
   town() { talk = []; if (S.sleeping) wakeUp('Balou woke up.'); if (bowl) return; Object.assign(cat, { job: null, busy: false }); S.view = 'town'; ui(); save(); },
-  walk() { closeSheet(); fill('rest', -WALK.rest); fill('fun', 12); Walk.start(placeId, placeId === S.hot ? 2 : 0, S.seen); S.view = 'walk'; S.walk = { place: placeId, bag: [], fish: 0, m: 0 }; ui(); if (Math.random() < .5) chat('walk'); save(); },
-  walkhome: () => endWalk(), walkdone() { const w = S.walk; S.fish += w.fish; w.bag.forEach(addFind); addXp(3 + Math.floor(w.m / 40)); S.walk = null; S.hot = pickOne(Object.keys(PLACES).filter(p => PLACES[p].search && p !== S.hot)); S.view = 'town'; closeSheet(); ui(); save(); },
+  walk() { closeSheet(); fill('rest', -WALK.rest); fill('fun', 12); Walk.start(placeId, placeId === S.hot ? 2 : 0, S); S.view = 'walk'; S.walk = { place: placeId, bag: [], fish: 0, m: 0 }; ui(); if (Math.random() < .5) chat('walk'); save(); },
+  walkhome: () => endWalk(), walkdone() { const w = S.walk; S.fish += w.fish; putAway(w.bag); addXp(3 + Math.floor(w.m / 40)); S.walk = null; S.hot = pickOne(Object.keys(PLACES).filter(p => PLACES[p].search && p !== S.hot)); S.view = 'town'; closeSheet(); ui(); save(); },
   enter() { closeSheet(); S.trip = newTrip(dungeonBonus()); fill('rest', -DUNGEON_REST); fill('food', -8); S.view = 'dungeon'; showTrip(); },
   deck: () => { if (sheet === 'deck') return S.trip.phase === 'fight' ? closeSheet() : showTrip(); if (!locked) openSheet('deck'); },
   next: toMap, nap() { healTrip(S.trip, Math.ceil(S.trip.max * .35)); Sound.purr(); toMap(); }, train: () => openSheet('train', true), forget: () => openSheet('forget', true),
   buyfind() { const t = S.trip, f = t.data.find; if (t.fish < f.price) return; t.fish -= f.price; f.sold = 1; t.bag.push(f.id); Sound.coin(); hud(); drawSheet(); save(); },
   takehome() { if (S.trip.row < 0) { fill('rest', DUNGEON_REST); S.trip = null; S.view = 'town'; closeSheet(); ui(); return save(); } endTrip(S.trip, 'home'); showTrip(); },
   won() { S.bosses++; addXp(25); endTrip(S.trip, 'boss'); showTrip(); },
-  tripdone() { const t = S.trip; S.fish += t.fish; t.bag.forEach(addFind); fill('fun', 20); S.trip = null; goHome(); },
+  tripdone() { const t = S.trip; S.fish += t.fish; putAway(t.bag); fill('fun', 20); S.trip = null; goHome(); },
   endturn() { if (locked || S.trip?.phase !== 'fight') return; chosen = -1; const l = endTurn(S.trip); save(); playback(l, afterMove); },
 };
 function endWalk() { const w = Walk.s; if (!w || S.view !== 'walk') return; const m = Walk.metres(); w.over = true; S.walk = { place: w.place, bag: w.bag, fish: w.fish, m, record: m > (S.best[w.place] || 0) }; if (S.walk.record) S.best[w.place] = m; save(); openSheet('walkend', true); }
@@ -336,16 +354,19 @@ $('stage').addEventListener('click', e => {
   if (d.offer) { if (offer.length < 3) offer.push(d.offer); Sound.tap(); return drawSheet(); }
   if (d.unoffer) { offer.splice(d.unoffer, 1); Sound.tap(); return drawSheet(); }
   if ('put' in d) { S.decor[tab] = d.put; wear(); if (ITEM[d.put]) toast(BONUS[d.put] ? `In use! Nine Lives Below: ${bonusText(BONUS[d.put])}.` : 'In use!'); Sound.tap(); drawSheet(); return save(); }
-  if (d.buy) { const p = RARITY[ITEM[d.buy].r].price; if (S.fish < p) return toast(`You need ${p - S.fish} more fish.`); S.fish -= p; addFind(d.buy); S.fresh = S.fresh.filter(x => x !== d.buy); S.decor[tab] = d.buy; wear(); Sound.coin(); hud(); drawSheet(); return save(); }
+  if (d.buy) {
+    const i = ITEM[d.buy], p = RARITY[i.r].price; if (S.fish < p) return toast(`You need ${p - S.fish} more fish.`); S.fish -= p;
+    if (addPiece(d.buy)) { S.fresh = S.fresh.filter(x => x !== d.buy); S.decor[tab] = d.buy; wear(); Sound.good(); if (i.r) toast(`${i.name} is complete!`); } else Sound.coin(); hud(); drawSheet(); return save();
+  }
   if (!t) return;
-  if (d.node) { closeSheet(); enterNode(t, +d.node, S.seen); return showTrip(); }
+  if (d.node) { closeSheet(); enterNode(t, +d.node, S); return showTrip(); }
   if (d.learn) { t.deck.push(t.data.cards[d.learn]); Sound.coin(); return toMap(); }
   if (d.train) { t.deck[d.train].up = 1; Sound.good(); return toMap(); }
   if (d.forget) { t.deck.splice(d.forget, 1); t.fish -= t.data.forget; t.data.forgot = 1; hud(); save(); return openSheet('shop', true); }
   if (d.charm) { t.bag.push(t.data.find); addCharm(t, d.charm); Sound.good(); return toMap(); }
   if (d.shop) { const c = t.data.cards[d.shop]; if (t.fish < c.price) return toast(`You need ${c.price - t.fish} more fish.`); t.fish -= c.price; c.sold = 1; t.deck.push({ id: c.id, up: 0 }); Sound.coin(); hud(); drawSheet(); return save(); }
   if (d.event) {
-    const o = EVENTS[t.data.id].options[d.event]; let text = o.note + '.'; if (o.fish) t.fish += o.fish; if (o.hp) healTrip(t, o.hp); if (o.find) { t.data.find = rollFind(t, S.seen, o.find); t.bag.push(t.data.find); } if (o.card) t.deck.push({ id: o.card, up: 0 });
+    const o = EVENTS[t.data.id].options[d.event]; let text = o.note + '.'; if (o.fish) t.fish += o.fish; if (o.hp) healTrip(t, o.hp); if (o.find) { t.data.find = rollFind(t, S, o.find); t.bag.push(t.data.find); } if (o.card) t.deck.push({ id: o.card, up: 0 });
     if (o.improve) { const l = t.deck.filter(c => !c.up); if (l.length) { const c = pickOne(l); c.up = 1; text = `${cardOf(c).name.replace('+', '')} got better!`; } } if (o.forget) { const i = t.deck.findIndex(c => c.id === o.forget); if (i >= 0) t.deck.splice(i, 1); }
     t.data.done = text; Sound.tap(); hud(); drawSheet(); return save();
   }
@@ -364,22 +385,22 @@ $('dock').addEventListener('pointerup', e => {
 });
 $('dock').addEventListener('pointercancel', () => { drag = null; if (S.trip?.phase === 'fight') fightDock(); });
 
-let last = null; const scene = $('scene'), point = e => { const r = scene.getBoundingClientRect(); return [(e.clientX - r.left) / V.css, (e.clientY - r.top) / V.css]; };
+let last = null, swipe = null; const scene = $('scene'), point = e => { const r = scene.getBoundingClientRect(); return [(e.clientX - r.left) / V.css, (e.clientY - r.top) / V.css]; };
 const moveToy = p => { play.hx = clamp(p[0], 12, V.w - 12); play.hy = clamp(p[1], V.top + 20, V.bot - 14); };
 scene.addEventListener('pointerdown', e => {
   if (!booted) return; Sound.wake(); const p = point(e);
-  if (S.view === 'walk') return Walk.tap(...p); if (sheet && !$('stage').classList.contains('must')) return closeSheet();
+  if (S.view === 'walk') { if (sheet) return; scene.setPointerCapture(e.pointerId); swipe = { x: e.clientX, y: e.clientY, wait: Walk.tap(...p) === 'wait' }; return; } if (sheet && !$('stage').classList.contains('must')) return closeSheet();
   if (S.view === 'dungeon' && chosen >= 0) { const f = S.trip.fight; if (!needsTarget(cardOf(f.hand[chosen]))) return playHand(chosen, 0); chosen = -1; fightDock(); return foeMarks(); }
   if (S.view !== 'home') return; scene.setPointerCapture(e.pointerId); last = p;
   if (play) { play.held = true; moveToy(p); } else if (S.sleeping) toast('Shh, Balou is sleeping.'); else pet(p, 12);
 });
-scene.addEventListener('pointermove', e => { if (!last) return; const p = point(e); if (play) moveToy(p); else if (S.view === 'home') pet(p, Math.hypot(p[0] - last[0], p[1] - last[1])); last = p; });
-for (const n of ['pointerup', 'pointercancel']) scene.addEventListener(n, () => { last = null; if (play) play.held = false; });
-addEventListener('keydown', e => { if (e.key === 'Escape' && sheet && !$('stage').classList.contains('must')) closeSheet(); if ((e.key === ' ' || e.key === 'ArrowUp') && S?.view === 'walk' && !sheet) { e.preventDefault(); if (!e.repeat) Walk.tap(-99, -99); } });
+scene.addEventListener('pointermove', e => { if (swipe) { const dy = e.clientY - swipe.y; if (Math.abs(dy) > 22 && Math.abs(dy) > Math.abs(e.clientX - swipe.x)) { swipe = null; dy > 0 ? Walk.slide() : Walk.s.hop < 0 && Walk.hop(); } return; } if (!last) return; const p = point(e); if (play) moveToy(p); else if (S.view === 'home') pet(p, Math.hypot(p[0] - last[0], p[1] - last[1])); last = p; });
+for (const n of ['pointerup', 'pointercancel']) scene.addEventListener(n, () => { if (swipe?.wait && n === 'pointerup' && S.view === 'walk') Walk.hop(); swipe = null; last = null; if (play) play.held = false; });
+addEventListener('keydown', e => { if (e.key === 'Escape' && sheet && !$('stage').classList.contains('must')) closeSheet(); if ((e.key === ' ' || e.key === 'ArrowUp') && S?.view === 'walk' && !sheet) { e.preventDefault(); if (!e.repeat && Walk.s && !Walk.s.over) Walk.hop(); } if (e.key === 'ArrowDown' && S?.view === 'walk' && !sheet) { e.preventDefault(); if (!e.repeat) Walk.slide(); } });
 
 Walk.onEvent = (k, v) => {
-  const w = Walk.s; ({ hurt: () => Sound.hurt(), hop: () => Sound.hop(), heart: () => Sound.good(), fish: () => Sound.coin(), empty: () => Sound.tap(), find: () => { ITEM[v].r > 1 ? Sound.good() : Sound.coin(); toast(`${RARITY[ITEM[v].r].name}: ${ITEM[v].name}!`, 1700); if (ITEM[v].slot === 'food') chat('foodfind'); else if (ITEM[v].r > 1) chat('rare', RARITY[ITEM[v].r].name.toLowerCase()); }, over: () => Sound.meow() })[k]?.();
-  S.walk = { place: w.place, bag: [...w.bag], fish: w.fish, m: Walk.metres() }; if (k !== 'hop') { save(); hud(); autoTip(); } if (k === 'over') setTimeout(endWalk, 700);
+  const w = Walk.s; ({ hurt: () => Sound.hurt(), hop: () => Sound.hop(), slide: () => Sound.slide(), heart: () => Sound.good(), fish: () => Sound.coin(), empty: () => Sound.tap(), find: () => { ITEM[v].r > 1 ? Sound.good() : Sound.coin(); toast(`${RARITY[ITEM[v].r].name}${ITEM[v].r ? ' piece' : ''}: ${ITEM[v].name}!`, 1700); if (ITEM[v].slot === 'food') chat('foodfind'); else if (ITEM[v].r > 1) chat('rare', RARITY[ITEM[v].r].name.toLowerCase()); }, over: () => Sound.meow() })[k]?.();
+  S.walk = { place: w.place, bag: [...w.bag], fish: w.fish, m: Walk.metres() }; if (k !== 'hop' && k !== 'slide') { save(); hud(); autoTip(); } if (k === 'over') setTimeout(endWalk, 700);
 };
 
 const wear = () => GEAR.forEach(k => { WORN[k] = S.decor[k]; });

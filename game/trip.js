@@ -118,29 +118,32 @@ const healTrip = (t, n) => { const old = t.hp; t.hp = Math.max(0, Math.min(t.max
 function addCharm(t, id) { t.charms.push(id); addBonus(t.bonus, CHARMS[id].b); if (CHARMS[id].b.hp) { t.max += CHARMS[id].b.hp; t.hp += CHARMS[id].b.hp; } }
 
 /* ---------- finds and rewards ---------- */
-function rollRarity(row, luck = 0, min = 0) {
-  const odds = ODDS[Math.max(0, Math.min(4, Math.floor(row * .65)))].map((w, i) => i < min ? 0 : w * (1 + luck * .18 * i));
+function rollRarity(row, luck = 0, min = 0, gate = true) {
+  const odds = ODDS[Math.max(0, Math.min(4, Math.floor(row * .65)))].map((w, i) => i < min || gate && row < RARITY[i].from ? 0 : w * (1 + luck * .12 * i));
   let x = Math.random() * odds.reduce((a, b) => a + b); for (let i = 0; i < odds.length; i++) if ((x -= odds[i]) < 0) return i; return min;
 }
-function rollFind(t, seen, luck = 0, min = 0) {
-  const r = rollRarity(t.row, (t.bonus.luck || 0) + luck, min), pool = FINDS.filter(i => i.r === r);
-  const fresh = pool.filter(i => !seen[i.id] && !t.bag.includes(i.id)); return pickOne(fresh.length && Math.random() < .65 ? fresh : pool).id;   // new things turn up more often
+// Which item to give a piece of. Items that are already started come up more often, so pieces add up. home is the save.
+function pickItem(r, home, bag = []) {
+  const all = FINDS.filter(i => i.r === r), open = all.filter(i => i.slot === 'food' || !home.have[i.id]), begun = open.filter(i => home.pieces[i.id] || bag.includes(i.id));
+  if (r > 0 && begun.length && Math.random() < .6) return pickOne(begun).id;
+  return pickOne(open.length && (r > 0 || Math.random() < .5) ? open : all).id;
 }
+const rollFind = (t, home, luck = 0, min = 0) => pickItem(rollRarity(t.row, (t.bonus.luck || 0) + luck, min), home, t.bag);
 function rollCards(t, n = 3) {
   const out = []; let guard = 0;
-  while (out.length < n && guard++ < 200) { const r = rollRarity(t.row, (t.bonus.luck || 0) * .5), pool = CARD_POOL.filter(k => CARDS[k].r === r && !out.includes(k)); if (pool.length) out.push(pickOne(pool)); }
+  while (out.length < n && guard++ < 200) { const r = rollRarity(t.row, (t.bonus.luck || 0) * .5, 0, false), pool = CARD_POOL.filter(k => CARDS[k].r === r && !out.includes(k)); if (pool.length) out.push(pickOne(pool)); }
   return out.map(id => ({ id, up: 0 }));
 }
 const rollCharms = (t, n) => shuffle(Object.keys(CHARMS).filter(k => !t.charms.includes(k))).slice(0, n);
 const gainFish = (t, n) => { const g = Math.round(n * (1 + (t.bonus.fishy || 0) / 100)); t.fish += g; return g; };
 
-function enterNode(t, col, seen) {
+function enterNode(t, col, home) {
   t.row++; t.col = col; const type = t.map[t.row][col].type; t.data = null;
   if (['fight', 'elite', 'boss'].includes(type)) return startFight(t, type);
   t.phase = type;
-  if (type === 'stash') t.data = { find: rollFind(t, seen, 1), charms: rollCharms(t, 3) };
+  if (type === 'stash') t.data = { find: rollFind(t, home, 1), charms: rollCharms(t, 3) };
   if (type === 'event') t.data = { id: between(0, EVENTS.length - 1) };
-  if (type === 'shop') { const f = rollFind(t, seen, 2); t.data = { cards: rollCards(t).map(c => ({ ...c, price: 10 + CARDS[c.id].r * 7 })), find: { id: f, price: 14 + ITEM[f].r * 14 }, forget: 12 }; }
+  if (type === 'shop') { const f = rollFind(t, home, 2); t.data = { cards: rollCards(t).map(c => ({ ...c, price: 10 + CARDS[c.id].r * 7 })), find: { id: f, price: 10 + ITEM[f].r * 7 }, forget: 12 }; }
 }
 
 /* ---------- encounters ---------- */
@@ -202,10 +205,10 @@ function endTurn(t) {
   beginTurn(t); log.add({ k: 'end' }); return log.list;
 }
 // Call when nobody is grumpy any more. Stolen fish come back.
-function winFight(t, seen) {
+function winFight(t, home) {
   const { kind, stolen } = t.fight; t.fight = null; t.fish += stolen; healTrip(t, t.bonus.heal || 0);
   const d = { kind, fish: gainFish(t, kind === 'boss' ? 40 : kind === 'elite' ? between(16, 22) : between(7, 11)), finds: [], cards: rollCards(t), charms: kind === 'elite' ? rollCharms(t, 1) : [] };
-  if (kind === 'boss') d.finds.push(rollFind(t, seen, 0, 3)); else if (kind === 'elite') d.finds.push(rollFind(t, seen, 2, 1)); else if (Math.random() < .7) d.finds.push(rollFind(t, seen));
+  if (kind === 'boss') { const f = rollFind(t, home, 0, 3); d.finds.push(f, f, f); } else if (kind === 'elite') d.finds.push(rollFind(t, home, 2, 1)); else if (Math.random() < .7) d.finds.push(rollFind(t, home));
   t.bag.push(...d.finds); d.charms.forEach(c => addCharm(t, c)); t.data = d; t.phase = 'reward';
 }
 // how: 'home' and 'boss' keep everything. 'sleepy' loses everything found on this run, or half with the zipped bag.

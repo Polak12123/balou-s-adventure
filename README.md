@@ -2,8 +2,8 @@
 
 A cozy pixel art game for iPhone about Balou, a devious, playful and very hungry black cat.
 
-- **Home:** feed, cuddle and play with Balou, decorate his room, fill the scrapbook and trade up spare finds.
-- **Neighbourhood:** pick a place and Balou walks on by himself. Tap things to search them and tap anywhere else to hop. He has 5 hearts and keeps everything he finds.
+- **Home:** feed, cuddle and play with Balou, decorate his room, fill the scrapbook and trade up spare finds. Rarer finds come in puzzle pieces: 3 for rare up to 20 for godlike.
+- **Neighbourhood:** pick a place and Balou walks on by himself. Tap things to search them, tap an empty spot to jump, and swipe down to slide under things (arrow keys on a computer). He has 5 hearts and keeps everything he finds.
 - **Nine Lives Below:** a dungeon played with cards that are cat moves. Go home with the loot, or risk it for better loot.
 - **Mickey and Felix** give advice. Pick one, or let them take turns.
 
