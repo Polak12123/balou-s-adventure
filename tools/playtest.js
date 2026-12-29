@@ -15,8 +15,8 @@ const STYLES = {
 };
 // How he got his levels: the same everywhere, mostly gear, or mostly furniture.
 const BUILDS = { even: [1, 1], gear: [1.7, .45], home: [.35, 1.35] };
-// What he takes along, besides furniture and gear.
-const EXTRAS = { nothing: {}, dinner: { dinners: 1 }, packed: { dinners: 3, rested: 2, boosts: 2 } };
+// What he takes along, besides furniture and gear. FOOD=1 compares the dinners instead: none, one eaten at home, and that one plus two in the lunch bag.
+const EXTRAS = process.env.FOOD ? Object.fromEntries([['0 none', {}], ...[1, 3].flatMap(n => [0, 1, 2, 3, 4, 5].map(food => [`${n} of rarity ${food}`, { dinners: n, food }]))]) : { nothing: {}, dinner: { dinners: 1 }, packed: { dinners: 3, rested: 2, boosts: 2 } };
 
 if (isMainThread) {
   const N = +process.argv[2] || 60, plan = process.argv.slice(3).length ? process.argv.slice(3) : ['0:0', '10:0,1', '30:1,2', '60:2,4', '100:5,8', '200:12,18', '300:22,30', '400:36,46', '500:55,70', '600:80,110'];
@@ -78,16 +78,16 @@ function player(self) {
   }
   // Home, gear and what he brings, for an average level.
   function strength(level, build, extra, weapon) {
-    const [g, f] = BUILDS[build], top = s => topLevel(s), b = {}, gear = [], own = n => Math.floor(Math.max(0, Math.min(n, 600)));
+    const [g, f] = BUILDS[build], top = s => topLevel(s), b = {}, gear = [], own = n => Math.floor(Math.max(1, Math.min(n, 600)));
     for (const s in SLOT_BONUS) { const n = Math.min(top(s), own(level * f)); addBonus(b, levelBonus(s, n)); for (const id of PATH[s].flat()) if (ITEM[id].r > 3 && n > ITEM[id].r * LEVELS && SPECIAL[id][1]) addBonus(b, SPECIAL[id][1](grown(id, n))); }
     for (const s of GEAR) { const n = Math.min(top(s), own(level * g)); if (n) gear.push(gearPower(s, n, [], s === 'weapon' ? weapon : '')); }
-    addBonus(b, { hp: (level ? 20 : 5) + Math.floor(Math.sqrt(level)) }); const r = Math.min(5, Math.floor(level / 100)); for (let i = extra.dinners || 0; i > 0; i--) addBonus(b, DINNER[r]); if (extra.rested) addBonus(b, restedBonus(Math.max(1, level), extra.rested));
+    addBonus(b, { hp: (level ? 20 : 5) + Math.floor(Math.sqrt(level)) }); const r = extra.food ?? Math.min(5, Math.floor(level / 100)); for (let i = extra.dinners || 0; i > 0; i--) addBonus(b, DINNER[r]); if (extra.rested) addBonus(b, restedBonus(Math.max(1, level), extra.rested));
     return { b, gear };
   }
   self.play = ({ level, depth, style, N }) => {
     S = STYLES[style]; const out = {};
     for (let i = 0; i < N; i++) {
-      const build = level ? Object.keys(BUILDS)[i % 3] : 'even', extra = Object.keys(EXTRAS)[Math.floor(i / 3) % 3], arms = PATH.weapon.flat().filter(id => ALLARMS || ITEM[id].r <= Math.max(0, tierOf(Math.max(1, Math.min(600, level * BUILDS[build][0]))))), weapon = pickOne(arms), { b, gear } = strength(level, build, EXTRAS[extra], weapon);
+      const build = level ? Object.keys(BUILDS)[i % 3] : 'even', extra = Object.keys(EXTRAS)[Math.floor(i / 3) % Object.keys(EXTRAS).length], arms = PATH.weapon.flat().filter(id => ALLARMS || ITEM[id].r <= Math.max(0, tierOf(Math.max(1, Math.min(600, level * BUILDS[build][0]))))), weapon = pickOne(arms), { b, gear } = strength(level, build, EXTRAS[extra], weapon);
       const t = newTrip(b, gear, depth); if (EXTRAS[extra].boosts) for (const id of shuffle(Object.keys(BOOSTS)).slice(0, EXTRAS[extra].boosts)) { addBonus(t.bonus, BOOSTS[id].b || {}); if (BOOSTS[id].b?.hp) growMax(t, BOOSTS[id].b.hp); if (BOOSTS[id].charm) addCharm(t, BOOSTS[id].charm === 1 ? rollCharms(t, 1)[0] : BOOSTS[id].charm); }
       const key = [level, depth, style, build, extra, gear.length ? `${ITEM[weapon].kind} ${ITEM[weapon].r} ${weapon}` : '-'].join('|'), rec = out[key] ??= { key, n: 0, floor: [0, 0, 0, 0], fish: [0, 0, 0, 0], bag: [0, 0, 0, 0], fights: 0, turns: { fight: [0, 0], elite: [0, 0], boss: [0, 0] }, stuck: 0, die: {}, rooms: {} }; rec.n++; run(t, rec);
     }
