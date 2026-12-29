@@ -8,15 +8,16 @@ const FREE = ITEMS.filter(i => i.r < 0).map(i => i.id);
 
 /* ================= the save ================= */
 // fish: gold coins, which pay for anything. It keeps its old name so that older saves still work. purse: the coins of every place. lv: the level of every kind of item.
-const fresh = () => ({ at: Date.now(), fish: 20, xp: 0, needs: { food: 45, fun: 50, love: 45, rest: 90 }, sleeping: false, sound: true, advisor: 'both', turn: 'felix',
+const fresh = () => ({ at: Date.now(), fish: 20, xp: 0, needs: { food: 45, fun: 50, love: 45, rest: 90 }, sleeping: false, slept: 0, rested: 0, sound: true, advisor: 'both', turn: 'felix',
   have: Object.fromEntries(FREE.map(i => [i, 1])), pieces: {}, seen: {}, sets: [], fresh: [], decor: { wall: 'teal', rug: 'oval', bed: 'cushion', corner: '', plant: '', art: '', toy: 'dragonfly', collar: '', cape: '', boots: '' },
   lv: Object.fromEntries(Object.keys(PATH).map(k => [k, 0])), purse: {}, depth: null, friends: {}, feast: 0, boost: {}, lunch: [], open: 1, ing: {}, full: 0, calm: 0, gift: '', hot: 'garden', best: {}, flights: 0, bosses: 0, view: 'home', trip: null });
 function load(raw) {
   const s = fresh(); if (!raw || typeof raw !== 'object') return s;
   const num = v => Number.isFinite(v) && v >= 0;
-  for (const k of ['at', 'fish', 'xp', 'bosses', 'flights', 'feast', 'full', 'calm']) if (num(raw[k])) s[k] = raw[k];
+  for (const k of ['at', 'fish', 'xp', 'bosses', 'flights', 'feast', 'full', 'calm', 'slept', 'rested']) if (num(raw[k])) s[k] = raw[k];
   for (const k of ['sleeping', 'sound']) if (typeof raw[k] === 'boolean') s[k] = raw[k];
   if (typeof raw.gift === 'string') s.gift = raw.gift;
+  if (s.sleeping && !s.slept) s.slept = s.at;
   if (raw.advisor in ADVISORS) s.advisor = raw.advisor;
   for (const k in s.needs) if (num(raw.needs?.[k])) s.needs[k] = Math.min(100, raw.needs[k]);
   for (const i of FINDS) { if (raw.seen?.[i.id]) s.seen[i.id] = 1; if (raw.have?.[i.id] > 0) s.have[i.id] = raw.have[i.id]; if (raw.pieces?.[i.id] > 0) s.pieces[i.id] = raw.pieces[i.id]; }
@@ -51,10 +52,9 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
 
 // Applies the time since the last call, so Balou also lives on while the game is closed.
 function passTime() {
-  const now = Date.now(), from = S.at, h = Math.max(0, now - from) / HOUR; S.at = now;
+  const now = Date.now(), from = S.at; S.at = now;
   const hungry = Math.max(0, now - Math.max(from, S.full)) / HOUR, others = Math.max(0, now - Math.max(from, S.calm)) / HOUR;   // full: until when he stays full. calm: until when the rest stays up too
-  for (const k in DECAY) if (!(S.sleeping && k === 'rest')) S.needs[k] = Math.max(Math.min(S.needs[k], FLOOR), S.needs[k] - DECAY[k] * (k === 'food' ? hungry : others) * (S.sleeping ? .5 : 1));
-  if (S.sleeping) S.needs.rest = Math.min(100, S.needs.rest + h * 3600 * .9);   // under two minutes for a full nap
+  for (const k in DECAY) S.needs[k] = Math.max(Math.min(S.needs[k], FLOOR), S.needs[k] - DECAY[k] * (k === 'food' ? hungry : others) * (S.sleeping ? .5 : 1));
 }
 const fill = (k, n) => { S.needs[k] = clamp(S.needs[k] + n, 0, 100); };
 const level = () => { let l = 1, x = S.xp, n = 30; while (x >= n) { x -= n; l++; n += 15; } return { l, x, n }; };
@@ -146,7 +146,7 @@ const gearOf = s => GEAR.map(k => gearPower(k, s.lv[k], owned(k, s))).filter(Boo
 const specialBonus = slot => { const b = {}; for (const id of owned(slot)) addBonus(b, SPECIAL[id]?.[1]?.(grown(id, S.lv[slot])) || BONUS[id] || {}); return b; };
 function dungeonBonus() {
   const b = {}; for (const k in PATH) { addBonus(b, levelBonus(k, S.lv[k])); addBonus(b, specialBonus(k)); }
-  addBonus(b, { hp: (S.needs.food >= 60 ? 5 : 0) + (S.needs.love >= 60 ? 5 : 0) + (S.needs.fun >= 60 ? 5 : 0) + (S.needs.rest >= 60 ? 5 : 0) + level().l - 1 }); addBonus(b, DINNER[S.feast - 1]); return b;
+  addBonus(b, { hp: (S.needs.food >= 60 ? 5 : 0) + (S.needs.love >= 60 ? 5 : 0) + (S.needs.fun >= 60 ? 5 : 0) + 5 + level().l - 1 }); addBonus(b, DINNER[S.feast - 1]); if (S.rested) addBonus(b, restedBonus(S.lv.bed)); return b;
 }
 
 /* ================= small helpers for the screen ================= */
@@ -220,9 +220,9 @@ function autoTip(again) {
   if (S.view === 'camp') return tip('camp', '', again);
   if (S.view === 'dungeon') return;   // below.js does its own talking
   if (S.sleeping) return tip('sleeping', '', again);
-  const [k, v] = Object.entries(n).sort((a, b) => a[1] - b[1])[0];
+  const [k, v] = Object.entries(n).filter(q => q[0] !== 'rest').sort((a, b) => a[1] - b[1])[0];
   if (S.fresh.length) return tip('fresh', '', again);
-  tip(v < 50 ? k === 'rest' ? 'tired' : k : 'ready', '', again);
+  tip(v < 50 ? k : 'ready', '', again);
 }
 /* ================= Balou at home ================= */
 const cat = { x: 95, y: 300, dir: 1, pose: 'sit', job: null, busy: false, hop: 0 };
@@ -275,10 +275,21 @@ function chase(dt) {
 }
 function endPlay() { if (!play) return; const n = play.caught; play = null; Object.assign(cat, { job: null, busy: false, hop: 0, pose: 'sit' }); toast(n ? `Balou caught it ${n} ${n === 1 ? 'time' : 'times'}!` : 'That was fun!'); ui(); save(); }
 function toBed() {
-  if (S.needs.rest > 96) { Sound.meow(); return toast('Balou is wide awake!'); }
-  run([walkTo(() => spot().bed, 58), act(() => { S.sleeping = true; cat.pose = 'sleep'; Sound.purr(); ui(); save(); })]);
+  run([walkTo(() => spot().bed, 58), act(() => { S.sleeping = true; S.slept = Date.now(); cat.pose = 'sleep'; Sound.purr(); ui(); save(); openSheet('sleep'); })]);
 }
-function wakeUp(t) { S.sleeping = false; cat.y = Math.max(spot().y0, spot().bed[1] + 34); Object.assign(cat, { job: null, busy: false, pose: 'sit' }); idleAt = clock + 2; Sound.meow(); toast(t); ui(); save(); }
+const sleptHours = () => clamp((Date.now() - S.slept) / HOUR, 0, SLEEP.hours), slept = () => sleptHours() >= SLEEP.hours;
+const timeText = h => { const m = Math.max(1, Math.ceil(h * 60 - .01)), a = Math.floor(m / 60), b = m % 60; return [a && `${a} ${a === 1 ? 'hour' : 'hours'}`, b && `${b} ${b === 1 ? 'minute' : 'minutes'}`].filter(Boolean).join(' and '); };
+// What he dreamt of so far: ingredients from the places that are open, the common ones most often. The same moment always gives the same dreams.
+function dreams() {
+  const got = {}, n = Math.floor(dreamCount(S.lv.bed) * sleptHours() / SLEEP.hours), key = Math.floor(S.slept / 1000) % 9973;
+  for (let i = 0; i < n; i++) { const p = ORDER[Math.floor(rnd(key, i) ** 1.6 * S.open)]; got[p] = (got[p] || 0) + 1; } return got;
+}
+// Waking up collects everything he has dreamt so far.
+function collectSleep() {
+  if (!S.sleeping) return closeSheet(); const got = dreams(), full = slept(), list = ORDER.filter(p => got[p]); for (const p of list) S.ing[p] = (S.ing[p] || 0) + got[p]; if (full) { S.rested = 1; addXp(8); Sound.good(); } closeSheet();
+  wakeUp(full ? 'Good morning! Balou is well rested for his next run.' : list.length ? 'Balou woke up and remembers his dreams.' : 'Balou woke up. He had no time to dream yet.');
+}
+function wakeUp(t) { S.sleeping = false; S.slept = 0; cat.y = Math.max(spot().y0, spot().bed[1] + 34); Object.assign(cat, { job: null, busy: false, pose: 'sit' }); idleAt = clock + 2; Sound.meow(); toast(t); ui(); save(); }
 
 /* ================= top and bottom of the screen ================= */
 function hud() {
@@ -286,8 +297,9 @@ function hud() {
   if (S.view === 'fly') { const w = Fly.s; $('hud').innerHTML = `<div class="me gates"><b>${w.n}</b><small>${Fly.worth() > 1 ? `${Fly.worth()} coins a gate` : 'Best: ' + (S.best[w.place] || 0)}</small></div>${chip('ing-' + w.place, w.food)}${chip('coin-' + w.place, w.got)}`; return; }
   const l = level();
   $('hud').innerHTML = `<div class="me"><b>Balou</b>${bar(l.x, l.n, `Friend level ${l.l}`, '#d98a00')}</div><button class="chip" data-do="sound" aria-label="Sound ${S.sound ? 'on' : 'off'}">${ic(S.sound ? 'on' : 'off')}</button>${chip('coin', S.fish, 'aria-label="Coins"')}`;
-  for (const [k] of NEEDS) { const b = $('n-' + k); if (b) { b.querySelector('i').style.width = S.needs[k] + '%'; b.classList.toggle('low', S.needs[k] < 30 && !S.sleeping); b.setAttribute('aria-label', `${b.innerText.trim()}, ${Math.round(S.needs[k])} percent`); } }
-  const care = $('n-care'); if (care) { const [k, , c] = S.sleeping ? NEEDS[3] : NEEDS.reduce((a, b) => S.needs[b[0]] < S.needs[a[0]] ? b : a), i = care.querySelector('i'); i.style.width = S.needs[k] + '%'; care.querySelector('.bar').style.setProperty('--c', c); care.classList.toggle('low', S.needs[k] < 30 && !S.sleeping); }   // Care shows what he needs most
+  for (const [k] of NEEDS) { const b = $('n-' + k); if (b && k !== 'rest') { b.querySelector('i').style.width = S.needs[k] + '%'; b.classList.toggle('low', S.needs[k] < 30 && !S.sleeping); b.setAttribute('aria-label', `${b.innerText.trim()}, ${Math.round(S.needs[k])} percent`); } }
+  const zz = $('zz'); if (zz) { const t = slept() ? 'Collect the sleep rewards' : `Sleeping: ${timeText(SLEEP.hours - sleptHours())} left`; if (zz.textContent !== t) zz.textContent = t; zz.classList.toggle('go', slept()); }
+  const care = $('n-care'); if (care) { const [k, , c] = NEEDS.slice(0, 3).reduce((a, b) => S.needs[b[0]] < S.needs[a[0]] ? b : a), i = care.querySelector('i'); i.style.width = S.needs[k] + '%'; care.querySelector('.bar').style.setProperty('--c', c); care.classList.toggle('low', S.needs[k] < 30 && !S.sleeping); }   // Care shows what he needs most
 }
 // Feed, play, cuddle and sleep: they pop up above the bar.
 function openCare(on) { const c = $('care'); if (!c) return; c.classList.toggle('open', on); c.inert = !on; if (!S.sleeping) $('n-care').setAttribute('aria-expanded', on); }
@@ -296,7 +308,7 @@ function dock() {
   $('stage').classList.toggle('fly', S.view === 'fly'); $('stage').classList.toggle('in-dungeon', S.view === 'dungeon');
   const d = $('dock');
   if (S.view === 'home') d.innerHTML = play ? '<button class="btn go wide" id="stop" data-do="stop">Stop playing</button>'
-    : `<button class="btn go wide" data-do="town">Go outside</button><div class="needs"><div id="care" class="care" inert>${NEEDS.map(([k, n, c]) => `<button id="n-${k}" data-do="${k}">${ic(k)}${bar(0, 100, '', c)}<span>${n}</span></button>`).join('')}</div>${S.sleeping ? `<button id="n-care" data-do="rest">${ic('rest')}${bar(0, 100, '', NEEDS[3][2])}<span>Wake</span></button>` : `<button id="n-care" data-do="care" aria-expanded="false">${ic('care')}${bar(0, 100, '')}<span>Care</span></button>`}<button data-do="cave">${ic('cave')}<i></i><span>9 Lives</span></button><button data-do="room">${ic('room')}<i></i><span>Room</span></button><button data-do="book">${ic('book')}<i></i><span>Finds</span></button><button data-do="shop">${ic('shop')}<i></i><span>Shop</span></button></div>`;
+    : `${S.sleeping ? '<button class="btn wide" id="zz" data-do="rest"></button>' : '<button class="btn go wide" data-do="town">Go outside</button>'}<div class="needs"><div id="care" class="care" inert>${NEEDS.map(([k, n, c]) => `<button id="n-${k}" data-do="${k}">${ic(k)}${k === 'rest' ? '<i></i>' : bar(0, 100, '', c)}<span>${n}</span></button>`).join('')}</div>${S.sleeping ? `<button data-do="rest">${ic('rest')}<i></i><span>Sleep</span></button>` : `<button id="n-care" data-do="care" aria-expanded="false">${ic('care')}${bar(0, 100, '')}<span>Care</span></button>`}<button data-do="cave">${ic('cave')}<i></i><span>9 Lives</span></button><button data-do="room">${ic('room')}<i></i><span>Room</span></button><button data-do="book">${ic('book')}<i></i><span>Finds</span></button><button data-do="shop">${ic('shop')}<i></i><span>Shop</span></button></div>`;
   else if (S.view === 'town') d.innerHTML = `<div class="turn"><button class="btn go" data-do="shop" style="flex:2">Shop</button><button class="btn" data-do="home" style="flex:1">Home</button></div>`;
   else if (S.view === 'camp') d.innerHTML = '<button class="btn go wide" data-do="dive">Enter Nine Lives Below</button><div class="turn"><button class="btn" data-do="stall" style="flex:1">Boosts</button><button class="btn" data-do="home" style="flex:1">Home</button></div>';
   else d.innerHTML = '';
@@ -323,12 +335,17 @@ let sheet = null, tab = 'wall', opener = null;
 function openSheet(kind, must = false) { if (!$('stage').classList.contains('open')) opener = document.activeElement; sheet = kind; $('sheet').inert = false; $('stage').classList.add('open'); $('stage').classList.toggle('must', must); drawSheet(); $('body').scrollTop = 0; }
 function closeSheet() { if (!sheet) return; sheet = null; $('stage').classList.remove('open', 'must'); $('sheet').inert = true; if (opener?.isConnected) opener.focus({ preventScroll: true }); }
 const SHEETS = {
+  sleep: () => {
+    if (!S.sleeping) return ['Sleep', '']; const h = sleptHours(), full = slept(), got = dreams(), list = ORDER.filter(p => got[p]), all = dreamCount(S.lv.bed), rest = `<p><b>Well rested:</b> ${bonusText(restedBonus(S.lv.bed))} on his next run in Nine Lives Below.</p>`, bag = list.length ? `<div class="purse">${list.map(p => `<span title="${INGREDIENT[p][0]}">${ic('ing-' + p)}+${got[p]}</span>`).join('')}</div>` : '';
+    if (full) return ['Good morning!', `<p>Balou slept wonderfully. He dreamt of food, of course:</p>${bag}${rest}<button class="btn go wide" data-do="collect">Collect</button>`];
+    return ['Sweet dreams, Balou', `<p class="come">Come back in <b>${timeText(SLEEP.hours - h)}</b> to collect the sleep rewards.</p>${bar(h, SLEEP.hours, '', '#5b70d6')}<p style="margin-top:12px">You can close the app, he sleeps on. After ${SLEEP.hours} hours he brings you <b>${all} ingredients</b> from his dreams. A better bed gives more.</p>${rest}${bag ? `<div class="shead"><b>Dreams so far</b></div>${bag}` : ''}<button class="btn go wide" data-do="asleep">Good night</button><button class="btn wide" data-do="collect">Wake him up</button><p class="small">${bag ? 'If you wake him now he keeps the dreams so far, but he is not well rested.' : 'You can wake him whenever you like.'}</p>`];
+  },
   stall: () => ["Mickey and Felix's stall", `<p>Help for the next run. Everything works once, and he can take one of each. They only take gold.</p>${purseRow([''])}<div class="grid">${Object.keys(BOOSTS).map(id => `<button class="box ${S.boost[id] ? 'packed' : ''}" data-boost="${id}"><span class="im">${boostPic(id)}</span>${BOOSTS[id].name}<small>${cap(boostText(id))}</small>${S.boost[id] ? '<span><b>Packed!</b></span>' : priceTag(boostPrice(id, pickedDepth()))}</button>`).join('')}</div><button class="btn go wide" data-do="dive">Ready to go in</button>`],
   dive: () => {
     const d = pickedDepth(), rules = rulesAt(d), food = DINNERS.filter(i => lunchLeft(i.id) > 0), b = Object.keys(S.boost), gear = gearOf(S);
     return ['Nine Lives Below', `${S.bosses ? `<div class="lvrow"><button class="btn" data-do="shallower" aria-label="Easier" ${d ? '' : 'disabled'}>-</button><b>Level ${d + 1}</b><button class="btn" data-do="deeper" aria-label="Harder" ${d >= Math.min(DEPTH.max, S.bosses) ? 'disabled' : ''}>+</button></div>` : ''}<p>Three floors, a boss on every one. After each boss: go home with your loot, or go deeper for better loot. If Balou loses, the loot of this run is gone.</p>${rules.length ? `<div class="rules">${rules.map(r => `<p><b>${r.name}.</b> ${r.text}.</p>`).join('')}</div>` : ''}
       <div class="shead"><b>Lunch bag</b><small>${S.lunch.length} of ${LUNCH}</small></div>${S.lunch.length || food.length ? `<div class="lunch">${S.lunch.map(id => `<button class="btn on" data-lunch="${id}" data-out="1" aria-label="Take out ${ITEM[id].name}" ${rar(ITEM[id].r)}>${itemPic(id)}<span>Packed<small>${bonusText(DINNER[ITEM[id].r])}</small></span></button>`).join('')}${S.lunch.length < LUNCH ? food.map(i => `<button class="btn" data-lunch="${i.id}" ${rar(i.r)}>${itemPic(i.id)}<span>${i.name} (${lunchLeft(i.id)})<small>${bonusText(DINNER[i.r])}</small></span></button>`).join('') : ''}</div>` : '<p>Cooked dinners can come along. Every one makes him stronger. Cook some at home first.</p>'}
-      ${S.feast ? `<p><b>Eaten at home:</b> ${bonusText(DINNER[S.feast - 1])}.</p>` : ''}${b.length ? `<p><b>Boosts:</b> ${b.map(id => BOOSTS[id].name).join(', ')}.</p>` : ''}
+      ${S.feast ? `<p><b>Eaten at home:</b> ${bonusText(DINNER[S.feast - 1])}.</p>` : ''}${S.rested ? `<p><b>Well rested:</b> ${bonusText(restedBonus(S.lv.bed))}.</p>` : ''}${b.length ? `<p><b>Boosts:</b> ${b.map(id => BOOSTS[id].name).join(', ')}.</p>` : ''}
       <details><summary>Everything that helps him</summary><p>${cap(bonusText(runBonus())) || 'Nothing yet. Feed and cuddle Balou, or upgrade furniture.'}</p>${gear.map(g => `<p><b>${g.name}:</b> ${addsText(g)}</p>`).join('')}</details>
       <button class="btn go wide" data-do="startrun">Go in for ${priceTag(entryFee(d))}</button><p class="small">You have ${allCoins()} coins in all. Any coins will do: fish market coins go first, gold goes last.</p>`];
   },
@@ -360,7 +377,8 @@ let guest = null;
 function invite() { const l = Object.keys(S.friends).filter(id => friendHearts(S.friends[id].p) >= 3); guest = l.length && Math.random() < .5 ? { id: pickOne(l), said: 0 } : null; }
 const guestAt = () => { const s = spot(); return [V.w - 30, s.y0 + 8]; };
 function greet() { const f = FRIENDS[guest.id]; talk = []; talk.push([guest.id, f.home[guest.said % f.home.length]]); talkT = clock + 4; speech(...talk[0]); Sound.tone('triangle', [[0, f.voice[0]], [.16, f.voice[1]]], .07); const [x, y] = guestAt(); popUp(guest.said ? 'love' : 'coin', x, y - 50); if (!guest.said++) { S.fish += 3; hud(); save(); toast(`${f.name} came to visit and brought 3 coins!`); } }
-function drawSheet() { if (!sheet) return; const [title, html] = SHEETS[sheet](); $('sheetTitle').textContent = title; $('body').innerHTML = html; }
+function drawSheet() { if (!sheet) return; const [title, html] = SHEETS[sheet](); $('sheetTitle').textContent = title; $('body').innerHTML = html; if (sheet === 'sleep') sleepShown = title + ',' + html; }   // the clock only redraws the sleep page when something on it changed, so that no tap gets lost
+let sleepShown = '';
 
 let placeId = 'garden', traded = 'post', justMade = false;
 /* ================= everything you can press ================= */
@@ -374,7 +392,7 @@ function travel(title, text, then) {
   setTimeout(() => { v.classList.add('shut'); then(); }, quick ? 0 : 480); setTimeout(() => v.classList.add('open'), quick ? 700 : 1500); setTimeout(() => { clearInterval(walk); v.remove(); travelling = false; }, quick ? 750 : 1980);
 }
 const toCamp = () => { closeSheet(); S.view = 'camp'; tipKey = ''; ui(); save(); };
-function goCave() { if (bowl || play) return; travel('Nine Lives Below', 'Down the old path...', () => { if (S.sleeping) S.sleeping = false; Object.assign(cat, { job: null, busy: false }); toCamp(); }); }
+function goCave() { if (bowl || play) return; travel('Nine Lives Below', 'Down the old path...', () => { Object.assign(cat, { job: null, busy: false }); toCamp(); }); }
 function buyBoost(id) {
   if (S.boost[id]) return toast('That is packed already. One of each.'); const p = boostPrice(id, pickedDepth()), b = BOOSTS[id]; if (S.fish < p) { Sound.tap(); return toast(`You need ${p - S.fish} more gold. Gold comes from Nine Lives Below.`, 3500); }
   S.fish -= p; S.boost[id] = b.treats ? Array.from({ length: b.treats }, rollTreat) : b.charm ? rollCharms({ charms: ['lunchbox', 'sack'] }, 1)[0] : 1; Sound.coin(); hud(); drawSheet(); save();
@@ -387,12 +405,12 @@ function runBonus() { const b = dungeonBonus(); for (const id of S.lunch) addBon
 function startRun() {
   if (travelling) return; S.lunch = S.lunch.filter((id, i) => S.lunch.slice(0, i + 1).filter(x => x === id).length <= (S.have[id] || 0)); const d = pickedDepth(), paid = payAny(entryFee(d)); if (!paid) return;
   const t = newTrip(runBonus(), gearOf(S), d), k = S.boost; if (Array.isArray(k.snacks)) addTreats(t, k.snacks); if (CHARMS[k.charm]) addCharm(t, k.charm); if (k.spare) addCharm(t, 'spare');
-  Object.assign(t, { paid, feast: S.feast, boost: S.boost, lunch: S.lunch }); for (const id of S.lunch) S.have[id]--; Object.assign(S, { trip: t, feast: 0, boost: {}, lunch: [] }); fill('food', -8); save(); travel(FLOORS[0].name, `Level ${d + 1}`, goBelow);
+  Object.assign(t, { paid, feast: S.feast, rested: S.rested, boost: S.boost, lunch: S.lunch }); for (const id of S.lunch) S.have[id]--; Object.assign(S, { trip: t, feast: 0, rested: 0, boost: {}, lunch: [] }); fill('food', -8); save(); travel(FLOORS[0].name, `Level ${d + 1}`, goBelow);
 }
 // Back out before the first room: everything he paid and packed comes back.
 function undoRun() {
   const t = S.trip; refund(typeof t.paid === 'number' ? { market: t.paid } : t.paid || {}); for (const id of t.lunch || []) S.have[id] = (S.have[id] || 0) + 1;
-  Object.assign(S, { feast: t.feast || S.feast, boost: t.boost || {}, lunch: t.lunch || [], trip: null }); fill('food', 8);
+  Object.assign(S, { feast: t.feast || S.feast, rested: t.rested || S.rested, boost: t.boost || {}, lunch: t.lunch || [], trip: null }); fill('food', 8);
 }
 const pickedDepth = () => Math.min(S.depth ?? S.bosses, S.bosses, DEPTH.max);
 const DO = {
@@ -405,9 +423,9 @@ const DO = {
   room() { if (S.fresh.length) { const i = ITEM[S.fresh.at(-1)]; if (i.slot !== 'food') tab = i.slot; S.fresh = []; } openSheet('room'); }, book: () => openSheet('book'),
   gear() { tab = 'collar'; openSheet('room'); }, trade() { offer = []; openSheet('trade'); },
   dotrade() { if (offer.length < 3) return; const r = ITEM[offer[0]].r + 1; offer.forEach(takeOne); offer = []; traded = pickItem(r, S); justMade = addPiece(traded); addXp(3); Sound.good(); save(); openSheet('traded'); },
-  town() { closeSheet(); talk = []; if (S.sleeping) wakeUp('Balou woke up.'); if (bowl) return; Object.assign(cat, { job: null, busy: false }); S.view = 'town'; ui(); save(); },
+  town() { closeSheet(); talk = []; if (bowl) return; Object.assign(cat, { job: null, busy: false }); S.view = 'town'; ui(); save(); },
   fly() { closeSheet(); Fly.start(placeId, placeId === S.hot); if (S.view !== 'fly') fill('fun', 6); S.view = 'fly'; talk = []; $('toast').classList.remove('show'); dock(); hud(); measure(); Fly.start(placeId, placeId === S.hot); ui(); save(); },
-  unlock, cave: goCave, stall: () => openSheet('stall'), dive: () => openSheet('dive'), startrun: startRun,
+  unlock, collect: collectSleep, asleep: closeSheet, cave: goCave, stall: () => openSheet('stall'), dive: () => openSheet('dive'), startrun: startRun,
   shallower() { S.depth = Math.max(0, pickedDepth() - 1); Sound.tap(); drawSheet(); }, deeper() { S.depth = Math.min(S.bosses, DEPTH.max, pickedDepth() + 1); Sound.tap(); drawSheet(); },
   kitchen() { if (S.view === 'fly') { S.view = 'town'; ui(); } openSheet('feed'); },
   shop() { if (S.view === 'fly') { S.view = 'town'; ui(); } openSheet('store'); },
@@ -419,7 +437,8 @@ $('stage').addEventListener('click', e => {
   if (b.id === 'who') { if (S.view === 'fly') return; return sheet === 'advisor' ? leaveAdvisor() : openSheet('advisor'); }
   if (b.id === 'say') { if (talk.length) return nextLine(); Sound.tap(); autoTip(true); return; }
   if (d.do !== 'care' && careOpen()) openCare(false);
-  if (d.do) { if (IN_HOME.includes(d.do) && S.view === 'home') { if (S.sleeping) return wakeUp(d.do === 'rest' ? 'Good morning, Balou!' : 'Balou woke up.'); if (bowl) return toast('Balou is having dinner.'); } if (S.view === 'home' && S.sleeping && ['room', 'shop'].includes(d.do)) wakeUp('Balou woke up.'); return DO[d.do]?.(); }
+  if (d.do) { if (S.view === 'home' && S.sleeping && [...IN_HOME, 'town', 'cave', 'kitchen'].includes(d.do)) return openSheet('sleep');
+    if (IN_HOME.includes(d.do) && S.view === 'home') { if (bowl) return toast('Balou is having dinner.'); } return DO[d.do]?.(); }
   if (d.place) { Sound.tap(); if (d.place === 'home') return goHome(); placeId = d.place; return openSheet('place'); }
   if (d.advisor) { S.advisor = d.advisor; tipKey = ''; leaveAdvisor(); return save(); }
   if (d.feed) return feed(d.feed);
@@ -489,15 +508,16 @@ function frame(now) {
   if (S.view === 'home' && !S.sleeping && !sheet && !play && !bowl && clock > chatAt) { chatAt = clock + rand(45, 80); chat('home'); }
   if (S.view === 'home') homeFrame(dt); else if (S.view === 'town') { drawTown(clock, S.hot, S.open); const [x, y] = placeXY('home'); shadow(x + 27, y + 25, 13); stand(catSprite('balou', 'sit', clock % 4.3 < .13 ? 'shut' : 'open', Math.floor(clock * 2.5) % 4), x + 27, y + 27); }
   else if (S.view === 'camp') drawCamp(clock, Object.keys(S.boost).length); else if (S.view === 'fly') { if (!sheet) Fly.update(dt); Fly.draw(clock); } else if (S.view === 'dungeon') Below.frame(dt);
-  if (tick > 1) { tick = 0; passTime(); if (S.view === 'home') { if (S.sleeping && S.needs.rest >= 100) wakeUp('Balou slept well!'); hud(); if (!play && !sheet) autoTip(); } if (S.view !== 'fly') save(); }
+  if (tick > 1) { tick = 0; passTime(); if (S.view === 'home') { if (S.sleeping && sheet === 'sleep' && SHEETS.sleep().join() !== sleepShown) drawSheet(); hud(); if (!play && !sheet) autoTip(); } if (S.view !== 'fly') save(); }
 }
 function start(kept) {
   if (booted) return; let raw = kept?.needs ? kept : null; if (!raw) try { raw = JSON.parse(localStorage.getItem(KEY)); } catch {}
   S = load(raw); const away = raw ? (Date.now() - S.at) / HOUR : 0; passTime(); Sound.on = S.sound; wear(); booted = true; if (S.view === 'home') invite(); ui(); const s = spot(); cat.x = s.c; cat.y = s.y1;
   Below.init({ get S() { return S; }, save, toast, ic, undoRun, fill, addXp, putAway, gearOf, dungeonBonus, pickedDepth, findBox, findBoxes, itemPic, measure, speaker: () => S.advisor === 'both' ? S.turn : S.advisor, nextSpeaker() { if (S.advisor === 'both') S.turn = S.turn === 'mickey' ? 'felix' : 'mickey'; }, leave() { Below.hide(); toCamp(); } });
   if (S.trip) goBelow(); if (S.left) { putAway(S.left); delete S.left; }
+  if (S.sleeping && S.view === 'home' && slept()) openSheet('sleep');
   const d = new Date(), today = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-  if (!raw) toast('This is Balou! Stroke him with your finger to say hello.', 5000); else if (S.gift !== today) { S.fish += 25; toast('Balou missed you and saved you 25 gold coins!', 4000); } else if (away > 1) toast('Welcome back! Balou is happy to see you.'); S.gift = today;
+  if (!raw) toast('This is Balou! Stroke him with your finger to say hello.', 5000); else if (S.gift !== today) { S.fish += 25; toast('Balou missed you and saved you 25 gold coins!', 4000); } else if (away > 1 && !S.sleeping) toast('Welcome back! Balou is happy to see you.'); S.gift = today;
   save(); requestAnimationFrame(frame);
   document.fonts?.ready.then(() => { measure(); marks(); Below.resize(); }); addEventListener('resize', () => { measure(); marks(); Below.resize(); });
 }
