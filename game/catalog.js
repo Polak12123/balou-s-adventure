@@ -10,6 +10,7 @@ const RARITY = [
   { name: 'Legendary', color: '#d62828', text: '#b51d1d', cost: [170, 270], pieces: 12, from: 4 },
   { name: 'Godlike', color: '#ff63b8', text: '#c01873', cost: [300, 500], pieces: 20, from: 5 },
 ];
+const PIECE_PRICE = [0, 150, 300, 600, 1200, 0];   // gold coins for one piece, by rarity. 0: not for sale, so godlike pieces can only be found
 const TRADE_UP_TO = 4;   // three pieces of one rarity become one piece of the next, up to legendary. Godlike can only be found.
 // Chance of each rarity, better the further Balou gets. Before luck. The numbers are weights and need not add up to 100.
 const ODDS = [[62, 27, 8, 2.5, .5, .03], [54, 30, 11, 4, 1, .06], [45, 32, 15, 6, 2, .1], [36, 32, 20, 9, 3, .2], [26, 32, 24, 13, 5, .4]];
@@ -129,7 +130,7 @@ const TIPS = {
     mickey: ["Everything looks good. You could go outside now.", "Below, you can go home between rooms. No shame in that.", "Furniture always helps below. Gear only helps if you tap it."] },
   town: { felix: ["Pick a place and FLY! The sparkly one pays double!", "Further means more coins. Go go go!"], mickey: ["The sparkle marks a lucky place. Coins count double there.", "Every 25 gates, a gate is worth one coin more.", "Every place has its own coins. Tap a place to see what they are for."] },
   fly: { felix: ["Flap!"], mickey: ["Small taps."] },
-  flown: { felix: ["AGAIN! AGAIN!", "You were so close! Closer than last time! Probably!", "I would have flown into the first one. On purpose."], mickey: ["Calm taps. It is not a race.", "Look at the next gate, not at Balou.", "Gear first, wallpaper later. That is my advice.", "Pieces from Nine Lives Below take an item to the next rarity."] },
+  flown: { felix: ["AGAIN! AGAIN!", "You were so close! Closer than last time! Probably!", "I would have flown into the first one. On purpose."], mickey: ["Calm taps. It is not a race.", "Look at the next gate, not at Balou.", "Gear first, wallpaper later. That is my advice.", "Missing a piece? Find it in Nine Lives Below, or buy it with gold."] },
   map: { felix: ["That way! It has the best loot.", "Big trouble means big loot. My favourite."], mickey: ["I marked the path I would take.", "A sunny spot heals Balou. Plan for one."] },
   mapHurt: { felix: ["Ouch. Come here, Balou. Let's find a sunny spot first."], mickey: ["Balou is low on courage. If he fails, this loot is gone. Go home or rest."] },
   risk: { felix: ["Go deeper! {b} finds is nice, but the good stuff is below!"], mickey: ["Go home. If he fails, all {b} finds are gone."] },
