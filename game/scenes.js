@@ -1,10 +1,4 @@
 // Draws the three places on the canvas: home, the neighbourhood and the dungeon.
-// Everything uses big pixels: V.w x V.h of them, each V.k device pixels wide.
-const V = { w: 190, h: 400, k: 2, css: 2, top: 60, bot: 340, g: null };
-const put = (c, x, y, flip) => { const g = V.g; if (!flip) return g.drawImage(c, Math.round(x), Math.round(y)); g.save(); g.translate(Math.round(x) + c.width, Math.round(y)); g.scale(-1, 1); g.drawImage(c, 0, 0); g.restore(); };
-const stand = (c, x, y, flip) => put(c, x - c.width / 2, y - c.height, flip);
-const box = (x, y, w, h, c) => { V.g.fillStyle = c; V.g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-const shadow = (x, y, r) => { box(x - r, y - 2, r * 2, 3, '#2b1b2e40'); box(x - r + 3, y - 3, r * 2 - 6, 5, '#2b1b2e40'); };
 
 /* ---------- home ---------- */
 const floorY = () => Math.round(V.top + (V.bot - V.top) * .5);

@@ -23,6 +23,7 @@ The game is a plain web page with no build step. Serve the `game` folder and ope
 | `trip.js` | Rules of Nine Lives Below: cards, opponents, map |
 | `fly.js` | The flying game |
 | `friends.js` | Shadow, a character met in Nine Lives Below |
+| `art.js` | Drawing tools and the look of the game: colour, light, outlines, skies. Rules in `ART.md` |
 | `sprites.js` | All pixel art, drawn by code. Cat colours are in `COATS` |
 | `scenes.js` | Backgrounds for home, the neighbourhood and Nine Lives Below |
 | `game.js` | The save, menus, input and main loop |
