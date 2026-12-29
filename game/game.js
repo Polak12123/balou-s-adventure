@@ -3,21 +3,21 @@
 const $ = id => document.getElementById(id);
 const KEY = 'balou.save', HOUR = 36e5;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rand = (a, b) => a + Math.random() * (b - a);
-const NEEDS = [['food', 'Feed', '#e4574c'], ['fun', 'Play', '#9b59c4'], ['love', 'Cuddle', '#ec4f73'], ['rest', 'Sleep', '#5b70d6']];
+const NEEDS = [['food', 'Feed', '#e4574c'], ['fun', 'Play', '#9b59c4'], ['love', 'Cuddle', '#ec4f73']];
 const FREE = ITEMS.filter(i => i.r < 0).map(i => i.id);
 
 /* ================= the save ================= */
 // fish: gold coins, which pay for anything. It keeps its old name so that older saves still work. purse: the coins of every place. lv: the level of every kind of item.
-const fresh = () => ({ at: Date.now(), fish: 20, xp: 0, needs: { food: 45, fun: 50, love: 45, rest: 90 }, sleeping: false, slept: 0, rested: 0, sound: true, advisor: 'both', turn: 'felix',
+const fresh = () => ({ at: Date.now(), fish: 20, xp: 0, needs: { food: 45, fun: 50, love: 45, rest: 90 }, slept: Date.now(), restFrom: Date.now(), rested: 0, sound: true, advisor: 'both', turn: 'felix',
   have: Object.fromEntries(FREE.map(i => [i, 1])), pieces: {}, seen: {}, sets: [], fresh: [], decor: { wall: 'teal', rug: 'oval', bed: 'cushion', corner: '', plant: '', art: '', toy: 'dragonfly', collar: '', cape: '', boots: '' },
   lv: Object.fromEntries(Object.keys(PATH).map(k => [k, 0])), purse: {}, depth: null, friends: {}, feast: 0, boost: {}, lunch: [], open: 1, ing: {}, full: 0, calm: 0, gift: '', hot: 'garden', best: {}, flights: 0, bosses: 0, view: 'home', trip: null });
 function load(raw) {
   const s = fresh(); if (!raw || typeof raw !== 'object') return s;
   const num = v => Number.isFinite(v) && v >= 0;
-  for (const k of ['at', 'fish', 'xp', 'bosses', 'flights', 'feast', 'full', 'calm', 'slept', 'rested']) if (num(raw[k])) s[k] = raw[k];
-  for (const k of ['sleeping', 'sound']) if (typeof raw[k] === 'boolean') s[k] = raw[k];
+  for (const k of ['at', 'fish', 'xp', 'bosses', 'flights', 'feast', 'full', 'calm', 'rested']) if (num(raw[k])) s[k] = raw[k];
+  for (const k of ['sound']) if (typeof raw[k] === 'boolean') s[k] = raw[k];
   if (typeof raw.gift === 'string') s.gift = raw.gift;
-  if (s.sleeping && !s.slept) s.slept = s.at;
+  s.slept = Math.min(Date.now(), num(raw.slept) && raw.slept || s.at); s.restFrom = Math.min(Date.now(), num(raw.restFrom) ? raw.restFrom : s.slept);
   if (raw.advisor in ADVISORS) s.advisor = raw.advisor;
   for (const k in s.needs) if (num(raw.needs?.[k])) s.needs[k] = Math.min(100, raw.needs[k]);
   for (const i of FINDS) { if (raw.seen?.[i.id]) s.seen[i.id] = 1; if (raw.have?.[i.id] > 0) s.have[i.id] = raw.have[i.id]; if (raw.pieces?.[i.id] > 0) s.pieces[i.id] = raw.pieces[i.id]; }
@@ -54,7 +54,7 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
 function passTime() {
   const now = Date.now(), from = S.at; S.at = now;
   const hungry = Math.max(0, now - Math.max(from, S.full)) / HOUR, others = Math.max(0, now - Math.max(from, S.calm)) / HOUR;   // full: until when he stays full. calm: until when the rest stays up too
-  for (const k in DECAY) S.needs[k] = Math.max(Math.min(S.needs[k], FLOOR), S.needs[k] - DECAY[k] * (k === 'food' ? hungry : others) * (S.sleeping ? .5 : 1));
+  for (const k in DECAY) S.needs[k] = Math.max(Math.min(S.needs[k], FLOOR), S.needs[k] - DECAY[k] * (k === 'food' ? hungry : others));
 }
 const fill = (k, n) => { S.needs[k] = clamp(S.needs[k] + n, 0, 100); };
 const level = () => { let l = 1, x = S.xp, n = 30; while (x >= n) { x -= n; l++; n += 15; } return { l, x, n }; };
@@ -219,8 +219,8 @@ function autoTip(again) {
   if (S.view === 'town') return tip('town', '', again);
   if (S.view === 'camp') return tip('camp', '', again);
   if (S.view === 'dungeon') return;   // below.js does its own talking
-  if (S.sleeping) return tip('sleeping', '', again);
-  const [k, v] = Object.entries(n).filter(q => q[0] !== 'rest').sort((a, b) => a[1] - b[1])[0];
+  if (napping) return tip('sleeping', '', again);
+  const [k, v] = Object.entries(n).filter(q => q[0] in DECAY).sort((a, b) => a[1] - b[1])[0];
   if (S.fresh.length) return tip('fresh', '', again);
   tip(v < 50 ? k : 'ready', '', again);
 }
@@ -274,22 +274,27 @@ function chase(dt) {
   if (p.phase === 'land' && p.t > .5) p.phase = 'chase';
 }
 function endPlay() { if (!play) return; const n = play.caught; play = null; Object.assign(cat, { job: null, busy: false, hop: 0, pose: 'sit' }); toast(n ? `Balou caught it ${n} ${n === 1 ? 'time' : 'times'}!` : 'That was fun!'); ui(); save(); }
-function toBed() {
-  run([walkTo(() => spot().bed, 58), act(() => { S.sleeping = true; S.slept = Date.now(); cat.pose = 'sleep'; Sound.purr(); ui(); save(); openSheet('sleep'); })]);
-}
-const sleptHours = () => clamp((Date.now() - S.slept) / HOUR, 0, SLEEP.hours), slept = () => sleptHours() >= SLEEP.hours;
+// Balou naps in his bed for a few minutes in every hour. It is only for show: it changes nothing, and anything you do with him gets him up.
+let napping = false, napDone = 0;
+const napSlot = () => { const n = Math.floor(Date.now() / HOUR), m = Date.now() / 60000 % 60, from = 4 + rnd(n % 9973) * 48; return m >= from && m < from + 6 ? n : 0; };
+const napNow = () => { const n = napSlot(); return n && n !== napDone; };
+function goNap() { run([walkTo(() => spot().bed, 40), act(() => { napping = true; Sound.purr(); autoTip(); })], false); }
+function getUp() { if (!napping) return; napping = false; napDone = napSlot() || napDone; cat.y = Math.max(spot().y0, spot().bed[1] + 34); Object.assign(cat, { job: null, busy: false, pose: 'sit' }); idleAt = clock + 2; tipKey = ''; }
+/* ---------- the bed: rewards for the time away ---------- */
+const since = t => clamp((Date.now() - t) / HOUR, 0, SLEEP.hours), sleptHours = () => since(S.slept), slept = () => sleptHours() >= SLEEP.hours, restReady = () => !S.rested && since(S.restFrom) >= SLEEP.hours;
 const timeText = h => { const m = Math.max(1, Math.ceil(h * 60 - .01)), a = Math.floor(m / 60), b = m % 60; return [a && `${a} ${a === 1 ? 'hour' : 'hours'}`, b && `${b} ${b === 1 ? 'minute' : 'minutes'}`].filter(Boolean).join(' and '); };
 // What he dreamt of so far: ingredients from the places that are open, the common ones most often. The same moment always gives the same dreams.
 function dreams() {
   const got = {}, n = Math.floor(dreamCount(S.lv.bed) * sleptHours() / SLEEP.hours), key = Math.floor(S.slept / 1000) % 9973;
   for (let i = 0; i < n; i++) { const p = ORDER[Math.floor(rnd(key, i) ** 1.6 * S.open)]; got[p] = (got[p] || 0) + 1; } return got;
 }
-// Waking up collects everything he has dreamt so far.
+// He can collect at any time. The boost for the next run fills up on its own clock, so collecting early costs nothing.
 function collectSleep() {
-  if (!S.sleeping) return closeSheet(); const got = dreams(), full = slept(), list = ORDER.filter(p => got[p]); for (const p of list) S.ing[p] = (S.ing[p] || 0) + got[p]; if (full) { S.rested = 1; addXp(8); Sound.good(); } closeSheet();
-  wakeUp(full ? 'Good morning! Balou is well rested for his next run.' : list.length ? 'Balou woke up and remembers his dreams.' : 'Balou woke up. He had no time to dream yet.');
+  const got = dreams(), list = ORDER.filter(p => got[p]), rest = restReady(); if (!list.length && !rest) return closeSheet(); for (const p of list) S.ing[p] = (S.ing[p] || 0) + got[p];
+  if (list.length) S.slept = Date.now(); if (rest) { S.rested = 1; S.restFrom = Date.now(); addXp(8); } Sound.good(); closeSheet(); toast(`${list.length ? `Balou got ${Object.values(got).reduce((a, b) => a + b)} ingredients.` : ''}${rest ? ' He is well rested for his next run!' : ''}`.trim(), 3500); ui(); save();
 }
-function wakeUp(t) { S.sleeping = false; S.slept = 0; cat.y = Math.max(spot().y0, spot().bed[1] + 34); Object.assign(cat, { job: null, busy: false, pose: 'sit' }); idleAt = clock + 2; Sound.meow(); toast(t); ui(); save(); }
+const bedTag = () => slept() ? `${ic('rest')}Collect!` : `${ic('rest')}${sleptHours() > SLEEP.hours - 1 ? `${Math.max(1, Math.ceil((SLEEP.hours - sleptHours()) * 60))} min` : `${Math.ceil(SLEEP.hours - sleptHours())} h`}`;
+const onBed = p => { const [x, y] = spot().bed, w = itemSprite(S.decor.bed); return Math.abs(p[0] - x) < w.width / 2 + 3 && p[1] > y + 6 - Math.max(24, w.height) && p[1] < y + 14; };
 
 /* ================= top and bottom of the screen ================= */
 function hud() {
@@ -297,18 +302,18 @@ function hud() {
   if (S.view === 'fly') { const w = Fly.s; $('hud').innerHTML = `<div class="me gates"><b>${w.n}</b><small>${Fly.worth() > 1 ? `${Fly.worth()} coins a gate` : 'Best: ' + (S.best[w.place] || 0)}</small></div>${chip('ing-' + w.place, w.food)}${chip('coin-' + w.place, w.got)}`; return; }
   const l = level();
   $('hud').innerHTML = `<div class="me"><b>Balou</b>${bar(l.x, l.n, `Friend level ${l.l}`, '#d98a00')}</div><button class="chip" data-do="sound" aria-label="Sound ${S.sound ? 'on' : 'off'}">${ic(S.sound ? 'on' : 'off')}</button>${chip('coin', S.fish, 'aria-label="Coins"')}`;
-  for (const [k] of NEEDS) { const b = $('n-' + k); if (b && k !== 'rest') { b.querySelector('i').style.width = S.needs[k] + '%'; b.classList.toggle('low', S.needs[k] < 30 && !S.sleeping); b.setAttribute('aria-label', `${b.innerText.trim()}, ${Math.round(S.needs[k])} percent`); } }
-  const zz = $('zz'); if (zz) { const t = slept() ? 'Collect the sleep rewards' : `Sleeping: ${timeText(SLEEP.hours - sleptHours())} left`; if (zz.textContent !== t) zz.textContent = t; zz.classList.toggle('go', slept()); }
-  const care = $('n-care'); if (care) { const [k, , c] = NEEDS.slice(0, 3).reduce((a, b) => S.needs[b[0]] < S.needs[a[0]] ? b : a), i = care.querySelector('i'); i.style.width = S.needs[k] + '%'; care.querySelector('.bar').style.setProperty('--c', c); care.classList.toggle('low', S.needs[k] < 30 && !S.sleeping); }   // Care shows what he needs most
+  for (const [k] of NEEDS) { const b = $('n-' + k); if (b) { b.querySelector('i').style.width = S.needs[k] + '%'; b.classList.toggle('low', S.needs[k] < 30); b.setAttribute('aria-label', `${b.innerText.trim()}, ${Math.round(S.needs[k])} percent`); } }
+  const bed = $('bedtag'); if (bed && bed.dataset.t !== bedTag()) { bed.dataset.t = bed.innerHTML = bedTag(); bed.classList.toggle('full', slept()); }
+  const care = $('n-care'); if (care) { const [k, , c] = NEEDS.reduce((a, b) => S.needs[b[0]] < S.needs[a[0]] ? b : a), i = care.querySelector('i'); i.style.width = S.needs[k] + '%'; care.querySelector('.bar').style.setProperty('--c', c); care.classList.toggle('low', S.needs[k] < 30); }   // Care shows what he needs most
 }
-// Feed, play, cuddle and sleep: they pop up above the bar.
-function openCare(on) { const c = $('care'); if (!c) return; c.classList.toggle('open', on); c.inert = !on; if (!S.sleeping) $('n-care').setAttribute('aria-expanded', on); }
+// Feed, play and cuddle: they pop up above the bar.
+function openCare(on) { const c = $('care'); if (!c) return; c.classList.toggle('open', on); c.inert = !on; $('n-care').setAttribute('aria-expanded', on); }
 const careOpen = () => !!$('care')?.classList.contains('open');
 function dock() {
   $('stage').classList.toggle('fly', S.view === 'fly'); $('stage').classList.toggle('in-dungeon', S.view === 'dungeon');
   const d = $('dock');
   if (S.view === 'home') d.innerHTML = play ? '<button class="btn go wide" id="stop" data-do="stop">Stop playing</button>'
-    : `${S.sleeping ? '<button class="btn wide" id="zz" data-do="rest"></button>' : '<button class="btn go wide" data-do="town">Go outside</button>'}<div class="needs"><div id="care" class="care" inert>${NEEDS.map(([k, n, c]) => `<button id="n-${k}" data-do="${k}">${ic(k)}${k === 'rest' ? '<i></i>' : bar(0, 100, '', c)}<span>${n}</span></button>`).join('')}</div>${S.sleeping ? `<button data-do="rest">${ic('rest')}<i></i><span>Sleep</span></button>` : `<button id="n-care" data-do="care" aria-expanded="false">${ic('care')}${bar(0, 100, '')}<span>Care</span></button>`}<button data-do="cave">${ic('cave')}<i></i><span>9 Lives</span></button><button data-do="room">${ic('room')}<i></i><span>Room</span></button><button data-do="book">${ic('book')}<i></i><span>Finds</span></button><button data-do="shop">${ic('shop')}<i></i><span>Shop</span></button></div>`;
+    : `<button class="btn go wide" data-do="town">Go outside</button><div class="needs"><div id="care" class="care" inert>${NEEDS.map(([k, n, c]) => `<button id="n-${k}" data-do="${k}">${ic(k)}${bar(0, 100, '', c)}<span>${n}</span></button>`).join('')}</div><button id="n-care" data-do="care" aria-expanded="false">${ic('care')}${bar(0, 100, '')}<span>Care</span></button><button data-do="cave">${ic('cave')}<i></i><span>9 Lives</span></button><button data-do="room">${ic('room')}<i></i><span>Room</span></button><button data-do="book">${ic('book')}<i></i><span>Finds</span></button><button data-do="shop">${ic('shop')}<i></i><span>Shop</span></button></div>`;
   else if (S.view === 'town') d.innerHTML = `<div class="turn"><button class="btn go" data-do="shop" style="flex:2">Shop</button><button class="btn" data-do="home" style="flex:1">Home</button></div>`;
   else if (S.view === 'camp') d.innerHTML = '<button class="btn go wide" data-do="dive">Enter Nine Lives Below</button><div class="turn"><button class="btn" data-do="stall" style="flex:1">Boosts</button><button class="btn" data-do="home" style="flex:1">Home</button></div>';
   else d.innerHTML = '';
@@ -325,7 +330,8 @@ function ui() { hud(); dock(); autoTip(); hud(); measure(); marks(); }
 
 function marks() {
   const m = $('marks');
-  if (S.view === 'town') m.innerHTML = Object.entries(PLACES).map(([id, p]) => { const [x, y] = placeXY(id); return `<button class="place ${id === S.hot ? 'hot' : ''} ${id}" data-place="${id}" style="left:${x * V.css}px;top:${y * V.css}px;height:${(V.bot - V.top) * V.css * .25}px"><span ${p.fly ? rar(rank(id)) : ''}>${p.name}${p.fly ? isOpen(id) ? `<i>${ic('ing-' + id)}${S.ing[id] || 0}</i>` : '<i>Locked</i>' : ''}</span></button>`; }).join('');
+  if (S.view === 'home') { const [x, y] = spot().bed; m.innerHTML = play ? '' : `<button id="bedtag" data-do="bed" aria-label="Balou's bed: rewards for the time away" style="left:${x * V.css}px;top:${(y + 2 - Math.max(38, itemSprite(S.decor.bed).height)) * V.css}px"></button>`; hud(); }
+  else if (S.view === 'town') m.innerHTML = Object.entries(PLACES).map(([id, p]) => { const [x, y] = placeXY(id); return `<button class="place ${id === S.hot ? 'hot' : ''} ${id}" data-place="${id}" style="left:${x * V.css}px;top:${y * V.css}px;height:${(V.bot - V.top) * V.css * .25}px"><span ${p.fly ? rar(rank(id)) : ''}>${p.name}${p.fly ? isOpen(id) ? `<i>${ic('ing-' + id)}${S.ing[id] || 0}</i>` : '<i>Locked</i>' : ''}</span></button>`; }).join('');
   else if (S.view === 'camp') m.innerHTML = campSpots().map(([act, name, x, y, w, h]) => `<button class="spot" data-do="${act}" aria-label="${name}" style="left:${x * V.css}px;top:${y * V.css}px;width:${w * V.css}px;height:${h * V.css}px"></button>`).join('');
   else m.innerHTML = '';
 }
@@ -336,9 +342,9 @@ function openSheet(kind, must = false) { if (!$('stage').classList.contains('ope
 function closeSheet() { if (!sheet) return; sheet = null; $('stage').classList.remove('open', 'must'); $('sheet').inert = true; if (opener?.isConnected) opener.focus({ preventScroll: true }); }
 const SHEETS = {
   sleep: () => {
-    if (!S.sleeping) return ['Sleep', '']; const h = sleptHours(), full = slept(), got = dreams(), list = ORDER.filter(p => got[p]), all = dreamCount(S.lv.bed), rest = `<p><b>Well rested:</b> ${bonusText(restedBonus(S.lv.bed))} on his next run in Nine Lives Below.</p>`, bag = list.length ? `<div class="purse">${list.map(p => `<span title="${INGREDIENT[p][0]}">${ic('ing-' + p)}+${got[p]}</span>`).join('')}</div>` : '';
-    if (full) return ['Good morning!', `<p>Balou slept wonderfully. He dreamt of food, of course:</p>${bag}${rest}<button class="btn go wide" data-do="collect">Collect</button>`];
-    return ['Sweet dreams, Balou', `<p class="come">Come back in <b>${timeText(SLEEP.hours - h)}</b> to collect the sleep rewards.</p>${bar(h, SLEEP.hours, '', '#5b70d6')}<p style="margin-top:12px">You can close the app, he sleeps on. After ${SLEEP.hours} hours he brings you <b>${all} ingredients</b> from his dreams. A better bed gives more.</p>${rest}${bag ? `<div class="shead"><b>Dreams so far</b></div>${bag}` : ''}<button class="btn go wide" data-do="asleep">Good night</button><button class="btn wide" data-do="collect">Wake him up</button><p class="small">${bag ? 'If you wake him now he keeps the dreams so far, but he is not well rested.' : 'You can wake him whenever you like.'}</p>`];
+    const h = sleptHours(), full = slept(), got = dreams(), list = ORDER.filter(p => got[p]), ready = restReady(), left = SLEEP.hours - since(S.restFrom);
+    return ["Balou's bed", `${full ? '<p class="come"><b>The rewards are ready!</b></p>' : `<p class="come">Come back in <b>${timeText(SLEEP.hours - h)}</b> to collect all the rewards.</p>`}${bar(h, SLEEP.hours, '', '#5b70d6')}<p style="margin-top:12px">While you are away, Balou dreams of food. In ${SLEEP.hours} hours he dreams up <b>${dreamCount(S.lv.bed)} ingredients</b>, and a better bed gives more. It goes on when the app is closed.</p><div class="shead"><b>Dreams so far</b></div>${list.length ? `<div class="purse">${list.map(p => `<span title="${INGREDIENT[p][0]}">${ic('ing-' + p)}+${got[p]}</span>`).join('')}</div>` : '<p>Nothing yet.</p>'}
+      <p><b>Well rested:</b> ${bonusText(restedBonus(S.lv.bed))} on the next run in Nine Lives Below. ${S.rested ? 'Active!' : ready ? 'Ready!' : `Ready in ${timeText(left)}.`}</p><button class="btn ${list.length || ready ? 'go' : ''} wide" data-do="collect" ${list.length || ready ? '' : 'disabled'}>Collect</button>${!full && list.length ? '<p class="small">You can also collect now. The dreams start again after that.</p>' : ''}`];
   },
   stall: () => ["Mickey and Felix's stall", `<p>Help for the next run. Everything works once, and he can take one of each. They only take gold.</p>${purseRow([''])}<div class="grid">${Object.keys(BOOSTS).map(id => `<button class="box ${S.boost[id] ? 'packed' : ''}" data-boost="${id}"><span class="im">${boostPic(id)}</span>${BOOSTS[id].name}<small>${cap(boostText(id))}</small>${S.boost[id] ? '<span><b>Packed!</b></span>' : priceTag(boostPrice(id, pickedDepth()))}</button>`).join('')}</div><button class="btn go wide" data-do="dive">Ready to go in</button>`],
   dive: () => {
@@ -419,26 +425,25 @@ const DO = {
   testpieces() { testStart(); for (const l of Object.values(PATH).flat()) if (ITEM[l[0]].r > 0 && !S.have[l[0]]) S.pieces[l[0]] = need(l[0]); S.open = ORDER.length; for (const p of ORDER) S.ing[p] = (S.ing[p] || 0) + 99; ui(); testDone('All the pieces, every place, and 99 of every ingredient.'); },
   testback() { const old = aside(); if (!old) return; try { S = load(JSON.parse(old)); localStorage.removeItem(ASIDE); } catch { return; } S.at = Date.now(); S.view = 'town'; wear(); ui(); testDone('Your real save is back.'); },
   sound() { S.sound = Sound.on = !S.sound; Sound.tap(); hud(); save(); }, stop: () => endPlay(), home: goHome,
-  food: () => !bowl && openSheet('feed'), fun: startPlay, love: () => run([walkTo(() => spot().front, 62), act(() => toast('Stroke Balou with your finger.')), wait(9)]), rest: toBed,
+  food: () => !bowl && openSheet('feed'), fun: startPlay, love: () => run([walkTo(() => spot().front, 62), act(() => toast('Stroke Balou with your finger.')), wait(9)]),
   room() { if (S.fresh.length) { const i = ITEM[S.fresh.at(-1)]; if (i.slot !== 'food') tab = i.slot; S.fresh = []; } openSheet('room'); }, book: () => openSheet('book'),
   gear() { tab = 'collar'; openSheet('room'); }, trade() { offer = []; openSheet('trade'); },
   dotrade() { if (offer.length < 3) return; const r = ITEM[offer[0]].r + 1; offer.forEach(takeOne); offer = []; traded = pickItem(r, S); justMade = addPiece(traded); addXp(3); Sound.good(); save(); openSheet('traded'); },
   town() { closeSheet(); talk = []; if (bowl) return; Object.assign(cat, { job: null, busy: false }); S.view = 'town'; ui(); save(); },
   fly() { closeSheet(); Fly.start(placeId, placeId === S.hot); if (S.view !== 'fly') fill('fun', 6); S.view = 'fly'; talk = []; $('toast').classList.remove('show'); dock(); hud(); measure(); Fly.start(placeId, placeId === S.hot); ui(); save(); },
-  unlock, collect: collectSleep, asleep: closeSheet, cave: goCave, stall: () => openSheet('stall'), dive: () => openSheet('dive'), startrun: startRun,
+  unlock, collect: collectSleep, bed: () => openSheet('sleep'), cave: goCave, stall: () => openSheet('stall'), dive: () => openSheet('dive'), startrun: startRun,
   shallower() { S.depth = Math.max(0, pickedDepth() - 1); Sound.tap(); drawSheet(); }, deeper() { S.depth = Math.min(S.bosses, DEPTH.max, pickedDepth() + 1); Sound.tap(); drawSheet(); },
   kitchen() { if (S.view === 'fly') { S.view = 'town'; ui(); } openSheet('feed'); },
   shop() { if (S.view === 'fly') { S.view = 'town'; ui(); } openSheet('store'); },
 };
-const IN_HOME = ['food', 'fun', 'love', 'rest'];
+const IN_HOME = ['food', 'fun', 'love'];
 $('stage').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled || !booted) return; const d = b.dataset; if (b.closest('#below')) return; Sound.wake();
   if (b.id === 'close') { return closeSheet(); }
   if (b.id === 'who') { if (S.view === 'fly') return; return sheet === 'advisor' ? leaveAdvisor() : openSheet('advisor'); }
   if (b.id === 'say') { if (talk.length) return nextLine(); Sound.tap(); autoTip(true); return; }
   if (d.do !== 'care' && careOpen()) openCare(false);
-  if (d.do) { if (S.view === 'home' && S.sleeping && [...IN_HOME, 'town', 'cave', 'kitchen'].includes(d.do)) return openSheet('sleep');
-    if (IN_HOME.includes(d.do) && S.view === 'home') { if (bowl) return toast('Balou is having dinner.'); } return DO[d.do]?.(); }
+  if (d.do) { if ([...IN_HOME, 'town', 'cave'].includes(d.do)) getUp(); if (IN_HOME.includes(d.do) && S.view === 'home') { if (bowl) return toast('Balou is having dinner.'); } return DO[d.do]?.(); }
   if (d.place) { Sound.tap(); if (d.place === 'home') return goHome(); placeId = d.place; return openSheet('place'); }
   if (d.advisor) { S.advisor = d.advisor; tipKey = ''; leaveAdvisor(); return save(); }
   if (d.feed) return feed(d.feed);
@@ -462,9 +467,9 @@ scene.addEventListener('pointerdown', e => {
   if (S.view === 'fly') return sheet ? undefined : Fly.tap();
   if (careOpen()) return openCare(false);
   if (sheet && !$('stage').classList.contains('must')) return closeSheet();
-  if (S.view === 'home' && guest && !play && !S.sleeping) { const [x, y] = guestAt(); if (Math.abs(p[0] - x) < 28 && p[1] < y + 6 && p[1] > y - 60 && Math.hypot(p[0] - cat.x, p[1] - cat.y + 25) > 30) return greet(); }
+  if (S.view === 'home' && guest && !play && !napping) { const [x, y] = guestAt(); if (Math.abs(p[0] - x) < 28 && p[1] < y + 6 && p[1] > y - 60 && Math.hypot(p[0] - cat.x, p[1] - cat.y + 25) > 30) return greet(); }
   if (S.view !== 'home') return; scene.setPointerCapture(e.pointerId); last = p;
-  if (play) { play.held = true; moveToy(p); } else if (S.sleeping) toast('Shh, Balou is sleeping.'); else pet(p, 12);
+  if (play) { play.held = true; moveToy(p); } else if (onBed(p) && (napping || cat.pose === 'walk' || Math.abs(p[0] - cat.x) > 20 || p[1] < cat.y - 52)) { last = null; Sound.tap(); openSheet('sleep'); } else pet(p, 12);
 });
 scene.addEventListener('pointermove', e => { if (!last) return; const p = point(e); if (play) moveToy(p); else if (S.view === 'home') pet(p, Math.hypot(p[0] - last[0], p[1] - last[1])); last = p; });
 for (const n of ['pointerup', 'pointercancel']) scene.addEventListener(n, () => { last = null; if (play) play.held = false; });
@@ -490,34 +495,33 @@ const wear = () => GEAR.forEach(k => { WORN[k] = S.decor[k]; });
 let prev = 0, tick = 0, popAt = 0;
 function idle() { if (clock < idleAt || last) return; idleAt = clock + rand(6, 11); if (Math.random() < .7) { const s = spot(), to = [rand(34, V.w - 34), rand(s.y0, s.y1)]; run([walkTo(to, 30)], false); } }
 function homeFrame(dt) {
-  if (cat.job) { if (cat.job[0]?.(dt)) cat.job?.shift(); if (cat.job && !cat.job.length) { cat.job = null; cat.busy = false; } } else if (S.sleeping) { [cat.x, cat.y] = spot().bed; cat.y -= lie(S.decor.bed)[0]; cat.pose = 'sleep'; } else if (!sheet) idle();
+  if (cat.job) { if (cat.job[0]?.(dt)) cat.job?.shift(); if (cat.job && !cat.job.length) { cat.job = null; cat.busy = false; } } else if (napping) { if (!napNow()) getUp(); else { [cat.x, cat.y] = spot().bed; cat.y -= lie(S.decor.bed)[0]; cat.pose = 'sleep'; } } else if (!sheet && !play && !bowl && napNow()) goNap(); else if (!sheet) idle();
   drawHome(S.decor, clock); if (guest) { const [x, y] = guestAt(), g = friendSprite(guest.id, Math.floor(clock * 2) % 2); shadow(x, y - 1, g.width / 3); stand(g, x, y + 2); }
   const flip = cat.dir < 0 && !['sit', 'sleep'].includes(cat.pose), blink = clock % 4.3 < .13, eyes = clock < happyUntil ? 'happy' : blink ? 'shut' : 'open';
   const f = cat.pose === 'walk' ? Math.floor(clock * 8) % 4 : cat.pose === 'eat' ? Math.floor(clock * 6) % 2 : cat.pose === 'sleep' ? Math.floor(clock) % 2 : cat.pose === 'sit' ? Math.floor(clock * 2.5) % 4 : Math.floor(clock * 8) % 2;
-  if (cat.pose !== 'sleep') shadow(cat.x, cat.y - 1, 15); stand(catSprite('balou', cat.pose, eyes, f), cat.x, cat.y + 1 - cat.hop, flip); if (S.sleeping && !cat.job) drawBedFront(S.decor.bed); drawBowl(bowl);
+  if (cat.pose !== 'sleep') shadow(cat.x, cat.y - 1, 15); stand(catSprite('balou', cat.pose, eyes, f), cat.x, cat.y + 1 - cat.hop, flip); if (napping && !cat.job) drawBedFront(S.decor.bed); drawBowl(bowl);
   if (play) { const s = itemSprite(S.decor.toy), y = play.y + Math.sin(clock * 6) * 2; const tx = play.hx + 26, ty = play.hy - 62, y0 = y - s.height / 2;
     for (let i = 0; i <= 40; i++) { const u = i / 40; box(play.x + (tx - play.x) * u, y0 + (ty - y0) * u + Math.sin(u * Math.PI) * 9, 1, 2, '#dfe3ea'); }
     for (let i = -2; i < 46; i++) { box(tx + i * .8 - 1, ty + i * 1.5 - 1, 5, 4, INK); } for (let i = 0; i < 44; i++) box(tx + i * .8, ty + i * 1.5, 3, 2, ['#ffb3d1', '#ffe28a', '#a8e6a3', '#9fd3f5'][Math.floor(i / 11)]);
     put(s, play.x - s.width / 2, y - s.height / 2); }
-  if (S.sleeping) { box(0, 0, V.w, V.h, '#101a4590'); if (clock > popAt) { popAt = clock + 1.8; popUp('sleep', cat.x + 12, cat.y - 34); } }
+  if (napping && clock > popAt) { popAt = clock + 1.8; popUp('sleep', cat.x + 12, cat.y - 34); }
   for (const p of pops) { p.t += dt; stand(icon(p.id), p.x + Math.round(Math.sin(p.t * 5) * 2), p.y - p.t * 22); } pops = pops.filter(p => p.t < 1.3);
 }
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now; clock += dt; tick += dt; if (!V.g) return;
   if (talk.length && clock > talkT) nextLine();
-  if (S.view === 'home' && !S.sleeping && !sheet && !play && !bowl && clock > chatAt) { chatAt = clock + rand(45, 80); chat('home'); }
+  if (S.view === 'home' && !napping && !sheet && !play && !bowl && clock > chatAt) { chatAt = clock + rand(45, 80); chat('home'); }
   if (S.view === 'home') homeFrame(dt); else if (S.view === 'town') { drawTown(clock, S.hot, S.open); const [x, y] = placeXY('home'); shadow(x + 27, y + 25, 13); stand(catSprite('balou', 'sit', clock % 4.3 < .13 ? 'shut' : 'open', Math.floor(clock * 2.5) % 4), x + 27, y + 27); }
   else if (S.view === 'camp') drawCamp(clock, Object.keys(S.boost).length); else if (S.view === 'fly') { if (!sheet) Fly.update(dt); Fly.draw(clock); } else if (S.view === 'dungeon') Below.frame(dt);
-  if (tick > 1) { tick = 0; passTime(); if (S.view === 'home') { if (S.sleeping && sheet === 'sleep' && SHEETS.sleep().join() !== sleepShown) drawSheet(); hud(); if (!play && !sheet) autoTip(); } if (S.view !== 'fly') save(); }
+  if (tick > 1) { tick = 0; passTime(); if (S.view === 'home') { if (sheet === 'sleep' && SHEETS.sleep().join() !== sleepShown) drawSheet(); hud(); if (!play && !sheet) autoTip(); } if (S.view !== 'fly') save(); }
 }
 function start(kept) {
   if (booted) return; let raw = kept?.needs ? kept : null; if (!raw) try { raw = JSON.parse(localStorage.getItem(KEY)); } catch {}
   S = load(raw); const away = raw ? (Date.now() - S.at) / HOUR : 0; passTime(); Sound.on = S.sound; wear(); booted = true; if (S.view === 'home') invite(); ui(); const s = spot(); cat.x = s.c; cat.y = s.y1;
   Below.init({ get S() { return S; }, save, toast, ic, undoRun, fill, addXp, putAway, gearOf, dungeonBonus, pickedDepth, findBox, findBoxes, itemPic, measure, speaker: () => S.advisor === 'both' ? S.turn : S.advisor, nextSpeaker() { if (S.advisor === 'both') S.turn = S.turn === 'mickey' ? 'felix' : 'mickey'; }, leave() { Below.hide(); toCamp(); } });
   if (S.trip) goBelow(); if (S.left) { putAway(S.left); delete S.left; }
-  if (S.sleeping && S.view === 'home' && slept()) openSheet('sleep');
   const d = new Date(), today = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-  if (!raw) toast('This is Balou! Stroke him with your finger to say hello.', 5000); else if (S.gift !== today) { S.fish += 25; toast('Balou missed you and saved you 25 gold coins!', 4000); } else if (away > 1 && !S.sleeping) toast('Welcome back! Balou is happy to see you.'); S.gift = today;
+  if (!raw) toast('This is Balou! Stroke him with your finger to say hello.', 5000); else if (S.gift !== today) { S.fish += 25; toast('Balou missed you and saved you 25 gold coins!', 4000); } else if (away > 1) toast('Welcome back! Balou is happy to see you.'); S.gift = today;
   save(); requestAnimationFrame(frame);
   document.fonts?.ready.then(() => { measure(); marks(); Below.resize(); }); addEventListener('resize', () => { measure(); marks(); Below.resize(); });
 }

@@ -102,7 +102,7 @@ const foodPower = i => ({ food: 25 + (i.r + 1) * 15, love: (i.r + 1) * 6 });
 
 // Points lost per hour at home. Needs stop at FLOOR: Balou can get grumpy but never sick.
 const DECAY = { food: 12, fun: 11, love: 8 };
-// Sleep only gives and never takes. After this many hours he has all his dreams, and he is well rested for the next run in Nine Lives Below.
+// The bed: rewards for the time away. After this many hours all the dreams are there, and he is well rested for the next run in Nine Lives Below.
 const SLEEP = { hours: 8, dreams: 12, bed: 3 };   // ingredients for a whole sleep, and how many more for every 100 levels of the bed
 const dreamCount = bed => SLEEP.dreams + Math.floor(bed / 100 * SLEEP.bed);
 const restedBonus = bed => ({ hp: 10 + 3 * Math.max(0, tierOf(bed)), draw: 1 });
@@ -154,7 +154,7 @@ const boostPrice = (id, depth) => Math.round(BOOSTS[id].price * (1 + DEPTH.coins
 // Advice. Mickey is the wise eldest: dry, sensible, and secretly a big cuddler. Felix is bouncy and brave (placeholder). {b} is filled in by the game.
 const ADVISORS = { mickey: 'Mickey', felix: 'Felix' };
 const TIPS = {
-  sleeping: { felix: ["Shh. Can I curl up next to him?", "He's dreaming about food! I can tell by the drool!"], mickey: ["Let him sleep. I'll lie down next to him. For warmth, of course.", "You can close the app. We'll watch him.", "The better the bed, the better the dreams."] },
+  sleeping: { felix: ["Shh. Can I curl up next to him?", "He's dreaming about food! I can tell by the drool!"], mickey: ["Let him sleep. I'll lie down next to him. For warmth, of course.", "The bed keeps his dreams. Tap it now and then.", "The better the bed, the better the dreams."] },
   food: { felix: ["His tummy is louder than a dog! Fill that bowl, then we play."], mickey: ["Feed him, or we'll never hear the end of it. Above 60 food he gets 5 extra health below.", "Cook him a proper dinner. He fights better on a full stomach, and complains less.", "Kibble lasts half an hour. If that. Fly for ingredients and cook something."] },
   love: { felix: ["Cuddle time! Behind the ears, that's the best spot. Then do me!"], mickey: ["A cuddle helps. Above 60 love he gets 5 extra health below. I'm next, by the way."] },
   fun: { felix: ["Play play play! Wave a toy, hold it still, then BAM!"], mickey: ["Play with him. Above 60 play he gets 5 extra health below, and I get some peace."] },
