@@ -37,7 +37,7 @@ const Fly = {
     const s = this.s, g = this.floor(), cx = this.catX(); drawPlace(s.place, s.x * .8, g, t);
     for (const o of s.gates) { const m = this.mid(o); this.column(s.place, o.x, -4, m - o.gap / 2, false); this.column(s.place, o.x, m + o.gap / 2, g + 2, true); }
     for (const c of s.coins) this.coin(c.x, c.o ? this.mid(c.o) : c.y, t);
-    const f = s.over ? 1 : s.flap > .11 ? 2 : s.flap > 0 ? 1 : 0; const sp = flySprite(f, s.over ? 'shut' : s.flap > 0 ? 'happy' : 'open'); put(sp, cx - 26, s.y - 21);
+    const f = s.over ? 1 : s.flap > .11 ? 2 : s.flap > 0 ? 1 : 0; const sp = flySprite(f, s.over ? 'shut' : s.flap > 0 ? 'happy' : 'open'); put(sp, cx - 28, s.y - 25);
     if (s.over) for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; box(cx + 8 + Math.cos(a) * 15, s.y - 22 + Math.sin(a) * 4, 3, 3, '#ffc93c'); }
     for (const p of s.pops) this.coin(p.x, p.y - p.t * 26, 0);
     if (!s.on) { const y = s.y + 38 + Math.floor(t * 3) % 2 * 2; box(cx - 7, y, 14, 16, INK); box(cx - 6, y + 1, 12, 14, '#fff6e4'); box(cx - 1, y + 3, 2, 5, INK); for (let i = 0; i < 5; i++) box(cx - i, y - 9 + i, i * 2 + 1, 1, '#fff'); }
