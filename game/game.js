@@ -8,7 +8,7 @@ const FREE = ITEMS.filter(i => i.r < 0).map(i => i.id);
 
 /* ================= the save ================= */
 // fish: gold, the only money. It comes from Nine Lives Below and keeps its old name so that older saves still work. lv: the level of every kind of item.
-const fresh = () => ({ at: Date.now(), fish: 20, xp: 0, needs: { food: 45, fun: 50, love: 45, rest: 90 }, slept: Date.now(), restFrom: Date.now(), rested: 0, sound: true, advisor: 'both', turn: 'felix',
+const fresh = () => ({ at: Date.now(), fish: 20, xp: 0, needs: { food: 45, fun: 50, love: 45, rest: 90 }, slept: Date.now(), rested: 0, sound: true, advisor: 'both', turn: 'felix',
   have: Object.fromEntries(FREE.map(i => [i, 1])), pieces: {}, seen: {}, sets: [], fresh: [], decor: { wall: 'teal', rug: 'oval', bed: 'cushion', corner: '', plant: '', art: '', toy: 'dragonfly', collar: '', cape: '', boots: '' },
   lv: Object.fromEntries(Object.keys(PATH).map(k => [k, 0])), depth: null, friends: {}, feast: 0, boost: {}, lunch: [], open: 1, ing: {}, full: 0, calm: 0, gift: '', hot: 'garden', best: {}, flights: 0, bosses: 0, view: 'home', trip: null });
 function load(raw) {
@@ -17,7 +17,7 @@ function load(raw) {
   for (const k of ['at', 'fish', 'xp', 'bosses', 'flights', 'feast', 'full', 'calm', 'rested']) if (num(raw[k])) s[k] = raw[k];
   for (const k of ['sound']) if (typeof raw[k] === 'boolean') s[k] = raw[k];
   if (typeof raw.gift === 'string') s.gift = raw.gift;
-  s.slept = Math.min(Date.now(), num(raw.slept) && raw.slept || s.at); s.restFrom = Math.min(Date.now(), num(raw.restFrom) ? raw.restFrom : s.slept);
+  s.slept = Math.min(Date.now(), num(raw.slept) && raw.slept || s.at); s.rested = Math.min(3, num(raw.restFrom) && s.rested ? 2 : s.rested);
   if (raw.advisor in ADVISORS) s.advisor = raw.advisor;
   for (const k in s.needs) if (num(raw.needs?.[k])) s.needs[k] = Math.min(100, raw.needs[k]);
   for (const i of FINDS) { if (raw.seen?.[i.id]) s.seen[i.id] = 1; if (raw.have?.[i.id] > 0) s.have[i.id] = raw.have[i.id]; if (raw.pieces?.[i.id] > 0) s.pieces[i.id] = raw.pieces[i.id]; }
@@ -141,7 +141,7 @@ const gearOf = s => GEAR.map(k => gearPower(k, s.lv[k], owned(k, s))).filter(Boo
 const specialBonus = slot => { const b = {}; for (const id of owned(slot)) addBonus(b, SPECIAL[id]?.[1]?.(grown(id, S.lv[slot])) || BONUS[id] || {}); return b; };
 function dungeonBonus() {
   const b = {}; for (const k in PATH) { addBonus(b, levelBonus(k, S.lv[k])); addBonus(b, specialBonus(k)); }
-  addBonus(b, { hp: (S.needs.food >= 60 ? 5 : 0) + (S.needs.love >= 60 ? 5 : 0) + (S.needs.fun >= 60 ? 5 : 0) + 5 + level().l - 1 }); addBonus(b, DINNER[S.feast - 1]); if (S.rested) addBonus(b, restedBonus(S.lv.bed)); return b;
+  addBonus(b, { hp: (S.needs.food >= 60 ? 5 : 0) + (S.needs.love >= 60 ? 5 : 0) + (S.needs.fun >= 60 ? 5 : 0) + 5 + level().l - 1 }); addBonus(b, DINNER[S.feast - 1]); addBonus(b, restedBonus(S.lv.bed, S.rested)); return b;
 }
 
 /* ================= small helpers for the screen ================= */
@@ -275,17 +275,17 @@ const napNow = () => { const n = napSlot(); return n && n !== napDone; };
 function goNap() { run([walkTo(() => spot().bed, 40), act(() => { napping = true; Sound.purr(); autoTip(); })], false); }
 function getUp() { if (!napping) return; napping = false; napDone = napSlot() || napDone; cat.y = Math.max(spot().y0, spot().bed[1] + 34); Object.assign(cat, { job: null, busy: false, pose: 'sit' }); idleAt = clock + 2; tipKey = ''; }
 /* ---------- the bed: rewards for the time away ---------- */
-const since = t => clamp((Date.now() - t) / HOUR, 0, SLEEP.hours), sleptHours = () => since(S.slept), slept = () => sleptHours() >= SLEEP.hours, restReady = () => !S.rested && since(S.restFrom) >= SLEEP.hours;
+const sleptHours = () => clamp((Date.now() - S.slept) / HOUR, 0, SLEEP.hours), slept = () => sleptHours() >= SLEEP.hours, restStage = () => SLEEP.stages.filter(h => sleptHours() >= h).length;
 const timeText = h => { const m = Math.max(1, Math.ceil(h * 60 - .01)), a = Math.floor(m / 60), b = m % 60; return [a && `${a} ${a === 1 ? 'hour' : 'hours'}`, b && `${b} ${b === 1 ? 'minute' : 'minutes'}`].filter(Boolean).join(' and '); };
-// What he dreamt of so far: ingredients from the places that are open, the common ones most often. The same moment always gives the same dreams.
+// What he dreamt of so far: ingredients from the places that are open. The first dreams are mostly common, the last ones are the rarest. The same moment always gives the same dreams, so waiting only adds to them.
 function dreams() {
-  const got = {}, n = Math.floor(dreamCount(S.lv.bed) * sleptHours() / SLEEP.hours), key = Math.floor(S.slept / 1000) % 9973;
-  for (let i = 0; i < n; i++) { const p = ORDER[Math.floor(rnd(key, i) ** 1.6 * S.open)]; got[p] = (got[p] || 0) + 1; } return got;
+  const got = {}, all = dreamCount(S.lv.bed), n = dreamCount(S.lv.bed, sleptHours()), key = Math.floor(S.slept / 1000) % 9973;
+  for (let i = 0; i < n; i++) { const p = ORDER[Math.min(S.open - 1, Math.floor(rnd(key, i) ** (2.6 - 2 * i / all) * S.open))]; got[p] = (got[p] || 0) + 1; } return got;
 }
-// He can collect at any time. The boost for the next run fills up on its own clock, so collecting early costs nothing.
+// Claiming takes everything at once and starts the day again.
 function collectSleep() {
-  const got = dreams(), list = ORDER.filter(p => got[p]), rest = restReady(); if (!list.length && !rest) return closeSheet(); for (const p of list) S.ing[p] = (S.ing[p] || 0) + got[p];
-  if (list.length) S.slept = Date.now(); if (rest) { S.rested = 1; S.restFrom = Date.now(); addXp(8); } Sound.good(); closeSheet(); toast(`${list.length ? `Balou got ${Object.values(got).reduce((a, b) => a + b)} ingredients.` : ''}${rest ? ' He is well rested for his next run!' : ''}`.trim(), 3500); ui(); save();
+  const got = dreams(), list = ORDER.filter(p => got[p]), stage = restStage(); if (!list.length) return closeSheet(); for (const p of list) S.ing[p] = (S.ing[p] || 0) + got[p];
+  S.slept = Date.now(); S.rested = Math.max(S.rested, stage); addXp(1 + stage * 3); Sound.good(); closeSheet(); toast(`Balou got ${Object.values(got).reduce((a, b) => a + b)} ingredients.${stage ? ` ${RESTED[stage]} for the next run!` : ''}`, 3500); ui(); save();
 }
 const bedTag = () => slept() ? `${ic('rest')}Collect!` : `${ic('rest')}${sleptHours() > SLEEP.hours - 1 ? `${Math.max(1, Math.ceil((SLEEP.hours - sleptHours()) * 60))} min` : `${Math.ceil(SLEEP.hours - sleptHours())} h`}`;
 const onBed = p => { const [x, y] = spot().bed, w = itemSprite(S.decor.bed); return Math.abs(p[0] - x) < w.width / 2 + 3 && p[1] > y + 6 - Math.max(24, w.height) && p[1] < y + 14; };
@@ -336,16 +336,16 @@ function openSheet(kind, must = false) { if (!$('stage').classList.contains('ope
 function closeSheet() { if (!sheet) return; sheet = null; $('stage').classList.remove('open', 'must'); $('sheet').inert = true; if (opener?.isConnected) opener.focus({ preventScroll: true }); }
 const SHEETS = {
   sleep: () => {
-    const h = sleptHours(), full = slept(), got = dreams(), list = ORDER.filter(p => got[p]), ready = restReady(), left = SLEEP.hours - since(S.restFrom);
-    return ["Balou's bed", `${full ? '<p class="come"><b>The rewards are ready!</b></p>' : `<p class="come">Come back in <b>${timeText(SLEEP.hours - h)}</b> to collect all the rewards.</p>`}${bar(h, SLEEP.hours, '', '#5b70d6')}<p style="margin-top:12px">While you are away, Balou dreams of food. In ${SLEEP.hours} hours he dreams up <b>${dreamCount(S.lv.bed)} ingredients</b>, and a better bed gives more. It goes on when the app is closed.</p><div class="shead"><b>Dreams so far</b></div>${list.length ? `<div class="purse">${list.map(p => `<span title="${INGREDIENT[p][0]}">${ic('ing-' + p)}+${got[p]}</span>`).join('')}</div>` : '<p>Nothing yet.</p>'}
-      <p><b>Well rested:</b> ${bonusText(restedBonus(S.lv.bed))} on the next run in Nine Lives Below. ${S.rested ? 'Active!' : ready ? 'Ready!' : `Ready in ${timeText(left)}.`}</p><button class="btn ${list.length || ready ? 'go' : ''} wide" data-do="collect" ${list.length || ready ? '' : 'disabled'}>Collect</button>${!full && list.length ? '<p class="small">You can also collect now. The dreams start again after that.</p>' : ''}`];
+    const h = sleptHours(), full = slept(), got = dreams(), list = ORDER.filter(p => got[p]), stage = restStage(), bag = list.length ? `<div class="purse">${list.map(p => `<span title="${INGREDIENT[p][0]}">${ic('ing-' + p)}+${got[p]}</span>`).join('')}</div>` : '<p>Nothing yet. Give him a little time.</p>';
+    return ["Balou's bed", `${full ? '<p class="come"><b>The best rewards are ready!</b></p>' : `<p class="come">Come back in <b>${timeText(SLEEP.hours - h)}</b> to collect the best rewards.</p>`}<div class="day">${bar(h, SLEEP.hours, '', '#5b70d6')}${SLEEP.stages.slice(0, -1).map(x => `<i style="left:${x / SLEEP.hours * 100}%"></i>`).join('')}</div><p style="margin-top:12px">Balou dreams of food, also when the app is closed. Wait longer for more and rarer finds: up to <b>${dreamCount(S.lv.bed)} ingredients</b> a day, and more with a better bed.</p><div class="shead"><b>Rewards now</b></div>${bag}
+      <div class="shead"><b>Boost for the next run below</b></div><ul class="rest">${SLEEP.stages.map((x, k) => `<li class="${stage > k ? 'on' : ''}"><b>${x} hours</b><span>${bonusText(restedBonus(S.lv.bed, k + 1))}</span></li>`).join('')}</ul><button class="btn ${list.length ? 'go' : ''} wide" data-do="collect" ${list.length ? '' : 'disabled'}>${full || !list.length ? 'Claim' : 'Claim now'}</button><p class="small">${full ? 'They stay here until you claim them. Then the 24 hours start again.' : 'Claiming starts the 24 hours again.'}</p>`];
   },
   stall: () => ["Mickey and Felix's stall", `<p>Help for the next run. Everything works once, and he can take one of each. They only take gold.</p><div class="grid">${Object.keys(BOOSTS).map(id => `<button class="box ${S.boost[id] ? 'packed' : ''}" data-boost="${id}"><span class="im">${boostPic(id)}</span>${BOOSTS[id].name}<small>${cap(boostText(id))}</small>${S.boost[id] ? '<span><b>Packed!</b></span>' : priceTag(boostPrice(id, pickedDepth()))}</button>`).join('')}</div><button class="btn go wide" data-do="dive">Ready to go in</button>`],
   dive: () => {
     const d = pickedDepth(), rules = rulesAt(d), food = DINNERS.filter(i => lunchLeft(i.id) > 0), b = Object.keys(S.boost), gear = gearOf(S);
     return ['Nine Lives Below', `${S.bosses ? `<div class="lvrow"><button class="btn" data-do="shallower" aria-label="Easier" ${d ? '' : 'disabled'}>-</button><b>Level ${d + 1}</b><button class="btn" data-do="deeper" aria-label="Harder" ${d >= Math.min(DEPTH.max, S.bosses) ? 'disabled' : ''}>+</button></div>` : ''}<p>Three floors, a boss on every one. After each boss: go home with your loot, or go deeper for better loot. If Balou loses, the loot of this run is gone.</p>${rules.length ? `<div class="rules">${rules.map(r => `<p><b>${r.name}.</b> ${r.text}.</p>`).join('')}</div>` : ''}
       <div class="shead"><b>Lunch bag</b><small>${S.lunch.length} of ${LUNCH}</small></div>${S.lunch.length || food.length ? `<div class="lunch">${S.lunch.map(id => `<button class="btn on" data-lunch="${id}" data-out="1" aria-label="Take out ${ITEM[id].name}" ${rar(ITEM[id].r)}>${itemPic(id)}<span>Packed<small>${bonusText(DINNER[ITEM[id].r])}</small></span></button>`).join('')}${S.lunch.length < LUNCH ? food.map(i => `<button class="btn" data-lunch="${i.id}" ${rar(i.r)}>${itemPic(i.id)}<span>${i.name} (${lunchLeft(i.id)})<small>${bonusText(DINNER[i.r])}</small></span></button>`).join('') : ''}</div>` : '<p>Cooked dinners can come along. Every one makes him stronger. Cook some at home first.</p>'}
-      ${S.feast ? `<p><b>Eaten at home:</b> ${bonusText(DINNER[S.feast - 1])}.</p>` : ''}${S.rested ? `<p><b>Well rested:</b> ${bonusText(restedBonus(S.lv.bed))}.</p>` : ''}${b.length ? `<p><b>Boosts:</b> ${b.map(id => BOOSTS[id].name).join(', ')}.</p>` : ''}
+      ${S.feast ? `<p><b>Eaten at home:</b> ${bonusText(DINNER[S.feast - 1])}.</p>` : ''}${S.rested ? `<p><b>${RESTED[S.rested]}:</b> ${bonusText(restedBonus(S.lv.bed, S.rested))}.</p>` : ''}${b.length ? `<p><b>Boosts:</b> ${b.map(id => BOOSTS[id].name).join(', ')}.</p>` : ''}
       <details><summary>Everything that helps him</summary><p>${cap(bonusText(runBonus())) || 'Nothing yet. Feed and cuddle Balou, or upgrade furniture.'}</p>${gear.map(g => `<p><b>${g.name}:</b> ${addsText(g)}</p>`).join('')}</details>
       <button class="btn go wide" data-do="startrun">${feeFor(d) ? `Go in for ${priceTag(feeFor(d))}` : 'Go in for free'}</button><p class="small">${feeFor(d) ? `You have ${S.fish} gold.` : 'Not enough gold? Then Mickey and Felix let him in for free.'}</p>`];
   },

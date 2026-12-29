@@ -102,10 +102,11 @@ const foodPower = i => ({ food: 25 + (i.r + 1) * 15, love: (i.r + 1) * 6 });
 
 // Points lost per hour at home. Needs stop at FLOOR: Balou can get grumpy but never sick.
 const DECAY = { food: 12, fun: 11, love: 8 };
-// The bed: rewards for the time away. After this many hours all the dreams are there, and he is well rested for the next run in Nine Lives Below.
-const SLEEP = { hours: 8, dreams: 12, bed: 3 };   // ingredients for a whole sleep, and how many more for every 100 levels of the bed
-const dreamCount = bed => SLEEP.dreams + Math.floor(bed / 100 * SLEEP.bed);
-const restedBonus = bed => ({ hp: 10 + 3 * Math.max(0, tierOf(bed)), draw: 1 });
+// The bed: rewards for the time away. They grow for a whole day, faster and rarer towards the end, and claiming starts the day again.
+const SLEEP = { hours: 24, dreams: 40, bed: 10, grow: 1.5, stages: [8, 16, 24] };   // ingredients for a whole day, and how many more for every 100 levels of the bed. stages: from how many hours on he is better rested
+const dreamCount = (bed, h = SLEEP.hours) => Math.floor((SLEEP.dreams + Math.floor(bed / 100 * SLEEP.bed)) * (h / SLEEP.hours) ** SLEEP.grow + 1e-6);
+const RESTED = ['', 'Rested', 'Well rested', 'Fully rested'];
+const restedBonus = (bed, stage) => stage ? { hp: [0, 5, 10, 20][stage] + 3 * Math.max(0, tierOf(bed)), ...stage > 1 && { draw: 1 }, ...stage > 2 && { energy: 1 } } : {};
 const FLOOR = 8;
 
 // The neighbourhood. x and y are places on the map, from 0 to 1.
@@ -151,7 +152,7 @@ const boostPrice = (id, depth) => Math.round(BOOSTS[id].price * (1 + DEPTH.coins
 // Advice. Mickey is the wise eldest: dry, sensible, and secretly a big cuddler. Felix is bouncy and brave (placeholder). {b} is filled in by the game.
 const ADVISORS = { mickey: 'Mickey', felix: 'Felix' };
 const TIPS = {
-  sleeping: { felix: ["Shh. Can I curl up next to him?", "He's dreaming about food! I can tell by the drool!"], mickey: ["Let him sleep. I'll lie down next to him. For warmth, of course.", "The bed keeps his dreams. Tap it now and then.", "The better the bed, the better the dreams."] },
+  sleeping: { felix: ["Shh. Can I curl up next to him?", "He's dreaming about food! I can tell by the drool!"], mickey: ["Let him sleep. I'll lie down next to him. For warmth, of course.", "The bed keeps his dreams. Wait a day and they are much better.", "The better the bed, the better the dreams."] },
   food: { felix: ["His tummy is louder than a dog! Fill that bowl, then we play."], mickey: ["Feed him, or we'll never hear the end of it. Above 60 food he gets 5 extra health below.", "Cook him a proper dinner. He fights better on a full stomach, and complains less.", "Kibble lasts half an hour. If that. Fly for ingredients and cook something."] },
   love: { felix: ["Cuddle time! Behind the ears, that's the best spot. Then do me!"], mickey: ["A cuddle helps. Above 60 love he gets 5 extra health below. I'm next, by the way."] },
   fun: { felix: ["Play play play! Wave a toy, hold it still, then BAM!"], mickey: ["Play with him. Above 60 play he gets 5 extra health below, and I get some peace."] },
