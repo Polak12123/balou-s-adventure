@@ -28,6 +28,7 @@ The game is a plain web page with no build step. Serve the `game` folder and ope
 | `below.js`, `below.css` | Screens and animations of Nine Lives Below |
 | `fly.js` | The flying game |
 | `camp.js` | The clearing in front of Nine Lives Below, with the stall |
+| `title.js` | The title screen: the name of the game, and Balou running out of the cave at night |
 | `friends.js` | Shadow, a character met in Nine Lives Below |
 | `art.js` | Drawing tools and the look of the game: colour, light, outlines, skies. Rules in `ART.md` |
 | `sprites.js` | All pixel art, drawn by code. Cat colours are in `COATS` |

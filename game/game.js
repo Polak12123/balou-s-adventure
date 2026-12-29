@@ -682,7 +682,7 @@ function homeFrame(dt) {
   for (const p of pops) { p.t += dt; stand(icon(p.id), p.x + Math.round(Math.sin(p.t * 5) * 2), p.y - p.t * 22); } pops = pops.filter(p => p.t < 1.3);
 }
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now; clock += dt; tick += dt; if (!V.g) return;
+  requestAnimationFrame(frame); const dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now; clock += dt; tick += dt; if (!V.g) return; if (Title.on) return Title.draw(clock);
   if (talk.length && clock > talkT) nextLine();
   if (S.view === 'home' && !napping && !sheet && !play && !bowl && cat.trick !== 'pot' && clock > chatAt) { chatAt = clock + rand(45, 80); chat('home'); }
   if (S.view === 'home') homeFrame(dt); else if (S.view === 'town') { drawTown(clock, S.hot, S.open); const [x, y] = placeXY('home'); shadow(x + 27, y + 25, 13); stand(catSprite('balou', 'sit', clock % 4.3 < .13 ? 'shut' : 'open', Math.floor(clock * 2.5) % 4), x + 27, y + 27); }
@@ -690,13 +690,19 @@ function frame(now) {
   if (sheet === 'room') drawPeek();
   if (tick > 1) { tick = 0; passTime(); if (sheet === 'stall') redoClock(); if (S.view === 'home') { if (sheet === 'sleep' && SHEETS.sleep().join() !== sleepShown) drawSheet(); hud(); if (!play && !sheet) autoTip(); } if (S.view !== 'fly') save(); }
 }
+// The title screen, on every start of the game. then() runs after the tap.
+function showTitle(then) {
+  const b = $('title'); Title.on = true; b.hidden = false; $('stage').classList.add('title'); b.focus({ preventScroll: true });
+  b.onclick = () => { Title.on = false; b.hidden = true; b.onclick = null; $('stage').classList.remove('title'); Sound.meow(); chatAt = clock + rand(10, 20); ui(); Below.resize(); then(); };
+}
 function start(kept) {
   if (booted) return; let raw = kept?.needs ? kept : null; if (!raw) try { raw = JSON.parse(localStorage.getItem(KEY)); } catch {}
   S = load(raw); const away = raw ? (Date.now() - S.at) / HOUR : 0; passTime(); applySettings(); wear(); booted = true; if (S.view === 'home') invite(); ui(); const s = spot(); cat.x = s.c; cat.y = s.y1;
   Below.init({ get S() { return S; }, save, toast, ic, undoRun, fill, addXp, putAway, gearOf, dungeonBonus, pickedDepth, findBox, findBoxes, itemPic, measure, speaker: () => S.advisor === 'both' ? S.turn : S.advisor, nextSpeaker() { if (S.advisor === 'both') S.turn = S.turn === 'mickey' ? 'felix' : 'mickey'; }, leave() { if (S.due && !S.trip) { S.orders = newOrders(S.open, Object.keys(S.orders)); S.due = 0; save(); } Below.hide(); toCamp(); } });
   if (S.trip) goBelow(); if (S.left) { putAway(S.left); delete S.left; }
   const d = new Date(), today = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-  if (!raw) toast('This is Balou! Stroke him with your finger to say hello.', 5000); else if (S.gift !== today) { S.fish += 25; toast('Balou missed you and saved you 25 gold coins!', 4000); } else if (away > 1) toast('Welcome back! Balou is happy to see you.'); S.gift = today;
+  const hello = () => { if (!raw) toast('This is Balou! Stroke him with your finger to say hello.', 5000); else if (S.gift !== today) { S.fish += 25; toast('Balou missed you and saved you 25 gold coins!', 4000); } else if (away > 1) toast('Welcome back! Balou is happy to see you.'); S.gift = today; save(); };
+  if (kept?.needs) hello(); else showTitle(hello);
   save(); requestAnimationFrame(frame);
   document.fonts?.ready.then(() => { measure(); marks(); Below.resize(); }); addEventListener('resize', () => { measure(); marks(); Below.resize(); });
 }
