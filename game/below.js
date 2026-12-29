@@ -60,31 +60,17 @@ const Below = (() => {
   function bestNode(t, cols) { const low = t.hp < t.max * .45, w = low ? { rest: 9, event: 5, shop: 6, stash: 8, fight: 2, elite: 0, boss: 1 } : bold() ? { elite: 9, fight: 6, event: 5, stash: 8, shop: 3, rest: 1, boss: 9 } : { rest: 6, shop: 7, event: 8, stash: 9, fight: 4, elite: 1, boss: 9 }; return cols.reduce((a, c) => w[t.map[t.row + 1][c].type] > w[t.map[t.row + 1][a].type] ? c : a, cols[0]); }
 
   /* ---------- the map: a cut through the ground, from the stairs at the top down to the boss ---------- */
-  const STEP = 50, mapY = r => 92 + r * STEP, mapX = (r, c, w) => r === ROWS - 1 ? w / 2 : Math.round(w * (.14 + c * .24) + ((r * 7 + c * 5) % 5 - 2) * 2);
-  function mapArt() {
-    const t = T(), w = V.w, h = mapY(ROWS - 1) + 62, L = FLOOR_LOOK[t.floor], c = layer(['map', t.floor, w, t.map.map(r => r.map(n => n ? n.type[0] + n.next : '-').join()).join('/')], w, h, () => {
-      const soil = [['#3a2648', '#54354e', '#3f2648'], ['#173650', '#235066', '#1a3450'], ['#43202e', '#5f2e34', '#3f1c2c']][t.floor], R = (a, b) => rnd(a + t.floor * 13, b); sky(0, 0, w, h, soil, 6);
-      for (let i = 0; i < 90; i++) { const x = R(i, 1) * w, y = 40 + R(i, 2) * h, s = 2 + R(i, 3) * 5, k = tone(soil[1], R(i, 4) > .5 ? .7 : -.9); disc(x, y, s, k, s * .6); disc(x - 1, y - 1, s * .5, tone(k, .7), s * .3); }
-      for (let i = 0; i < 10; i++) { const x = R(i, 5) * w, y = 70 + R(i, 6) * (h - 90); if (t.floor === 0) { box(x, y, 9, 2, '#d9c9b8'); disc(x, y, 2, '#e8dccb'); disc(x + 9, y + 1, 2, '#e8dccb'); } else { const k = t.floor === 1 ? ['#7ad8f0', '#a58af0'][i % 2] : ['#ff8a3c', '#ffc05a'][i % 2]; box(x, y, 2, 6, k); box(x + 3, y + 2, 2, 4, tone(k, -1)); box(x - 3, y + 3, 2, 3, tone(k, 1)); } }
-      const dark = '#1a1030', way = mix(L.ground, dark, .35), edge = mix(L.ground, soil[1], .3);
-      const dig = (grow, col) => { const tunnel = (x0, y0, x1, y1) => { for (let i = 0; i <= 40; i++) { const u = i / 40, e = u * u * (3 - 2 * u); disc(x0 + (x1 - x0) * e, y0 + (y1 - y0) * u, 5 + grow, col); } };
-        tunnel(w / 2, 14, w / 2, 46); t.map[0].forEach((n, k) => n && tunnel(w / 2, 46, mapX(0, k, w), mapY(0)));
-        t.map.forEach((row, r) => row.forEach((n, k) => { if (!n) return; for (const m of n.next) tunnel(mapX(r, k, w), mapY(r), mapX(r + 1, m, w), mapY(r + 1)); const b = n.type === 'boss'; disc(mapX(r, k, w), mapY(r) + (b ? 8 : 0), (b ? 60 : 17) + grow, col, (b ? 38 : 15) + grow); })); };
-      dig(3, dark); dig(1.5, edge); dig(0, way);
-      t.map.forEach((row, r) => row.forEach((n, k) => { if (!n) return; const x = mapX(r, k, w), y = mapY(r); if (n.type === 'boss') { disc(x, y + 6, 54, '#2a1a3c', 32); glow(x, y + 8, 50, L.light, .4); return; } disc(x, y - 1, 14, mix(dark, L.wall[1], .5), 12); disc(x, y + 8, 11, tone(way, 1), 3); }));
-      box(0, 0, w, 12, tone(soil[0], -1)); stand(thing('stairs'), w / 2, 40);
-    }); return c;
-  }
+  let mapCv = null, mapAt = -1, walk = null;
   function mapView() {
-    const t = T(), can = reachable(t), best = bestNode(t, can), w = V.w, art = mapArt(), px = V.css, flap = atFlap(t), cv = document.createElement('canvas'); cv.width = art.width; cv.height = art.height; const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(art, 0, 0);
-    const old = V.g; V.g = g; const L = FLOOR_LOOK[t.floor];
-    if (t.row >= 0) for (const k of can) { const x0 = mapX(t.row, t.col, w), y0 = mapY(t.row), x1 = mapX(t.row + 1, k, w), y1 = mapY(t.row + 1); for (let i = 5; i < 20; i += 2) { const u = i / 24, e = u * u * (3 - 2 * u); disc(x0 + (x1 - x0) * e, y0 + (y1 - y0) * u, 1.5, '#ffe06a'); } }
-    const b = foeSprite(t.boss); stand(b, w / 2, mapY(ROWS - 1) + 44); if (t.row < ROWS - 2) { g.globalCompositeOperation = 'source-atop'; box(w / 2 - 52, mapY(ROWS - 1) + 44 - b.height, 104, b.height, '#1a103070'); g.globalCompositeOperation = 'source-over'; }
-    t.map.forEach((row, r) => row.forEach((n, k) => { if (!n || n.type === 'boss') return; const x = mapX(r, k, w), y = mapY(r), here = r === t.row && k === t.col, open = r === t.row + 1 && can.includes(k); if (open) glow(x, y, 25, L.light, .55); if (!here) stand(nodeSprite(n.type), x, y + 11); if (r < t.row + 1 && !here && !open) disc(x, y - 1, 14, '#1a103080', 13); }));
-    const [bx, by] = t.row < 0 ? [w / 2, 42] : [mapX(t.row, t.col, w), mapY(t.row)]; glow(bx, by, 24, '#ffe9a8', .5); put(portrait('balou'), bx - 18, by - 22 + 2); V.g = old;
-    const nodes = can.map(k => { const n = t.map[t.row + 1][k], bs = n.type === 'boss', x = mapX(t.row + 1, k, w) * px, y = mapY(t.row + 1) * px; return `<button class="mnode ${bs ? 'big' : ''}" data-node="${k}" style="left:${x}px;top:${y + (bs ? 10 : 0)}px" aria-label="${NAMES[n.type]}">${k === best && can.length > 1 ? mark() : ''}<span>${bs ? FOES[t.boss].name : NAMES[n.type]}</span></button>`; }).join('');
+    const t = T(), can = reachable(t), best = bestNode(t, can), w = V.w, px = V.css, flap = atFlap(t), cv = mapCv = document.createElement('canvas'); cv.width = w; cv.height = BelowMap.H; BelowMap.paint(cv, t, can, clock, walk); mapAt = -1;
+    const nodes = walk ? '' : can.map(k => { const n = t.map[t.row + 1][k], bs = n.type === 'boss', x = BelowMap.X(t.row + 1, k, w) * px, y = BelowMap.Y(t.row + 1) * px; return `<button class="mnode ${bs ? 'big' : ''}" data-node="${k}" style="left:${x}px;top:${y}px" aria-label="${NAMES[n.type]}">${k === best && can.length > 1 ? mark() : ''}<span>${bs ? FOES[t.boss].name : NAMES[n.type]}</span></button>`; }).join('');
     const loot = t.bag.length || t.fish, kinds = t.row < 0 ? 'Pick a way down.' : loot ? `At risk: ${plural(t.bag.length, 'find')}, ${plural(t.fish, 'coin')}` : 'Nothing to lose yet.';
-    return { html: `<div class="bmap"><div class="mapin" style="height:${art.height * px}px">${nodes}</div></div><div class="mapbar">${says || `<p>${kinds}</p>`}<div class="row"><span class="risk">${says ? kinds : ''}</span>${t.row < 0 && !t.floor ? btn('undo', 'Leave') : btn('gohome', flap ? 'Go home' : 'Slip out')}</div></div>`, after: () => { cv.style.width = art.width * px + 'px'; $('.mapin').prepend(cv); const m = $('.bmap'); m.scrollTop = Math.max(0, mapY(Math.max(0, t.row)) * px - m.clientHeight * .3); } };
+    return { html: `<div class="bmap"><div class="mapin" style="height:${BelowMap.H * px}px">${nodes}</div></div><div class="mapbar">${says || `<p>${kinds}</p>`}<div class="row"><span class="risk">${says ? kinds : ''}</span>${t.row < 0 && !t.floor ? btn('undo', 'Leave') : btn('gohome', flap ? 'Go home' : 'Slip out')}</div></div>`, after: () => { cv.style.width = w * px + 'px'; $('.mapin').prepend(cv); const m = $('.bmap'); m.style.bottom = $('.mapbar').offsetHeight + 'px'; m.scrollTop = t.row < 0 ? 0 : BelowMap.Y(t.row) * px - m.clientHeight * .3; } };
+  }
+  // Balou walks to the room first, then it opens.
+  function walkTo(c) {
+    const t = T(), m = $('.bmap'), y0 = m.scrollTop, y1 = Math.max(0, Math.min(m.scrollHeight - m.clientHeight, BelowMap.Y(t.row + 1) * V.css - m.clientHeight * .45)); locked = true; walk = { c, u: 0 }; for (const b of root.querySelectorAll('.mnode')) b.remove(); Sound.tap(); const from = clock;
+    walk.step = () => { walk.u = Math.min(1, (clock - from) / .75); m.scrollTop = y0 + (y1 - y0) * walk.u; if (walk.u < 1) return; walk = null; locked = false; if (T() !== t) return; (t.way ??= [])[t.row + 1] = c; enterNode(t, c, S()); show(); };
   }
   const NAMES = { fight: 'Fight', elite: 'Big trouble', rest: 'Sunny spot', stash: 'Treasure', shop: 'Trader', event: 'Surprise', boss: 'Boss' };
 
@@ -269,7 +255,7 @@ const Below = (() => {
   function press(b) {
     let d = b.dataset; const t = T(); if (b.disabled) return; if (d.b?.includes(':')) { const [k, i] = d.b.split(':'); d = { [k]: i }; } else if (d.b) return DO[d.b]?.(); if (!t) return;
     for (const k of ['learn', 'buy', 'train', 'forget', 'see']) if (d[k]) { const key = `${k}:${d[k]}`; if (look !== key) { look = key; Sound.tap(); draw(); const bb = $('.bbody'), ab = $('.about'); if (ab) bb.scrollTop = Math.max(bb.scrollTop, ab.offsetTop + ab.offsetHeight - bb.clientHeight); return; } look = ''; if (k === 'see') return draw(); }
-    if (d.node) { if (!root.querySelector(`[data-node="${d.node}"]`)) return; enterNode(t, +d.node, S()); Sound.tap(); return show(); }
+    if (d.node) { if (!locked && root.querySelector(`[data-node="${d.node}"]`)) walkTo(+d.node); return; }
     if (d.pack) { const r = takePack(t, +d.pack, S()); Sound.good(); show(); says = `<button class="bsay" data-b="hush">${pic(portrait(r.who))}<span><b>${cap(r.who)}:</b> ${r.say}${r.text ? `<small>${(r.text + '.').replaceAll('..', '.')}</small>` : ''}</span></button>`; return draw(); }
     if (d.learn) { t.deck.push(t.data.cards[d.learn]); Sound.coin(); return afterReward(); } if (d.big) { addCharm(t, d.big); t.data.picked = 1; Sound.good(); return draw(); } if (d.charm) { t.bag.push(t.data.find); addCharm(t, d.charm); Sound.good(); return toMap(); }
     if (d.train) { t.deck[d.train].up = 1; Sound.good(); G.toast(`${CARDS[t.deck[d.train].id].name} got better!`); return toMap(); } if (d.forget) { const c = t.deck.splice(+d.forget, 1)[0]; t.fish -= t.data.forget; t.data.forgot = 1; Sound.coin(); G.toast(`Forgot ${CARDS[c.id].name}.`); return close(); }
@@ -292,7 +278,7 @@ const Below = (() => {
   /* ---------- the scene, every frame ---------- */
   const STAGE = { rest: 'sunny', stash: 'chest', shop: 'trader', stairs: 'stairs' };
   function frame(dt) {
-    clock += dt; const t = T(), w = V.w, h = V.h, y = t && t.phase === 'map' && !sub ? h - 60 : gy(), floor = t?.floor || 0, f = t?.fight ? F() : null, g = V.g; if (t?.phase === 'map' && !sub) { box(0, 0, w, h, '#1a1030'); return; }
+    clock += dt; const t = T(), w = V.w, h = V.h, y = t && t.phase === 'map' && !sub ? h - 60 : gy(), floor = t?.floor || 0, f = t?.fight ? F() : null, g = V.g; if (t?.phase === 'map' && !sub) { box(0, 0, w, h, '#1a1030'); if (walk) walk.step(); const now = Math.floor(clock * (walk ? 30 : 8)); if (mapCv?.isConnected && now !== mapAt && T()?.phase === 'map') { mapAt = now; BelowMap.paint(mapCv, t, reachable(t), clock, walk); } return; }
     const room = !t || t.phase === 'pack' ? 0 : t.fight?.kind === 'boss' || t.phase === 'stairs' ? 3 : Math.max(0, t.row) * 2 % 3; shake = Math.max(0, shake - dt); g.save(); if (shake) g.translate(Math.round(Math.sin(clock * 70) * shake * 9), Math.round(Math.cos(clock * 90) * shake * 5));
     drawRoom(floor, room, w, h, y, clock);
     const two = Math.floor(clock * 2.5) % 2; me.hold = Math.max(0, me.hold - dt); if (!me.hold) { me.to = 0; me.pose = 'sit'; } me.dx += (me.to - me.dx) * Math.min(1, dt * 16); me.flash = Math.max(0, me.flash - dt);

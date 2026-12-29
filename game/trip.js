@@ -114,7 +114,7 @@ function enterNode(t, col, home) {
     t.data = { cards: rollCards(t, 4).map(c => ({ ...c, price: p(12 + CARDS[c.id].r * 9) })), charms: rollCharms(t, 2).map(id => ({ id, price: p(45) })), treats: [rollTreat(), rollTreat()].map(id => ({ id, price: p(TREATS[id].rare ? 24 : 13) })), find: { id: f, price: p([10, 20, 45, 90, 180, 400][ITEM[f].r]) }, forget: p(18) };
   }
 }
-function nextFloor(t) { t.floor++; t.boss = pickOne(FLOORS[t.floor].boss); t.row = -1; t.col = 0; t.map = makeMap(); healTrip(t, Math.ceil(t.max * STAIRS_HEAL)); t.data = null; t.phase = 'map'; }
+function nextFloor(t) { t.floor++; t.boss = pickOne(FLOORS[t.floor].boss); t.row = -1; t.col = 0; t.map = makeMap(); t.way = []; healTrip(t, Math.ceil(t.max * STAIRS_HEAL)); t.data = null; t.phase = 'map'; }
 
 /* ---------- fights ---------- */
 const hpScale = d => 1 + DEPTH.hp * d, hitScale = d => 1 + DEPTH.hit * d;
