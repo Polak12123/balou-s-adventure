@@ -134,7 +134,7 @@ function startFight(t, kind) {
 }
 const addWet = (t, n) => { if (!has(t, 'umbrella')) t.fight.wet += n; };
 const giveCard = (f, id, n) => { while (n-- > 0) f.draw.splice(between(0, f.draw.length), 0, { id, up: 0 }); };
-const HAND = 10;
+const HAND = 10, HOLD = { keep: 0, fill: 0 };   // keep: cards he does not play stay in his hand. fill: a new turn only fills the hand up again, instead of adding a whole new one
 function drawCards(t, n) {
   const f = t.fight;
   while (n-- > 0 && f.hand.length < HAND) {
@@ -149,7 +149,7 @@ function beginTurn(t) {
   for (const e of f.foes) { e.took = 0; e.dodge = FOES[e.id].flutter || 0; }
   if (!first && b.sun) healTrip(t, Math.ceil(t.max * b.sun / 100));
   if (f.habits.motor) f.purr += f.habits.motor; if (f.habits.yarns) for (const e of alive(f)) e.tangle += knot(t, f.habits.yarns);
-  drawCards(t, 5 + chance(b.perch) + (first ? b.draw || 0 : 0) + (has(t, 'velvet') ? 1 : 0) + (f.habits.threeam || 0));
+  drawCards(t, 5 + chance(b.perch) + (first ? b.draw || 0 : 0) + (has(t, 'velvet') ? 1 : 0) + (f.habits.threeam || 0) - (HOLD.fill ? f.hand.length : 0));
 }
 const alive = f => f.foes.filter(e => e.hp > 0);
 const movesOf = e => e.raged && FOES[e.id].rage || FOES[e.id].moves;
@@ -273,7 +273,7 @@ function doMove(t, k, aims, hitOn, log) {
 /* ---------- the opponents' turn ---------- */
 function endTurn(t) {
   const f = t.fight, log = logger(t), fleas = f.hand.filter(c => c.id === 'flea').length;
-  f.disc.push(...f.hand.filter(c => !CARDS[c.id].fades)); f.hand = [];
+  const goes = c => !HOLD.keep || CARDS[c.id].kind === 'junk'; f.disc.push(...f.hand.filter(c => goes(c) && !CARDS[c.id].fades)); f.hand = f.hand.filter(c => !goes(c));   // junk never stays
   if (f.purr) { const n = upBy(t, 'fluffUp', f.purr); f.block += n; log.add({ k: 'fluff', n }); }
   if (!f.block && has(t, 'slipper')) { f.block = upBy(t, 'fluffUp', 6); log.add({ k: 'fluff', n: f.block }); }
   if (fleas) { t.hp = Math.max(0, t.hp - fleas * 2); log.add({ k: 'ouch', n: fleas * 2 }); getUp(t, log); if (t.hp <= 0) return log.list; }
