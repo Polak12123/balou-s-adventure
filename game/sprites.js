@@ -69,7 +69,7 @@ function catSprite(who, pose, eyes = 'open', f = 0) {
       if (!k.plain) { for (const s of [-1, 1]) { stripe(p, [[32 + s * 13, 46], [32 + s * 9, 45]], k); stripe(p, [[32 + s * 13, 50], [32 + s * 9, 49]], k); stripe(p, [[32 + s * 9, 40], [32 + s * 6, 41]], k); } p.ell(32, 43, 5, 7, k.w, tone(k.w, -1)); }
       p.rect(27, 42, 4, 13, m[2]).rect(33, 42, 4, 13, m[2]).rect(27, 42, 1, 12, m[3]).rect(33, 42, 1, 12, m[3]).rect(31, 45, 2, 11, m[0]).rect(36, 44, 1, 11, m[1]);
       if (!k.plain) p.ell(32, 41, 5, 5, k.w).rect(29, 45, 7, 1, tone(k.w, -1)); if (k.tabby) for (const y of [48, 51]) { stripe(p, [[27, y], [29, y]], k); stripe(p, [[34, y], [36, y]], k); }
-      if (k.tuft) p.poly([[29, 37], [35, 37], [33, 43], [32, 45]], k.tuft).line([[34, 38], [33, 43]], '#c9bfd6');
+      if (k.tuft) p.rect(31, 38, 3, 2, k.tuft).set(32, 40, k.tuft).set(33, 39, '#c9bfd6');
       toes(p, 28, 55, 4.5, foot); toes(p, 36, 55, 4.5, foot);
       collar(p, 32, 34, k); catHead(p, 32, 23 + b, k, eyes); hatOn(p, 32, 23 + b, k.hat);
     } else if (pose === 'sleep') {   // a curled up loaf that breathes
@@ -85,7 +85,7 @@ function catSprite(who, pose, eyes = 'open', f = 0) {
       for (const x of [15, 20, 25, 30]) stripe(p, [[x, 32 + y], [x + 1, 38 + y]], k); if (!k.plain) p.rect(20, 46 + y, 16, 1, mix(k.w, m[2], .4));
       if (cape) capeOn(p, [[37, 31 + y], [40, 40 + y], [12, 46 + y], [9, 34 + y]], [[16, 40 + low], [24, 37 + low], [30, 41 + low]]);
       leg(15, s - j, m[2], m[3]); leg(36, -s + j, m[2], m[3]);
-      if (pose === 'eat') catHead(p, 45, 40 + f % 2, k, eyes); else if (pose === 'slide') { catHead(p, 46, 43, k, eyes); } else { if (k.tuft) p.poly([[41, 36 + y], [47, 36 + y], [44, 42 + y]], k.tuft); collar(p, 41, 34 + y, k); catHead(p, 43, 24 + y, k, eyes); hatOn(p, 43, 24 + y, k.hat); }
+      if (pose === 'eat') catHead(p, 45, 40 + f % 2, k, eyes); else if (pose === 'slide') { catHead(p, 46, 43, k, eyes); } else { if (k.tuft) p.rect(43, 37 + y, 3, 1, k.tuft).rect(43, 38 + y, 2, 1, k.tuft).set(44, 39 + y, '#c9bfd6'); collar(p, 41, 34 + y, k); catHead(p, 43, 24 + y, k, eyes); hatOn(p, 43, 24 + y, k.hat); }
     }
   }, LINES[who], RIMS[who]);
 }
@@ -166,7 +166,7 @@ const flySprite = (f, eyes = 'open') => catCache[['fly', f, eyes, Object.values(
   p.line([[14, 35], [9, 39]], m[2], 4).line([[28, 36], [34, 40]], m[2], 4); toes(p, 7, 40, 3, foot); toes(p, 36, 41, 3, foot);
   if (k.hat === 'mooncape') capeOn(p, [[27, 23], [28, 31], [3, 35], [4, 25]], [[10, 29], [18, 27]]);
   for (const s of [-1, 1]) p.poly([[X + s * 11, Y - 1], [X + s * 11, Y - 9], [X + s * 9, Y - 14], [X + s * 2, Y - 7]], s < 0 ? m[2] : m[1]).line([[X + s * 9, Y - 13], [X + s * 11, Y - 8]], s < 0 ? m[4] : m[2]).poly([[X + s * 9, Y - 5], [X + s * 9, Y - 10], [X + s * 5, Y - 7]], k.ear);
-  p.poly([[31, 31], [38, 32], [34, 36]], k.tuft); p.ball(X, Y, 12, 9, m, .06).ball(X + 1, Y + 3, 9, 6, m, .02); if (k.collar) p.rect(30, 31, 11, 2, k.collar).rect(30, 31, 11, 1, tone(k.collar, 1));
+  p.rect(33, 32, 3, 1, k.tuft).rect(33, 33, 2, 1, k.tuft); p.ball(X, Y, 12, 9, m, .06).ball(X + 1, Y + 3, 9, 6, m, .02); if (k.collar) p.rect(30, 31, 11, 2, k.collar).rect(30, 31, 11, 1, tone(k.collar, 1));
   for (const x of [33, 43]) {
     if (eyes === 'open') p.ell(x, Y - 1, 3.6, 3.6, '#0b0810').ell(x, Y - 1, 2.8, 2.8, k.eye).rect(x - 2, Y - 3, 5, 1, tone(k.eye, -1)).rect(x, Y - 3, 2, 5, '#120c16').set(x - 1, Y - 2, '#fff');
     else if (eyes === 'happy') p.line([[x - 2, Y], [x, Y - 2], [x + 2, Y]], k.eye).line([[x - 2, Y + 1], [x, Y - 1], [x + 2, Y + 1]], tone(k.eye, -1));
