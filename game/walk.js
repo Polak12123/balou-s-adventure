@@ -2,12 +2,14 @@
 // It goes on until the hearts are gone, and everything he found is his to keep.
 const Walk = {
   s: null, onEvent: () => {},
-  start(place, luck, home) { this.s = { place, luck, home, bonus: {}, bag: [], stop: null, route: '', time: 0, forkAt: WALK.fork, meet: '', meetAt: 0, eventAt: 0, event: '', forks: 0, games: Math.random() < .5 ? 1 : 0, baseLuck: luck, row: 0, px: 0, hearts: WALK.hearts, fish: 0, objs: [], next: 60, sinceBlock: 0, hop: -1, slide: 0, dry: 0, early: 0, land: 0, safe: 0, blocks: 0, pops: [] }; },
+  start(place, luck, home) { this.s = { place, luck, home, bonus: {}, bag: [], stop: null, route: '', time: 0, forkAt: WALK.fork, off: 0, streak: 0, zoom: 0, meet: '', meetAt: 0, eventAt: 0, event: '', forks: 0, games: Math.random() < .5 ? 1 : 0, baseLuck: luck, row: 0, px: 0, hearts: WALK.hearts, fish: 0, objs: [], next: 60, sinceBlock: 0, hop: -1, slide: 0, dry: 0, early: 0, land: 0, safe: 0, blocks: 0, pops: [] }; },
   metres() { return Math.floor(this.s.px / 12); },
   ground: () => Math.round(V.top + (V.bot - V.top) * .8),
   catX: () => Math.round(V.w * .24),
   hopHeight() { const s = this.s; return s.hop < 0 ? 0 : Math.sin(s.hop / WALK.hop.time * Math.PI) * WALK.hop.high; },
-  speed() { return WALK.speed[0] + (WALK.speed[1] - WALK.speed[0]) * Math.min(1, this.metres() / WALK.fullSpeedAt); },
+  speed() { return (WALK.speed[0] + (WALK.speed[1] - WALK.speed[0]) * Math.min(1, this.metres() / WALK.fullSpeedAt)) * (this.s.zoom > 0 ? WALK.zoom.speed : 1); },
+  // A good move. Enough of them in a row, without getting hurt, and Balou gets the Zoomies.
+  good() { const s = this.s; if (s.zoom > 0) return; if (++s.streak >= WALK.zoom.streak) { s.streak = 0; s.zoom = WALK.zoom.time; s.hop = -1; this.onEvent('zoom'); } else this.onEvent('streak'); },
   // Only the middle of an obstacle hurts, so brushing past the edge is fine.
   half: o => walkSprite(o.id).width * .22 + 3,
   hop() { const s = this.s; if (s.stop) return; if (s.slide > 0 && s.slide > WALK.slide - .12) return; s.slide = 0; if (s.hop >= 0) { s.early = WALK.hop.buffer; return; } s.hop = 0; s.early = 0; for (const o of s.objs) o.late && o.kind === 'block' && (o.late = 0, o.hit = true); this.onEvent('hop'); },
@@ -42,7 +44,7 @@ const Walk = {
   finish(score) {
     const s = this.s, x = this.catX(), y = this.ground() - 70, id = s.stop.id; this.goOn();
     if (score >= 2) { const f = rollFind(s, s.home, s.luck + (score > 2 ? 1 : 0), score > 2 ? 1 : 0); s.bag.push(f); s.pops.push({ x, y, t: 0, item: f }); this.onEvent('find', f); }
-    if (score) { const n = score * 2 + between(0, 2); s.fish += n; this.onEvent('fish', n); } else if (id === 'sneak') { s.hearts--; s.safe = 1.3; this.onEvent('hurt'); if (s.hearts <= 0) { s.over = true; this.onEvent('over'); } }
+    if (score) { const n = score * 2 + between(0, 2); s.fish += n; this.onEvent('fish', n); } else if (id === 'sneak' || id === 'chase') { s.streak = 0; s.hearts--; s.safe = 1.3; this.onEvent('hurt'); if (s.hearts <= 0) { s.over = true; this.onEvent('over'); } }
     this.onEvent('stopped', [id, score]);
   },
   update(dt) {
@@ -51,7 +53,8 @@ const Walk = {
     if (s.stop) return Stops.update(dt);
     // Before a stop nothing new appears, and Balou first gets past what is still ahead.
     s.time += dt; const due = s.eventAt && s.time >= s.eventAt ? s.event : s.time >= s.forkAt ? s.meet && s.forks >= s.meetAt ? 'friend' : 'fork' : '';
-    if (due && s.hop < 0 && s.slide <= 0 && !s.objs.some(o => (o.kind === 'block' || o.kind === 'over') && o.x > this.catX() - 30)) { s.objs = []; return Stops.begin(due); }
+    if (s.zoom > 0) { s.zoom -= dt; s.next -= this.speed() * dt * .5; if (s.zoom <= 0) { s.safe = 1; this.onEvent('streak'); } }
+    if (due && s.zoom <= 0 && s.hop < 0 && s.slide <= 0 && !s.objs.some(o => (o.kind === 'block' || o.kind === 'over') && o.x > this.catX() - 30)) { s.objs = []; return Stops.begin(due); }
     const m = this.metres(), dx = this.speed() * dt;
     s.px += dx; s.next -= dx; s.sinceBlock += dx; s.safe = Math.max(0, s.safe - dt); s.row = Math.min(7, m / 70);
     s.early = Math.max(0, s.early - dt); s.land = Math.max(0, s.land - dt); s.slide = Math.max(0, s.slide - dt);
@@ -61,9 +64,11 @@ const Walk = {
       o.t += dt; if (o.kind !== 'sparkle') o.x -= dx * (o.move === 'fall' ? .4 : 1) + (o.v || 0) * 55 * dt * (o.move === 'fall' ? 0 : 1);
       if (o.kind === 'sparkle' && o.t > 1.7 || o.move === 'fall' && this.height(o) < -4 || o.x < -30) o.gone = true;
       // Touching starts a short countdown. A hop within that time still counts.
+      if (s.zoom > 0) { if (o.kind === 'block' || o.kind === 'over') { if (o.x < this.catX() + 30) o.hit = o.fine = true; } else if (!o.done && Math.abs(o.x - this.catX()) < 45) this.collect(o); continue; }
+      if ((o.kind === 'block' || o.kind === 'over') && !o.fine && !o.hurt && o.x < this.catX() - this.half(o)) { o.fine = true; if (!o.late) this.good(); }
       if ((o.kind === 'block' && this.hopHeight() < 5 || o.kind === 'over' && s.slide <= 0) && !o.hit && !o.late && Math.abs(o.x - this.catX()) < this.half(o)) o.late = WALK.hop.late;
       if (o.late && (o.late -= dt) <= 0) {
-        o.late = 0; o.hit = true; if (!s.safe) { s.hearts--; s.safe = 1.3; this.onEvent('hurt'); if (s.hearts <= 0) { s.over = true; this.onEvent('over'); return; } }
+        o.late = 0; o.hit = o.hurt = true; if (!s.safe) { s.streak = 0; s.hearts--; s.safe = 1.3; this.onEvent('hurt'); if (s.hearts <= 0) { s.over = true; this.onEvent('over'); return; } }
       }
     }
     s.objs = s.objs.filter(o => !o.gone);
@@ -83,7 +88,7 @@ const Walk = {
     return jump();
   },
   collect(o) {
-    const s = this.s, y = this.ground() - (o.kind === 'search' ? 30 : this.height(o) + 14); o.done = true; if (o.kind !== 'search') o.gone = true;
+    const s = this.s, y = this.ground() - (o.kind === 'search' ? 30 : this.height(o) + 14); o.done = true; if (o.kind !== 'search') o.gone = true; this.good();
     if (o.kind === 'heart') { s.hearts = Math.min(WALK.maxHearts, s.hearts + 1); s.pops.push({ x: o.x, y, t: 0, icon: 'love' }); return this.onEvent('heart'); }
     if (o.kind === 'sparkle' || o.item || s.dry >= WALK.dry || o.kind === 'quick' && Math.random() < WALK.find.quick) {
       s.dry = 0;
@@ -94,12 +99,14 @@ const Walk = {
     const n = o.kind === 'quick' ? between(2, 4) : between(1, 3); s.fish += n; s.pops.push({ x: o.x, y, t: 0, icon: 'fish', text: '+' + n }); this.onEvent('fish', n);
   },
   draw(t) {
-    const s = this.s, g = this.ground(), cx = this.catX(); if (s.stop) return Stops.draw(t); this.back(s.place, s.px, g, t);
+    const s = this.s, g = this.ground(), cx = this.catX(); if (s.stop) return Stops.draw(t); this.back(s.place, s.px + s.off, g, t); if (s.zoom > 0) for (let i = 0; i < 9; i++) box(V.w - (t * 420 + i * 53) % (V.w + 60), g - 12 - i * 23 % 110, 26, 2, ['#ffb3d1', '#ffe28a', '#a8e6a3', '#9fd3f5', '#fff'][i % 5]);
     for (const o of s.objs) if (o.kind === 'search') { const sp = walkSprite(o.id), wob = o.done && o.t && Math.floor(t * 14) % 2 && s.pops.some(p => Math.abs(p.x - o.x) < 40) ? 1 : 0; shadow(o.x, g - 7, sp.width / 2 - 2); V.g.globalAlpha = o.done ? .6 : 1; stand(sp, o.x + wob, g - 6); V.g.globalAlpha = 1; }
     for (const o of s.objs) if (o.kind === 'block') { const sp = walkSprite(o.id); stand(sp, o.x, o.id === 'gap' ? g + 13 : o.id === 'puddle' ? g + 6 : g + 5); const eta = (o.x - cx - this.half(o)) / this.speed(); if (!o.hit && s.hop < 0 && eta > -.05 && eta < .38) this.arrow(cx, g - 62, -1); }
     for (const o of s.objs) if (o.kind === 'over') { const eta = (o.x - cx - this.half(o)) / this.speed(); this.frame(o, g); stand(walkSprite(o.id), o.x, g - 17); if (!o.hit && s.slide <= 0 && eta > -.05 && eta < .38) this.arrow(cx, g - 62, 1); }
     const h = this.hopHeight(); shadow(cx, g + 2, 15 - h / 7); if (s.land > 0) { const d = Math.round((.15 - s.land) * 50); box(cx - 17 - d, g, 4, 2, '#ffffffc0'); box(cx + 14 + d, g, 4, 2, '#ffffffc0'); }
-    if (!s.safe || Math.floor(t * 12) % 2) stand(catSprite('balou', h ? 'jump' : s.slide > 0 ? 'slide' : 'walk', h ? 'happy' : 'open', Math.floor(s.px / 9) % 4), cx, g + 6 - h);
+    if (s.zoom > 0) for (let i = 3; i; i--) { V.g.globalAlpha = .45 - i * .11; stand(catSprite('balou', 'jump', 'happy', 0), cx - i * 11, g + 6 - Math.abs(Math.sin((t - i * .05) * 14)) * 7); } V.g.globalAlpha = 1;
+    if (s.zoom > 0) stand(catSprite('balou', 'jump', 'happy', 0), cx, g + 6 - Math.abs(Math.sin(t * 14)) * 7);
+    else if (!s.safe || Math.floor(t * 12) % 2) stand(catSprite('balou', h ? 'jump' : s.slide > 0 ? 'slide' : 'walk', h ? 'happy' : 'open', Math.floor(s.px / 9) % 4), cx, g + 6 - h);
     // His tummy rumbles when there is food hidden in sight.
     if (s.objs.some(o => o.item && !o.done && ITEM[o.item].slot === 'food' && o.x > cx - 20 && o.x < V.w)) { const j = Math.floor(t * 10) % 2; box(cx + 9, g - 86 - h + j, 33, 25, INK); box(cx + 10, g - 85 - h + j, 31, 23, '#fff6e4'); box(cx + 14, g - 61 - h + j, 5, 4, INK); box(cx + 15, g - 62 - h + j, 3, 3, '#fff6e4'); stand(icon('food'), cx + 25, g - 64 - h + j); }
     for (const o of s.objs) {

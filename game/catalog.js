@@ -74,8 +74,9 @@ const WALK = {
   rest: 15, hearts: 5, maxHearts: 8,
   speed: [68, 155], fullSpeedAt: 400,            // pixels per second, and the metres at which the top speed is reached
   spawn: { block: 28, over: 16, search: 32, quick: 20, sparkle: 4, heart: 4 },   // relative chances
-  find: { search: .12, quick: .16, sparkle: 1 },  // chance that a tapped thing holds a find
+  find: { search: .1, quick: .13, sparkle: 1 },  // chance that a tapped thing holds a find
   fork: 13,                                       // seconds of walking before the road splits
+  zoom: { streak: 18, time: 5, speed: 1.6 },      // good moves in a row, seconds of Zoomies, how much faster
   slide: .75,                                     // seconds
   dry: 7,                                         // after this many empty taps in a row, the next one holds a find
   hop: { time: .8, high: 46, buffer: .2, late: .13 },   // seconds in the air, height, how early or late a tap still counts
@@ -99,6 +100,8 @@ const TIPS = {
   walkHurt: { felix: ["One heart left! Look for a floating one, you can do it!"], mickey: ["Last heart. Forget the loot and watch the path."] },
   fork: { felix: ["Ooh, a signpost! Take the exciting one!", "My way! My way is never boring!"], mickey: ["Two roads. I marked the sensible one.", "Think first. Then ignore Felix."] },
   game: { felix: ["You've got this, Balou! Go go go!", "Ooh, can I have a turn after?"], mickey: ["Take your time. Not too much of it.", "Watch first, then act."] },
+  chase: { felix: ["RUN! This is the best day ever!"], mickey: ["I did say the quiet street."] },
+  zoom: { felix: ["ZOOMIES! Go go go go go!"], mickey: ["There he goes. Nothing can stop him now. Not even sense."] },
   friend: { felix: ["Ooh, who is that? Say hi! SAY HI!"], mickey: ["Somebody is coming. Be polite. Both of you."] },
   sneak: { felix: ["Shhh! Tiny steps. Teeny tiny steps!"], mickey: ["Quietly. If the dog looks up, don't move a whisker."] },
   map: { felix: ["That way! It has the best loot.", "Big trouble means big loot. My favourite."], mickey: ["I marked the path I would take.", "A sunny spot heals Balou. Plan for one."] },

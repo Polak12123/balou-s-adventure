@@ -4,7 +4,7 @@ const ROUTES = {   // calm and bold decide who recommends it: Mickey likes the c
   calm: { name: 'Quiet street', text: 'A heart, and less trouble' },
   game: {},        // the name and text come from the game itself
   sneak: { name: 'Past the dog', text: 'Good loot, if he stays asleep' },
-  busy: { name: 'Busy street', text: 'More trouble, better finds' },
+  busy: { name: 'Busy street', text: 'Better finds, but a goose lives there' },
 };
 const FORKS = [['game', 'sneak'], ['calm', 'game'], ['game', 'busy'], ['calm', 'sneak'], ['calm', 'busy']];
 const PLACE_GAMES = { garden: ['dig', 'pounce'], park: ['dig', 'fish'], market: ['catch', 'cups'], harbour: ['fish', 'catch'], roofs: ['pounce', 'cups'], alley: ['cups', 'dig'] };
@@ -22,7 +22,7 @@ const Stops = {
   pick(i) {
     const s = Walk.s, r = s.stop?.routes?.[i]; if (!r) return; s.stop = null; s.route = r.id; s.luck = s.baseLuck + (r.id === 'busy' ? 1 : 0); s.eventAt = 0; s.next = 50;
     if (r.id === 'game') s.games++;
-    if (r.id === 'game' || r.id === 'sneak') { s.event = r.game || 'sneak'; s.eventAt = s.time + 4; s.forkAt = 1e9; } else s.forkAt = s.time + 16;
+    if (r.id === 'game' || r.id === 'sneak') { s.event = r.game || 'sneak'; s.eventAt = s.time + 4; s.forkAt = 1e9; } else if (r.id === 'busy') { s.event = 'chase'; s.eventAt = s.time + 9; s.forkAt = 1e9; } else s.forkAt = s.time + 16;
     if (r.id === 'calm') s.objs.push({ kind: 'heart', id: 'heart', x: V.w + 24, y: 0, t: 0 });
     Walk.onEvent('go', r.id);
   },
@@ -39,7 +39,7 @@ const Stops = {
   move(x, y) { const st = Walk.s.stop; if (st?.phase === 'play' && this.held) GAMES[st.id].move?.(st, x, y); },
   up() { const st = Walk.s?.stop; if (this.held && st?.phase === 'play') GAMES[st.id].up?.(st); this.held = false; },
   draw(t) {
-    const s = Walk.s, st = s.stop, g = Walk.ground(); Walk.back(s.place, s.px, g, t);
+    const s = Walk.s, st = s.stop, g = Walk.ground(); Walk.back(s.place, s.px + s.off, g, t);
     if (st.id === 'fork') {
       const x = Math.round(V.w * .5); box(x - 4, V.top + 6, 8, g - V.top, INK); box(x - 3, V.top + 7, 6, g - V.top - 2, '#a5703a'); box(x + 1, V.top + 7, 2, g - V.top - 2, '#7d5130'); shadow(x, g + 6, 10);
       shadow(st.at, g + 2, 15); stand(catSprite('balou', 'sit', 'open', Math.floor(t * 2.5) % 4), st.at, g + 6); return;
@@ -175,6 +175,31 @@ const GAMES = {
       for (const [c, i, x, y] of list) { const open = st.step === 'show' ? c === st.goal && st.t < 1.1 : st.step === 'end' && (i === st.pick || c === st.goal && st.t > .4); shadow(x, y + 1, 14); if (open && c === st.goal) stand(walkSprite('mouse'), x, y + 2); stand(sp, x, y - (open ? 22 : 0)); }
       if (st.step === 'ask') for (let i = 0; i < 3; i++) Walk.arrow(this.x(i), base - 40 + Math.floor(t * 3) % 2 * 2, 1);
     },
+  },
+  /* Run! Swipe the way the sign points before the goose catches up. */
+  chase: {
+    name: 'Goose!', text: '', hint: 'Swipe the way the arrow points. Quick!', total: 8,
+    start(st) { st.n = 0; st.lead = 3; st.miss = 0; st.gap = 3; st.dir = ''; st.due = .5; st.did = ''; st.didT = 0; },
+    ask(st) { let d; do d = pickOne(['up', 'down', 'right']); while (d === st.dir && Math.random() < .7); st.dir = d; st.asked = true; st.all = st.due = 1.45 - st.n * .06; },
+    answer(st, ok) { st.asked = false; st.n++; if (!ok) { st.miss++; st.lead--; } st.due = .4; Walk.onEvent(ok ? 'swap' : 'miss'); },
+    update(st, dt) {
+      Walk.s.off += 190 * dt; st.gap += (st.lead - st.gap) * Math.min(1, dt * 4); st.didT = Math.max(0, st.didT - dt);
+      if (st.lead <= 0) return Stops.end(st, 0);
+      if ((st.due -= dt) > 0) return;
+      if (st.asked) return this.answer(st, false);
+      if (st.n >= this.total) return Stops.end(st, st.miss ? 2 : 3); this.ask(st);
+    },
+    swipe(st, d) { if (st.phase !== 'play' || st.didT > .25) return; st.did = d; st.didT = .4; if (st.asked) this.answer(st, d === st.dir); },
+    down(st, x, y) { st.from = [x, y]; },
+    move(st, x, y) { if (!st.from) return; const dx = x - st.from[0], dy = y - st.from[1]; if (Math.max(Math.abs(dx), Math.abs(dy)) < 11) return; st.from = null; this.swipe(st, Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 'right' : 'left' : dy < 0 ? 'up' : 'down'); },
+    draw(st, t, g) {
+      const x = V.w * .56 + (st.did === 'right' ? Math.sin(st.didT / .4 * Math.PI) * 14 : 0), lift = st.did === 'up' && st.didT ? Math.sin(st.didT / .4 * Math.PI) * 30 : 0, low = st.did === 'down' && st.didT, bx = x - 38 - Math.max(0, st.gap ?? 3) * 19;
+      const run = st.phase === 'play'; shadow(bx, g + 2, 14); stand(foeSprite('goose', Math.floor(t * 10) % 2), bx, g + 6 - (run ? Math.abs(Math.sin(t * 13)) * 6 : 0), true); Stops.sign('!', bx, g - 62, '#ff5a4d');
+      Stops.cat(x, g + 6, lift ? 'jump' : low ? 'slide' : run ? 'walk' : 'crouch', st.score ? 'happy' : 'open', Math.floor(t * 12) % 4, lift);
+      if (st.asked) { const c = V.w / 2, y = V.top + (g - V.top) * .36; box(c - 25, y - 25, 50, 50, INK); box(c - 23, y - 23, 46, 46, '#fff6e4'); this.big(st.dir, c, y); box(c - 25, y + 29, 50, 7, INK); box(c - 23, y + 31, 46 * Math.max(0, st.due / st.all), 3, '#e4574c'); }
+      for (let i = 0; i < this.total; i++) { const a = V.w / 2 - this.total * 4 + i * 8; box(a - 1, V.top + 4, 7, 7, INK); box(a, V.top + 5, 5, 5, i < st.n ? '#7fe06a' : '#fff6e4'); }
+    },
+    big(d, x, y) { for (let i = 0; i < 15; i++) { const w = i < 9 ? i * 2 + 2 : 8, k = i * 2 - 14; d === 'right' ? box(x - k - 2, y - w, 2, w * 2, '#2c6b78') : box(x - w, d === 'up' ? y + k : y - k - 2, w * 2, 2, '#2c6b78'); } },
   },
   /* Hold to tiptoe, let go when the dog stirs. */
   sneak: {
