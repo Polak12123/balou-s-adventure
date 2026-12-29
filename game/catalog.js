@@ -140,7 +140,7 @@ function weaponPower(n, pick) {
 const FULL_HOURS = [.5, 1, 2, 3, 6, 12, 24];
 const fullHours = i => FULL_HOURS[i.r + 1];
 // A cooked dinner makes Balou stronger on his next run in Nine Lives Below, by rarity. The best dinner he ate since the last run counts, and so does every dinner in his lunch bag.
-const DINNER = [{ hp: 3 }, { hp: 5 }, { hp: 7, fluff: 2 }, { hp: 9, fluff: 3 }, { hp: 10, swat: 1, fluff: 4 }, { hp: 13, swat: 1, fluff: 6 }];
+const DINNER = [{ hp: 5 }, { hp: 7, fluff: 2 }, { hp: 10, fluff: 4 }, { hp: 13, fluff: 6 }, { hp: 15, swat: 1, fluff: 7 }, { hp: 20, swat: 1, fluff: 10 }];
 const MEAL = [10, 15, 20, 30, 40, 50];   // how many ingredients a dinner takes, by rarity. Only ingredients of its own rarity
 const meal = r => [[r, MEAL[r]]];
 const LUNCH = 2;   // how many dinners fit in the lunch bag
