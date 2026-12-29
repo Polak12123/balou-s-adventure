@@ -55,21 +55,6 @@ function drawTown(t, hot) {
   if (hot) { const [x, y] = placeXY(hot); for (let i = 0; i < 8; i++) { const a = i * .785 + Math.floor(t * 4) * .3, r = i % 2 ? 26 : 22, s = Math.floor(t * 4 + i) % 3; if (s) { box(x + Math.cos(a) * r - 1, y - 7 + Math.sin(a) * r * .75, 3, 1, '#fff6b8'); box(x + Math.cos(a) * r, y - 8 + Math.sin(a) * r * .75, 1, 3, '#fff6b8'); } } }
 }
 
-/* ---------- the dungeon ---------- */
-const DUNGEON = [['#4a4560', '#393450', '#6b6480', '#544c66'], ['#3d5560', '#2d424c', '#5d6b62', '#4a574f'], ['#2f6b74', '#235259', '#6f9a94', '#588079'], ['#6b3a38', '#50292b', '#7d5a48', '#63463a']];
-const groundY = () => Math.round(V.top + (V.bot - V.top) * .76);
-const foeXs = n => n === 1 ? [.7] : n === 2 ? [.54, .83] : [.47, .66, .86];
-function drawDungeon(row, t) {
-  const area = areaOf(Math.max(0, row)), [a, b, c, d] = DUNGEON[area], gy = groundY() - 14; box(0, 0, V.w, gy, a);
-  for (let y = 0, i = 0; y < gy; y += 10, i++) { box(0, y, V.w, 1, b); for (let x = i % 2 ? 0 : 12; x < V.w; x += 24) box(x, y, 1, 10, b); }
-  for (const x of [Math.round(V.w * .33), Math.round(V.w * .93)]) { const y = gy - 60, f = Math.floor(t * 7 + x) % 3; box(x - 13, y - 14, 28, 28, '#ffb84518'); box(x - 8, y - 9, 18, 18, '#ffb84526'); box(x - 1, y + 2, 4, 11, '#8a5a34'); box(x - 2, y - 4, 6, 7, '#ff8f3c'); box(x - 1, y - 6 - f, 4, 7 + f, '#ffd23c'); }
-  if (area === 0) for (const x of [12, 30]) { box(x - 9, gy - 21, 18, 21, INK); box(x - 8, gy - 20, 16, 20, '#a5673a'); box(x - 8, gy - 16, 16, 2, '#586470'); box(x - 8, gy - 6, 16, 2, '#586470'); }
-  if (area === 1) { box(0, gy - 44, V.w, 9, INK); box(0, gy - 43, V.w, 7, '#8fa0ad'); box(0, gy - 38, V.w, 2, '#6b7a87'); for (let x = 20; x < V.w; x += 60) { box(x, gy - 46, 6, 13, '#6b7a87'); box(x + 2, gy - 33 + (t * 30 + x) % 34, 2, 4, '#7cc6ea'); } }
-  if (area === 2) for (let x = 6; x < V.w; x += 34) { box(x, gy - 36, 22, 36, b); box(x + 2, gy - 34, 18, 34, '#184349'); }
-  if (area === 3) { box(4, gy - 40, 40, 40, INK); box(5, gy - 39, 38, 39, '#7d4a27'); box(12, gy - 24, 24, 16, INK); box(14, gy - 22, 20, 12, Math.floor(t * 6) % 2 ? '#ff8f3c' : '#ffb52e'); }
-  box(0, gy, V.w, V.h, c); box(0, gy, V.w, 2, INK); for (let y = gy + 10, i = 0; y < V.h; y += 12, i++) { box(0, y, V.w, 1, d); for (let x = i * 13 % 30; x < V.w; x += 30) box(x, y - 12, 1, 12, d); }
-}
-
 /* ---------- the places Balou flies through. px is how far he is, g where the ground is ---------- */
 function drawPlace(place, px, g, t) {
   const W = V.w, H = V.h, loop = (rate, gap, fn) => { const off = Math.floor(px * rate); for (let i = Math.floor(off / gap) - 1; i * gap - off < W + gap; i++) fn(i * gap - off, Math.abs(i)); };
