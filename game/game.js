@@ -10,7 +10,7 @@ const FREE = ITEMS.filter(i => i.r < 0).map(i => i.id);
 // fish: gold coins, which pay for anything. It keeps its old name so that older saves still work. purse: the coins of every place. lv: the level of every kind of item.
 const fresh = () => ({ at: Date.now(), fish: 20, xp: 0, needs: { food: 45, fun: 50, love: 45, rest: 90 }, sleeping: false, sound: true, advisor: 'both', turn: 'felix',
   have: Object.fromEntries(FREE.map(i => [i, 1])), pieces: {}, seen: {}, sets: [], fresh: [], decor: { wall: 'teal', rug: 'oval', bed: 'cushion', corner: '', plant: '', art: '', toy: 'dragonfly', collar: '', cape: '', boots: '' },
-  lv: {}, purse: {}, depth: null, friends: {}, feast: 0, gift: '', hot: 'garden', best: {}, flights: 0, bosses: 0, view: 'home', trip: null });
+  lv: Object.fromEntries(Object.keys(PATH).map(k => [k, 0])), purse: {}, depth: null, friends: {}, feast: 0, gift: '', hot: 'garden', best: {}, flights: 0, bosses: 0, view: 'home', trip: null });
 function load(raw) {
   const s = fresh(); if (!raw || typeof raw !== 'object') return s;
   const num = v => Number.isFinite(v) && v >= 0;
@@ -125,6 +125,11 @@ function upgradeRow(slot) {
   const n = S.lv[slot], full = n >= topLevel(slot), id = nextLead(slot), miss = lacks(slot), p = full || miss ? null : plan(slot), show = id || wornIn(slot), r = full ? PATH[slot].length - 1 : Math.floor(n / LEVELS), now = bonusText(levelBonus(slot, n));
   return `<button class="btn opt up" ${rar(r)} data-up="${slot}" ${full ? 'disabled' : ''}><i class="im">${miss ? pic(pieceSprite(id, need(id) - miss)) : itemPic(show)}</i><span><b>${slotName(slot)}</b> ${levelName(n)}<i class="lvl"><i style="width:${full ? 100 : n % LEVELS || (n && id ? 100 : 0)}%"></i></i><small>${id ? `${n ? 'Next' : 'First'}: ${ITEM[id].name}, <em>${RARITY[ITEM[id].r].name.toLowerCase()} 1</em>` : now || 'Every 10 levels: +1 courage'}</small></span><span class="pay">${full ? 'Best!' : miss ? `${need(id) - miss} of ${need(id)}<small>pieces</small>` : `${priceTag(p.cost, placeOf(slot))}<small>+${p.levels} ${p.levels === 1 ? 'level' : 'levels'}</small>`}</span></button>`;
 }
+// For testing only: remove testRow and the DO.test buttons before the game is released. The real save is put aside first.
+const ASIDE = 'balou.before', aside = () => { try { return localStorage.getItem(ASIDE); } catch { return null; } };
+const testRow = () => `<div class="shead"><b>For testing</b></div><div class="row"><button class="btn" data-do="testcoins">999999 coins</button><button class="btn" data-do="testpieces">All pieces</button></div>${aside() ? '<button class="btn wide" data-do="testback" style="margin-top:8px">Back to my real save</button>' : ''}`;
+const testStart = () => { try { if (!aside()) localStorage.setItem(ASIDE, JSON.stringify(S)); } catch {} };
+const testDone = text => { Sound.good(); toast(text, 3500); hud(); drawSheet(); save(); };
 const timesRow = () => `<div class="row">${[[1, 'x1'], [10, 'x10'], [0, 'Max']].map(([n, t]) => `<button class="btn" data-times="${n}" aria-pressed="${times === n}">${t}</button>`).join('')}</div>`;
 
 /* ================= Mickey and Felix ================= */
@@ -267,7 +272,7 @@ function closeSheet() { if (!sheet) return; sheet = null; $('stage').classList.r
 const SHEETS = {
   feed: () => ["What's for dinner?", `<div class="grid">${ITEMS.filter(i => i.slot === 'food' && i.r < 5).map(i => `<button class="box" ${rar(i.r)} data-feed="${i.id}"><span class="im">${itemPic(i.id)}</span>${i.name}${i.r < 0 ? '<small>Always there</small>' : S.have[i.id] ? `<small>You have ${S.have[i.id]}</small>` : priceTag(snackCost(i), 'market')}${i.id === 'cake' ? effectHtml('cake') : ''}</button>`).join('')}</div>${purseRow(['market', ''])}<p>Tasty food fills Balou up more, and he loves you for it.</p>`],
   room: () => [GEAR.includes(tab) ? "Balou's gear" : "Balou's room", `<div class="tabs">${SLOTS.filter(s => s[0] !== 'food').map(([id, n]) => `<button class="btn" data-tab="${id}" aria-pressed="${id === tab}">${n}</button>`).join('')}</div>${upgradeRow(tab)}<p>${GEAR.includes(tab) ? 'Gear is active: tap it during a fight in Nine Lives Below.' : 'Furniture is passive: it always helps in Nine Lives Below while it is in use.'}</p><div class="grid">${(CAN_BE_EMPTY.includes(tab) ? [`<button class="box" data-put="" aria-pressed="${!S.decor[tab]}"><span class="im"></span>Nothing</button>`] : []).concat(ITEMS.filter(i => i.slot === tab && S.have[i.id]).map(i => `<button class="box" ${rar(i.r)} data-put="${i.id}" aria-pressed="${S.decor[tab] === i.id}"><span class="im">${itemPic(i.id)}</span>${i.name}${i.friend ? '<small>A gift</small>' : i.r >= 0 ? `<small>${RARITY[i.r].name}</small>` : ''}${effectHtml(i.id)}</button>`)).join('')}</div>`],
-  store: () => ['Shop', `<p>Every place has its own coins. Gold coins from Nine Lives Below pay for anything.</p>${timesRow()}${Object.keys(PLACES).filter(p => PLACES[p].pays && p !== 'market').sort((a, b) => (b === placeId) - (a === placeId)).map(p => `<div class="shead"><b>${PLACES[p].name}</b>${purseRow([p, ''])}</div>${PLACES[p].pays.map(upgradeRow).join('')}`).join('')}`],
+  store: () => ['Shop', `<p>Every place has its own coins. Gold coins from Nine Lives Below pay for anything.</p>${timesRow()}${Object.keys(PLACES).filter(p => PLACES[p].pays && p !== 'market').sort((a, b) => (b === placeId) - (a === placeId)).map(p => `<div class="shead"><b>${PLACES[p].name}</b>${purseRow([p, ''])}</div>${PLACES[p].pays.map(upgradeRow).join('')}`).join('')}${testRow()}`],
   book: () => { const n = FINDS.filter(i => S.seen[i.id]).length; return ['Scrapbook', `<p>${n} of ${FINDS.length} complete. Every item has 100 levels in each rarity. After level 100 it needs pieces from Nine Lives Below for the next rarity. A full page gives 500 gold coins, and godlike finds do not count for that.</p><button class="btn go wide" data-do="trade" style="margin-bottom:14px">Trade up pieces</button>${SLOTS.map(([id, name]) => { const l = FINDS.filter(i => i.slot === id); return `<p><b>${name}</b>, ${l.filter(i => S.seen[i.id]).length} of ${l.length}</p><div class="grid">${l.map(i => S.seen[i.id] ? `<div class="box" ${rar(i.r)}><span class="im">${itemPic(i.id)}</span>${i.name}<small>${RARITY[i.r].name}</small>${effectHtml(i.id)}</div>` : `<div class="box ${i.r ? '' : 'un'}" ${rar(i.r)}>${progress(i)}${S.pieces[i.id] ? i.name : '?'}<small>${RARITY[i.r].name}</small>${countText(i)}</div>`).join('')}</div>`; }).join('')}`]; },
   trade: () => {
     const r = offer.length ? ITEM[offer[0]].r : -1, list = FINDS.filter(i => i.r < TRADE_UP_TO && spare(i.id) > 0 && (r < 0 || i.r === r)).sort((a, b) => a.r - b.r);
@@ -390,6 +395,9 @@ function pickCard(i) { if (locked) return; const f = S.trip.fight, k = cardOf(f.
 /* ================= everything you can press ================= */
 const pickedDepth = () => Math.min(S.depth ?? S.bosses, S.bosses, DEPTH.max);
 const DO = {
+  testcoins() { testStart(); S.fish = 999999; testDone('999999 gold coins. They pay for anything.'); },
+  testpieces() { testStart(); for (const l of Object.values(PATH).flat()) if (ITEM[l[0]].r > 0 && !S.have[l[0]]) S.pieces[l[0]] = need(l[0]); testDone('Balou has all the pieces for every rarity.'); },
+  testback() { const old = aside(); if (!old) return; try { S = load(JSON.parse(old)); localStorage.removeItem(ASIDE); } catch { return; } S.at = Date.now(); S.view = 'town'; wear(); ui(); testDone('Your real save is back.'); },
   sound() { S.sound = Sound.on = !S.sound; Sound.tap(); hud(); save(); }, stop: () => endPlay(), home: goHome,
   food: () => !bowl && openSheet('feed'), fun: startPlay, love: () => run([walkTo(() => spot().front, 62), act(() => toast('Stroke Balou with your finger.')), wait(9)]), rest: toBed,
   room() { if (S.fresh.length) { const i = ITEM[S.fresh.at(-1)]; if (i.slot !== 'food') tab = i.slot; S.fresh = []; } openSheet('room'); }, book: () => openSheet('book'),
