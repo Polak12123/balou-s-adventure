@@ -249,8 +249,8 @@ textarea{display:block;width:calc(100% - 6px);height:74px;margin:3px 3px 10px;pa
 .inbag{color:#2f7a3a}
 
 /* The title screen covers everything. What is under it keeps its place, but can't be seen or tapped. */
-#title{position:absolute;inset:0;width:100%;z-index:20}#title[hidden]{display:none}
+#title{position:absolute;inset:0;width:100%;z-index:20}#title[hidden]{display:none}#titleArt{position:absolute;left:0;top:0;image-rendering:pixelated}
 #title span{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 14px);text-align:center;font-size:30px;color:#fff6e0;text-shadow:2px 2px 0 #1c0f33,-2px 0 0 #1c0f33,0 -2px 0 #1c0f33,2px 0 0 #1c0f33,0 4px 0 #1c0f33;animation:blink 1.6s steps(1) infinite}
-@keyframes blink{70%{opacity:.25}}
+@keyframes blink{70%{opacity:.6}}
 #stage.title :is(#top,#dock,#marks,#sheet,#below,#toast),#stage.title :is(#top,#dock,#marks,#sheet,#below) *{visibility:hidden!important}
 @media(prefers-reduced-motion:reduce){#title span{animation:none}}
