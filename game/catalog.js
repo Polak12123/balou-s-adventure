@@ -121,7 +121,7 @@ const FLY = {
   snack: [8, 20, 40, 80, 160],                    // price of food, by rarity
 };
 // Every boss Balou has calmed makes Nine Lives Below one level deeper: tougher animals and more coins.
-const DEPTH = { max: 199, luck: .4, hp: .15, hit: .1, coins: .15, godlike: 2, salmon: .35 };   // godlike: from this many bosses on, every boss gives a godlike piece. salmon: the chance that the boss also has godlike food
+const DEPTH = { max: 199, luck: .4, hp: .15, hit: .1, coins: .05, godlike: 2, salmon: .35 };   // godlike: from this many bosses on, every boss gives a godlike piece. salmon: the chance that the boss also has godlike food
 const entryFee = depth => 30 + 10 * depth;   // fish market coins
 
 // Advice. Mickey is the wise eldest: dry, sensible, and secretly a big cuddler. Felix is bouncy and brave (placeholder). {b} is filled in by the game.
