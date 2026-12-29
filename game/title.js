@@ -1,4 +1,4 @@
-// The title screen: at night Balou runs out of the cave with a sword in his mouth. Mickey and Felix watch from their stall.
+// The title screen: at night Balou sits in front of the cave with a sword in his mouth. Mickey and Felix watch from their stall.
 // Balou holds one pose; only small lights move. This picture has its own canvas with pixels half as big as in the game, for more detail.
 // Every tap goes on to the game. game.js calls Title.draw as long as Title.on is true.
 const Title = (() => {
@@ -85,30 +85,30 @@ const HERO = { w: 330, h: 316, x: 136, y: 116 };   // x, y is the middle of his 
 const heroSprite = () => catCache.hero ??= (() => {
   const { w, h, x: X, y: Y } = HERO, p = new Px(w, h), P = list => list.map(([a, b, c]) => [X + a, Y + b, c]);
   const base = '#2b2538', deep = '#1b1626', lit = '#433a57', shine = '#665a82', line = '#0c0716', pink = '#c77d92', add = (fn, t = 2) => piece(p, 0, 0, w, h, fn, t, line);
-  // The body follows photos of cats running at the camera: a deep chest, elbows close to it, both front legs coming down from under the
-  // shoulders, a narrow waist, and strong thighs with the heels far back. flesh() is a limb whose thickness changes at every joint: x, y, thickness.
+  // He sits up straight: a deep chest, two front legs side by side under it, a round thigh on each side and the tail around him.
+  // flesh() is a limb whose thickness changes at every joint: x, y, thickness.
   const flesh = (q, pts, c, dx = 0, dy = 0, k = 1) => { const a = curve(P(pts.map(([x, y]) => [x, y])), false), b = curve(pts.map(z => [z[2], 0]), false); for (let i = 0; i + 1 < a.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(a[i + 1][0] - a[i][0], a[i + 1][1] - a[i][1]))); for (let u = 0; u <= n; u++) { const f = u / n, r = b[i][0] + (b[i + 1][0] - b[i][0]) * f; q.ell(a[i][0] + (a[i + 1][0] - a[i][0]) * f + dx * r, a[i][1] + (a[i + 1][1] - a[i][1]) * f + dy * r, r * k, r * k, c); } } return q; };
   // A leg with its paw. toe is where the paw points: [x, y, size].
   const leg = (pts, toe, far) => add(q => {
     const c = far ? '#221c2f' : base, [a, b, r] = toe; flesh(q, pts, c); q.ell(X + a, Y + b, r, r * .78, c);
     clip(q, z => { flesh(z, pts, deep, .62, .2, .75); z.ell(X + a + r * .3, Y + b + r * .62, r, r * .45, deep); if (!far) { flesh(z, pts.slice(1), lit, -.62, -.1, .2); z.ell(X + a - r * .25, Y + b - r * .42, r * .5, r * .2, shine); } else z.ell(X + a - r * .2, Y + b - r * .4, r * .5, r * .2, lit); for (const u of [-.34, .28]) z.line([[X + a + r * u, Y + b + r * .12], [X + a + r * u * 1.15, Y + b + r * .72]], line, 2); });
   });
-  // tail, flying behind him
-  add(q => { const t = [[100, 66], [126, 52], [136, 20], [130, -14], [144, -44], [168, -48]]; brush(q, P(t), 11, 8, base); clip(q, z => { brush(z, P(t.map(([a, b]) => [a + 6, b + 4])), 6, 4, deep); brush(z, P(t.map(([a, b]) => [a - 6, b - 4])), 2, 1.5, shine); }); });
-  leg([[98, 80, 24], [118, 98, 15], [147, 102, 8], [161, 115, 7]], [166, 120, 11], true);
-  // chest, back and belly in one piece
+  // tail, around his side with the tip up
+  add(q => { const t = [[40, 160], [74, 168], [102, 160], [114, 138], [108, 116], [116, 98]]; brush(q, P(t), 12, 8.5, base); clip(q, z => { brush(z, P(t.map(([a, b]) => [a + 5, b + 5])), 6, 4, deep); brush(z, P(t.map(([a, b]) => [a - 5, b - 5])), 2, 1.6, shine); }); });
+  // back, chest and hips in one shape
   add(q => {
-    blob(q, P([[-46, 40], [-49, 74], [-40, 104], [-18, 121], [8, 122], [34, 114], [58, 107], [84, 110], [108, 98], [117, 74], [104, 52], [76, 44], [44, 38]]), base);
-    clip(q, z => { blob(z, P([[-24, 122], [4, 114], [30, 104], [58, 96], [78, 100], [80, 124], [0, 134]]), deep); blob(z, P([[54, 48], [80, 49], [102, 60], [110, 74], [96, 63], [76, 56]]), lit); blob(z, P([[-47, 58], [-40, 60], [-39, 84], [-30, 102], [-42, 98], [-51, 76]]), lit); });
+    blob(q, P([[-42, 40], [-45, 72], [-55, 104], [-68, 136], [-68, 162], [-50, 174], [0, 176], [50, 174], [68, 162], [68, 136], [55, 104], [45, 72], [42, 40]]), base);
+    clip(q, z => { blob(z, P([[34, 50], [40, 84], [52, 116], [54, 150], [44, 178], [84, 180], [84, 110], [56, 50]]), deep); blob(z, P([[-42, 56], [-35, 58], [-39, 82], [-50, 106], [-56, 106], [-47, 74]]), lit); });
   });
-  // the near back leg pushes off; its thigh melts into the hip
-  leg([[88, 80, 28], [92, 106, 21], [119, 126, 10], [136, 144, 8]], [142, 151, 13]);
-  blob(p, P([[58, 62], [80, 54], [102, 62], [108, 80], [98, 92], [76, 90], [60, 80]]), base); blob(p, P([[74, 56], [88, 56], [104, 66], [109, 80], [98, 70], [86, 63]]), lit); brush(p, P([[66, 88], [63, 100], [66, 112]]), 1, 1, line);
-  // front legs: one folded at the wrist, one reaching for the ground. The shoulders flow into the chest
-  leg([[24, 82, 21], [33, 112, 15], [18, 134, 11], [10, 142, 10]], [5, 154, 16]);
-  blob(p, P([[2, 62], [30, 60], [46, 72], [46, 92], [36, 101], [18, 100], [4, 90]]), base); brush(p, P([[46, 84], [47, 96], [43, 106]]), 1.2, 1, line); blob(p, P([[32, 68], [42, 76], [43, 92], [38, 84]]), lit);
-  leg([[-24, 80, 22], [-39, 110, 17], [-60, 133, 12], [-73, 147, 11]], [-80, 157, 18]);
-  blob(p, P([[-43, 62], [-20, 58], [0, 66], [0, 88], [-8, 101], [-26, 104], [-39, 96], [-45, 80]]), base); blob(p, P([[-44, 64], [-37, 66], [-38, 86], [-42, 98], [-46, 82]]), lit); brush(p, P([[-9, 104], [-3, 96], [0, 86]]), 1, .6, deep);
+  // back paws first, then the round thighs over them
+  for (const s of [-1, 1]) {
+    add(q => { q.ell(X + s * 49, Y + 169, 22, 11, s < 0 ? base : '#252031'); clip(q, z => { z.ell(X + s * 49, Y + 178, 22, 8, deep).ell(X + s * 49 - 5, Y + 162, 9, 2.4, s < 0 ? shine : lit); for (const u of [50, 58]) z.line([[X + s * u, Y + 169], [X + s * (u + 1), Y + 177]], line, 2); }); });
+    clip(p, z => { blob(z, P([[s * 26, 124], [s * 44, 112], [s * 62, 124], [s * 68, 144], [s * 60, 160], [s * 40, 164], [s * 26, 154]]), s < 0 ? base : '#231d30'); if (s < 0) blob(z, P([[-60, 128], [-46, 116], [-34, 120], [-48, 124], [-59, 140]]), lit); else blob(z, P([[36, 118], [46, 114], [56, 121], [46, 120]]), lit); });
+    brush(p, P([[s * 33, 116], [s * 25, 132], [s * 27, 150], [s * 38, 161]]), 1.2, 1, line); brush(p, P([[s * 38, 161], [s * 52, 161], [s * 64, 154]]), 1.2, 1, line);
+  }
+  // front legs, straight down from the chest
+  for (const s of [1, -1]) leg([[s * 15, 88, 17], [s * 16, 114, 14.5], [s * 15, 140, 12], [s * 15, 158, 12]], [s * 17, 167, 17]);
+  blob(p, P([[-34, 58], [0, 56], [34, 58], [36, 80], [30, 100], [14, 106], [0, 101], [-14, 106], [-30, 100], [-36, 80]]), base); blob(p, P([[-34, 64], [-28, 66], [-28, 84], [-24, 98], [-31, 94], [-35, 80]]), lit); blob(p, P([[24, 62], [35, 62], [36, 80], [30, 99], [20, 104], [26, 84]]), deep); brush(p, P([[0, 100], [0, 112]]), 1, 1, line);
   // the white tuft
   blob(p, P([[-13, 68], [0, 64], [13, 68], [11, 80, 1], [6, 78], [2, 91, 1], [-3, 80], [-9, 84, 1]]), '#f7f3fb'); blob(p, P([[4, 68], [13, 68], [11, 80, 1], [6, 78], [3, 88, 1]]), '#c9bfdc');
 
@@ -240,12 +240,9 @@ const still = ({ w, h, feet, me, cave, stall, logo }) => {
   const [sx, sy] = stall, dim = (s, a) => far(s, '#241c58', a); box(sx - 88, sy - 3, 176, 7, '#152f45'); glow(sx, sy - 90, 130, '#ffb35a', .3); V.g.drawImage(dim(stallBack2(), .12), sx - 92, sy - 200); glow(sx, sy - 112, 66, '#ffd08a', .4);
   stand(dim(fine(catSprite('mickey', 'sit', 'open', 0)), .05), sx - 35, sy - 33); put(dim(fine(catSprite('felix', 'sit', 'open', 0)), .06), sx + 35 - 64, sy - 33 - 120, true); V.g.drawImage(dim(stallFront2(), .13), sx - 96, sy - 203);
   for (let i = 0; i < 9; i++) { const u = i / 8, x = sx - 78 + u * 156, y = sy - 152 + Math.sin((u * 2 % 1) * Math.PI) * 9; box(x, y - 2, 2, 2, '#2a1428'); disc(x, y + 2, 3, ['#ffe08a', '#ff9fb0', '#9fe0e8'][i % 3]); box(x - 1, y, 1, 1, '#fff'); glow(x, y + 2, 11, ['#ffe08a', '#ff9fb0', '#9fe0e8'][i % 3], .3); }
-  // light behind Balou, dust under his paws, his shadow, and Balou himself
-  glow(me + 20, feet - 190, 150, '#b58cff', .22); for (const [a, b, r, k] of [[0, 0, 74, 7], [70, -26, 40, 5]]) for (let j = -k; j <= k; j++) { const q = r * Math.sqrt(1 - (j / (k + 1)) ** 2); box(me + a - q, feet + b + j, q * 2, 1, '#1a103ab0'); }
-  const puff = (x, y, k) => paint(x - 30, y - 26, 64, 52, q => { for (const [a, b, r] of [[16, 32, 9], [28, 24, 13], [42, 28, 11], [50, 36, 7], [32, 36, 11]]) q.ell(32 + (a - 32) * k, 28 + (b - 28) * k, r * k, r * k, '#b9a9da'); clip(q, z => { for (const [a, b, r] of [[15, 29, 7], [27, 20, 10], [41, 25, 8], [31, 32, 7]]) z.ell(32 + (a - 32) * k, 28 + (b - 28) * k, r * k, r * k * .85, '#e6dcf8'); z.ell(32 - 7 * k, 28 - 11 * k, 4 * k, 2.4 * k, '#ffffff'); }); }, 2, '#40336c');
-  puff(me + 148, feet - 46, 1); puff(me + 112, feet - 22, .8); puff(me + 172, feet - 78, .6); puff(me + 74, feet - 8, .5);
-  for (const [a, b, c, d] of [[112, -250, 150, -278], [128, -226, 170, -250], [84, -290, 112, -322], [-108, -150, -140, -160], [-104, -170, -128, -184]]) { const p = new Px(w, h); brush(p, [[me + a, feet + b], [me + c, feet + d]], .7, 2, '#d9ccff'); V.g.drawImage(toCanvas(p), 0, 0); }
-  put(heroSprite(), me - HERO.x, feet - 14 - 190 - HERO.y);
+  // light behind Balou, his shadow, and Balou himself
+  glow(me + 14, feet - 170, 150, '#b58cff', .22); for (let j = -9; j <= 9; j++) { const q = Math.sqrt(1 - (j / 10) ** 2); box(me + 10 - 98 * q, feet - 6 + j, 196 * q, 1, '#1a103ab0'); }
+  put(heroSprite(), me - HERO.x, feet - 180 - HERO.y);
   // leaves in the corners, close to us
   for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const a = s < 0 ? i * 10 - 8 : w + 8 - i * 10, k = 58 - i * 5 + rnd(i, s + 3) * 12, p = new Px(60, 90), c = i % 2 ? '#16394a' : '#102b3e'; blob(p, [[26, 88, 1], [22, 88 - k * .5], [30 - s * -9, 88 - k, 1], [34, 88 - k * .5], [34, 88, 1]], c); p.line([[30, 86], [30, 88 - k * .5], [30 + s * 7, 90 - k]], '#235667', 1); V.g.drawImage(toCanvas(p), Math.round(a - 30), h - 88 + 6); }
   V.g.drawImage(vignette(w, h, .9), 0, 0); put(logoSprite(), Math.round((w - 352) / 2), logo);
@@ -263,7 +260,7 @@ const Title = {
       const flame = Math.floor(t * 8) % 3, tx = cave[0] + 147, ty = cave[1] - 200; glow(tx, ty - 8, 64 + flame * 2, '#ff9a4a', .35); disc(tx, ty - 7, 8, '#f2602e', 14 + flame); disc(tx, ty - 5, 6, '#ffa03c', 10 + flame); disc(tx, ty - 3, 4, '#ffe58a', 6); box(tx - 3 + flame * 2, ty - 27 - flame * 2, 2, 3, '#ffb05a');
       for (let i = 0; i < 7; i++) { const a = rnd(i, 41) * w, b = q.logo + 176 + rnd(i, 42) * 60, s = Math.sin(t * 1.2 + i * 1.9); if (s > .3 && a < w - 120) { box(a - 2, b, 5, 1, '#fff6e0'); box(a, b - 2, 1, 5, '#fff6e0'); } }
       for (let i = 0; i < 12; i++) { const a = Math.sin(t * 1.4 + i * 2.1); if (a < 0) continue; const x = rnd(i, 71) * w + Math.sin(t * .4 + i) * 14, y = feet - 60 + rnd(i, 72) * 110 + Math.cos(t * .6 + i * 2) * 8; glow(x, y, 9, '#e8ff9a', a > .5 ? .5 : .25); box(x, y, 2, 2, '#faffd0'); }
-      const s = t % 4, x = me + 140, y = feet - 180; if (s < .5) { const r = s < .12 || s > .38 ? 5 : 10; box(x - r, y, r * 2 + 1, 1, '#fff'); box(x, y - r, 1, r * 2 + 1, '#fff'); disc(x, y, 2, '#fff'); }
+      const s = t % 4, x = me + 140, y = feet - 156; if (s < .5) { const r = s < .12 || s > .38 ? 5 : 10; box(x - r, y, r * 2 + 1, 1, '#fff'); box(x, y - r, 1, r * 2 + 1, '#fff'); disc(x, y, 2, '#fff'); }
     } finally { [V.g, V.w, V.h] = was; }
   },
 };
