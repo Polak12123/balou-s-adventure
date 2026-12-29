@@ -140,7 +140,7 @@ function weaponPower(n, pick) {
 const FULL_HOURS = [.5, 1, 2, 3, 6, 12, 24];
 const fullHours = i => FULL_HOURS[i.r + 1];
 // A cooked dinner makes Balou stronger on his next run in Nine Lives Below, by rarity. The best dinner he ate since the last run counts, and so does every dinner in his lunch bag.
-const DINNER = [{ hp: 5 }, { hp: 7, fluff: 2 }, { hp: 10, fluff: 4 }, { hp: 13, fluff: 6 }, { hp: 15, swat: 1, fluff: 7 }, { hp: 20, swat: 1, fluff: 10 }];
+const DINNER = [{ hp: 4 }, { hp: 6, fluff: 2 }, { hp: 8, fluff: 3 }, { hp: 10, fluff: 5 }, { hp: 12, fluff: 6 }, { hp: 15, swat: 1, fluff: 7 }];
 const MEAL = [10, 15, 20, 30, 40, 50];   // how many ingredients a dinner takes, by rarity. Only ingredients of its own rarity
 const meal = r => [[r, MEAL[r]]];
 const LUNCH = 2;   // how many dinners fit in the lunch bag
@@ -179,7 +179,7 @@ const FLY = {
   body: [9, 8],                                   // half the size of what can bump
 };
 // Every boss Balou has calmed makes Nine Lives Below one level deeper: tougher animals and more coins.
-const DEPTH = { max: 199, tough: 1.08, sharp: 1.12, luck: .4, hp: .18, more: .0015, hit: .13, coins: .05, godlike: 2, salmon: .35 };   // tough and sharp: how much stronger everybody is, in health and in attack. godlike: from this many bosses on, every boss gives a godlike piece. salmon: the chance that the boss also has godlike food
+const DEPTH = { max: 199, tough: 1.08, sharp: 1.12, luck: .4, hp: .175, more: .0015, hit: .13, coins: .05, godlike: 2, salmon: .35 };   // tough and sharp: how much stronger everybody is, in health and in attack. godlike: from this many bosses on, every boss gives a godlike piece. salmon: the chance that the boss also has godlike food
 const entryFee = depth => 30 + 10 * depth;   // gold
 
 // Advice. Mickey is the wise eldest: dry, sensible, and secretly a big cuddler. Felix is bouncy and brave (placeholder). {b} is filled in by the game.

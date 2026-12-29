@@ -166,8 +166,8 @@ const FOES = {
 const FLOORS = [
   { name: 'The cellar', hp: 1.3, hit: 1.27, deep: .004, rooms: 16, easy: [['goose'], ['squirrel', 'squirrel'], ['mouse', 'mouse', 'mouse'], ['magpie'], ['moth']], hard: [['sleeper'], ['hedgehog'], ['dog'], ['spider'], ['magpie', 'squirrel'], ['goose', 'mouse'], ['moth', 'moth'], ['squirrel', 'mouse', 'mouse'], ['hedgehog', 'mouse']], elite: ['raccoon', 'gander', 'possum'], boss: ['bulldog', 'mother', 'ratking'] },
   { name: 'The old baths', hp: 1.52, hit: 1.35, deep: .004, rooms: 16, easy: [['cloud'], ['duck'], ['frog'], ['bat'], ['crab'], ['eel'], ['shark']], hard: [['duck', 'bubble'], ['crab', 'bubble'], ['cloud', 'spider'], ['frog', 'moth'], ['bat', 'bat'], ['duck', 'duck'], ['sponge', 'bubble'], ['eel', 'duck'], ['shark', 'bat'], ['sponge', 'eel']], elite: ['swan', 'octopus', 'turtle'], boss: ['washer', 'croc', 'drain'] },
-  { name: 'The boiler room', hp: 2, hit: 1.65, rooms: 16, easy: [['toaster'], ['alarm'], ['dryer'], ['ember', 'ember'], ['iron'], ['kettle'], ['fan']], hard: [['toaster', 'ember'], ['alarm', 'bat'], ['tick', 'ember'], ['dryer', 'cloud'], ['ember', 'ember', 'ember'], ['toaster', 'bubble'], ['iron', 'bulb'], ['fan', 'tick'], ['kettle', 'ember'], ['bulb', 'bulb']], elite: ['robovac', 'mecha', 'sewing'], boss: ['vacuum', 'boiler', 'dragon'] },
-  { name: 'The First Temple', hp: 1.6, hit: 1.4, deep: .008, path: ['rest', 'shop', 'elite', 'boss'], elite: ['sphinx', 'twin'], boss: ['firstcat'] },
+  { name: 'The boiler room', hp: 2.06, hit: 1.69, rooms: 16, easy: [['toaster'], ['alarm'], ['dryer'], ['ember', 'ember'], ['iron'], ['kettle'], ['fan']], hard: [['toaster', 'ember'], ['alarm', 'bat'], ['tick', 'ember'], ['dryer', 'cloud'], ['ember', 'ember', 'ember'], ['toaster', 'bubble'], ['iron', 'bulb'], ['fan', 'tick'], ['kettle', 'ember'], ['bulb', 'bulb']], elite: ['robovac', 'mecha', 'sewing'], boss: ['vacuum', 'boiler', 'dragon'] },
+  { name: 'The First Temple', hp: 1.66, hit: 1.45, deep: .008, path: ['rest', 'shop', 'elite', 'boss'], elite: ['sphinx', 'twin'], boss: ['firstcat'] },
 ];
 
 /* ---------- lucky charms: they work until the end of the run ---------- */

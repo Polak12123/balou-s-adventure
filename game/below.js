@@ -255,7 +255,7 @@ const Below = (() => {
     if (t.phase === 'map') { if (t.hp < t.max * .35) tell('mapHurt'); else if (t.bag.length > 1 && Math.random() < .5) tell('risk', t.bag.length); else if (t.row < 0 || Math.random() < .4) tell('map'); }
     if (['rest', 'stash', 'shop', 'event', 'gift', 'quest'].includes(t.phase) && !t.data?.meet && Math.random() < (t.phase === 'gift' ? 1 : .4)) tell(t.phase); if (t.phase === 'end') tell(t.data.how === 'sleepy' ? 'lost' : 'won');
     if (t.phase === 'fight' && t.fight.turn === 1) { if (t.floor + t.row === 0) tell('tutorial'); else if (t.gear?.length && t.row === 0) tell('power'); fadeTip(); if (t.fight.kind !== 'fight') banner(t.fight.kind === 'boss' ? FOES[t.boss].name : 'Big trouble!', 'red'); }
-    draw(); news();
+    draw(); news(); G.tune();
   }
   const fadeTip = () => { const mine = says; if (mine) setTimeout(() => { if (says === mine) { says = ''; $('.bsay')?.remove(); } }, 5000); };
   // A word of advice at the start of a turn, each kind once in a fight.
