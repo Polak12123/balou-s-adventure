@@ -120,7 +120,7 @@ function nextFloor(t) { t.floor++; t.boss = pickOne(FLOORS[t.floor].boss); t.row
 /* ---------- fights ---------- */
 // How much stronger than in below-data.js everybody is, by level and by floor.
 const floorOf = t => FLOORS[t.floor], deepOf = t => 1 + (floorOf(t).deep || 0) * Math.min(60, t.depth);
-const hpScale = t => (1 + DEPTH.hp * t.depth + DEPTH.more * t.depth ** 2) * floorOf(t).hp * deepOf(t), hitScale = t => (1 + DEPTH.hit * t.depth) * floorOf(t).hit * deepOf(t);
+const hpScale = t => DEPTH.tough * (1 + DEPTH.hp * t.depth + DEPTH.more * t.depth ** 2) * floorOf(t).hp * deepOf(t), hitScale = t => DEPTH.sharp * (1 + DEPTH.hit * t.depth) * floorOf(t).hit * deepOf(t);
 function makeFoe(t, id, first) {
   const F = FOES[id], b = t.bonus, big = F.big, hp = F.pop ? F.hp[0] : Math.round(between(...F.hp) * hpScale(t) * (rule(t, 'party') ? 1.1 : 1) * (rule(t, 'crowd') && big && t.map[t.row]?.[t.col]?.type === 'elite' ? 1.2 : 1));
   return { id, hp, max: hp, block: rule(t, 'echo') && first ? Math.round(5 * hpScale(t)) : 0, bold: (rule(t, 'moon') ? 1 : 0) + (has(t, 'capcrown') ? 2 : 0), charm: first && b.wish || 0, dizzy: first && b.dizzy || 0, tangle: 0, took: 0, dodge: F.flutter || 0, step: F.from || big || F.pop || !first || F.moves.some(m => m.wind || m.flee) ? 0 : between(0, F.moves.length - 1) };
