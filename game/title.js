@@ -85,21 +85,32 @@ const HERO = { w: 330, h: 316, x: 136, y: 116 };   // x, y is the middle of his 
 const heroSprite = () => catCache.hero ??= (() => {
   const { w, h, x: X, y: Y } = HERO, p = new Px(w, h), P = list => list.map(([a, b, c]) => [X + a, Y + b, c]);
   const base = '#2b2538', deep = '#1b1626', lit = '#433a57', shine = '#665a82', line = '#0c0716', pink = '#c77d92', add = (fn, t = 2) => piece(p, 0, 0, w, h, fn, t, line);
-  const leg = (pts, r0, r1, far) => add(q => { brush(q, P(pts), r0, r1, far ? deep : base); if (!far) clip(q, z => { brush(z, P(pts.map(([a, b]) => [a + r0 * .55, b + r0 * .3])), r0 * .6, r1 * .5, deep); brush(z, P(pts.map(([a, b]) => [a - r0 * .5, b - r0 * .45])), 2.4, 1.6, lit); }); });
-  const foot = (a, b, r, far) => add(q => { q.ell(X + a, Y + b, r, r * .72, far ? '#252031' : '#383048'); clip(q, z => { z.ell(X + a - r * .2, Y + b - r * .42, r * .6, r * .26, far ? lit : shine); z.ell(X + a, Y + b + r * .75, r, r * .3, deep); for (const s of [-.33, .33]) z.line([[X + a + r * s, Y + b + r * .1], [X + a + r * s, Y + b + r * .7]], line, 2); }); });
+  // The body follows photos of cats running at the camera: a deep chest, elbows close to it, both front legs coming down from under the
+  // shoulders, a narrow waist, and strong thighs with the heels far back. flesh() is a limb whose thickness changes at every joint: x, y, thickness.
+  const flesh = (q, pts, c, dx = 0, dy = 0, k = 1) => { const a = curve(P(pts.map(([x, y]) => [x, y])), false), b = curve(pts.map(z => [z[2], 0]), false); for (let i = 0; i + 1 < a.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(a[i + 1][0] - a[i][0], a[i + 1][1] - a[i][1]))); for (let u = 0; u <= n; u++) { const f = u / n, r = b[i][0] + (b[i + 1][0] - b[i][0]) * f; q.ell(a[i][0] + (a[i + 1][0] - a[i][0]) * f + dx * r, a[i][1] + (a[i + 1][1] - a[i][1]) * f + dy * r, r * k, r * k, c); } } return q; };
+  // A leg with its paw. toe is where the paw points: [x, y, size].
+  const leg = (pts, toe, far) => add(q => {
+    const c = far ? '#221c2f' : base, [a, b, r] = toe; flesh(q, pts, c); q.ell(X + a, Y + b, r, r * .78, c);
+    clip(q, z => { flesh(z, pts, deep, .62, .2, .75); z.ell(X + a + r * .3, Y + b + r * .62, r, r * .45, deep); if (!far) { flesh(z, pts.slice(1), lit, -.62, -.1, .2); z.ell(X + a - r * .25, Y + b - r * .42, r * .5, r * .2, shine); } else z.ell(X + a - r * .2, Y + b - r * .4, r * .5, r * .2, lit); for (const u of [-.34, .28]) z.line([[X + a + r * u, Y + b + r * .12], [X + a + r * u * 1.15, Y + b + r * .72]], line, 2); });
+  });
   // tail, flying behind him
-  add(q => { const t = [[92, 74], [122, 56], [130, 22], [126, -14], [142, -44], [166, -48]]; brush(q, P(t), 11, 8, base); clip(q, z => { brush(z, P(t.map(([a, b]) => [a + 6, b + 4])), 6, 4, deep); brush(z, P(t.map(([a, b]) => [a - 6, b - 4])), 2, 1.5, shine); }); });
-  leg([[92, 86], [124, 94], [142, 112]], 14, 8, true); foot(149, 118, 12, true);
-  add(q => { blob(q, P([[20, 50], [70, 44], [106, 62], [110, 92], [88, 116], [40, 118], [10, 96]]), base); clip(q, z => { blob(z, P([[40, 112], [90, 100], [112, 76], [122, 100], [90, 130], [30, 130]]), deep); blob(z, P([[56, 50], [80, 52], [98, 66], [84, 62], [62, 58]]), lit); }); });
-  leg([[78, 98], [104, 118], [108, 142]], 19, 10); foot(114, 150, 15);
-  leg([[28, 92], [38, 134], [26, 166]], 18, 13); foot(23, 176, 20);
-  add(q => { blob(q, P([[-46, 40], [-50, 78], [-38, 108], [-4, 122], [32, 112], [48, 80], [44, 40]]), base); clip(q, z => { blob(z, P([[-30, 118], [10, 108], [34, 80], [40, 50], [60, 60], [50, 120], [0, 134]]), deep); blob(z, P([[-46, 60], [-38, 62], [-36, 86], [-26, 104], [-40, 100], [-50, 80]]), lit); }); });
+  add(q => { const t = [[100, 66], [126, 52], [136, 20], [130, -14], [144, -44], [168, -48]]; brush(q, P(t), 11, 8, base); clip(q, z => { brush(z, P(t.map(([a, b]) => [a + 6, b + 4])), 6, 4, deep); brush(z, P(t.map(([a, b]) => [a - 6, b - 4])), 2, 1.5, shine); }); });
+  leg([[98, 80, 24], [118, 98, 15], [147, 102, 8], [161, 115, 7]], [166, 120, 11], true);
+  // chest, back and belly in one piece
+  add(q => {
+    blob(q, P([[-46, 40], [-49, 74], [-40, 104], [-18, 121], [8, 122], [34, 114], [58, 107], [84, 110], [108, 98], [117, 74], [104, 52], [76, 44], [44, 38]]), base);
+    clip(q, z => { blob(z, P([[-24, 122], [4, 114], [30, 104], [58, 96], [78, 100], [80, 124], [0, 134]]), deep); blob(z, P([[54, 48], [80, 49], [102, 60], [110, 74], [96, 63], [76, 56]]), lit); blob(z, P([[-47, 58], [-40, 60], [-39, 84], [-30, 102], [-42, 98], [-51, 76]]), lit); });
+  });
+  // the near back leg pushes off; its thigh melts into the hip
+  leg([[88, 80, 28], [92, 106, 21], [119, 126, 10], [136, 144, 8]], [142, 151, 13]);
+  blob(p, P([[58, 62], [80, 54], [102, 62], [108, 80], [98, 92], [76, 90], [60, 80]]), base); blob(p, P([[74, 56], [88, 56], [104, 66], [109, 80], [98, 70], [86, 63]]), lit); brush(p, P([[66, 88], [63, 100], [66, 112]]), 1, 1, line);
+  // front legs: one folded at the wrist, one reaching for the ground. The shoulders flow into the chest
+  leg([[24, 82, 21], [33, 112, 15], [18, 134, 11], [10, 142, 10]], [5, 154, 16]);
+  blob(p, P([[2, 62], [30, 60], [46, 72], [46, 92], [36, 101], [18, 100], [4, 90]]), base); brush(p, P([[46, 84], [47, 96], [43, 106]]), 1.2, 1, line); blob(p, P([[32, 68], [42, 76], [43, 92], [38, 84]]), lit);
+  leg([[-24, 80, 22], [-39, 110, 17], [-60, 133, 12], [-73, 147, 11]], [-80, 157, 18]);
+  blob(p, P([[-43, 62], [-20, 58], [0, 66], [0, 88], [-8, 101], [-26, 104], [-39, 96], [-45, 80]]), base); blob(p, P([[-44, 64], [-37, 66], [-38, 86], [-42, 98], [-46, 82]]), lit); brush(p, P([[-9, 104], [-3, 96], [0, 86]]), 1, .6, deep);
   // the white tuft
   blob(p, P([[-13, 68], [0, 64], [13, 68], [11, 80, 1], [6, 78], [2, 91, 1], [-3, 80], [-9, 84, 1]]), '#f7f3fb'); blob(p, P([[4, 68], [13, 68], [11, 80, 1], [6, 78], [3, 88, 1]]), '#c9bfdc');
-  // the paw that comes towards us
-  leg([[-26, 84], [-56, 96], [-84, 110]], 19, 19);
-  add(q => { const a = X - 95, b = Y + 116; q.ell(a, b, 28, 26, base); for (const [u, v] of [[-19, -13], [-7, -22], [8, -22], [20, -12]]) q.ell(a + u, b + v, 9.5, 9, base); clip(q, z => { z.ell(a + 3, b + 24, 26, 9, deep); z.ell(a + 25, b + 6, 6, 16, deep); for (const [u, v] of [[-20, -18], [-8, -27], [7, -27]]) z.ell(a + u, b + v, 5, 2.2, shine); }); });
-  { const a = X - 95, b = Y + 116; blob(p, [[a - 14, b + 12], [a - 9, b + 1], [a, b - 4], [a + 9, b + 1], [a + 14, b + 12], [a + 7, b + 17], [a, b + 15], [a - 7, b + 17]], pink); blob(p, [[a - 8, b + 4], [a, b - 1], [a + 6, b + 2], [a, b + 5], [a - 8, b + 9]], '#eeb0bd'); for (const [u, v] of [[-18, -8], [-7, -16], [7, -16], [18, -8]]) p.ell(a + u, b + v, 4.6, 5.6, pink).ell(a + u - 1, b + v - 2, 2.2, 2, '#eeb0bd'); }
 
   // ears
   for (const s of [-1, 1]) add(q => {
