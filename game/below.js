@@ -9,37 +9,28 @@ const Below = (() => {
 
   /* ---------- cards ---------- */
   const STATS = [['tangle', 'tangle'], ['purr', 'purr'], ['charm', 'exposed'], ['dizzy', 'dizzy'], ['bold', 'strength'], ['heal', 'heal'], ['draw', 'draw'], ['energy', 'energy'], ['fish', 'coins'], ['beans', 'purr'], ['sneak', 'sneak']];
-  // What a card does, in full sentences. f: use the numbers of the fight that is going on.
-  function describe(c) {
-    const k = cardOf(c), t = T(), live = !!t.fight, out = [], who = k.all ? ' to everyone' : k.rnd ? ' to a random opponent' : '';
-    const hit = live ? cardHit(t, c) : k.hit;
-    if (k.hit) out.push(`<b>Attack:</b> ${hit} damage${who}${k.each ? ', once for every card played this turn' : k.times ? `, ${k.times} times` : ''}.`);
-    if (k.flop) out.push(`<b>Attack:</b> as much damage as Balou has Defense${live ? ` (${hit})` : ''}.`);
-    if (k.zoom) out.push(`+${k.zoom} damage for every card played before it this turn.`); if (k.knots) out.push('Tangle counts as extra damage.');
-    if (k.block) out.push(`<b>Defense:</b> ${live ? cardBlock(t, k) : k.block}.`); if (k.stay) out.push('Defense stays for the next turn.');
-    if (k.tangle) out.push(`<b>Tangle</b> ${k.all ? 'everyone ' : ''}${k.tangle}: that much damage at their turn, then 1 less.`); if (k.knot) out.push('Then double the tangle.');
-    if (k.charm) out.push(`<b>Exposed</b> for ${plural(k.charm, 'turn')}: takes 50% more damage.`); if (k.dizzy) out.push(`<b>Dizzy</b> for ${plural(k.dizzy, 'turn')}: deals 25% less damage.`);
-    if (k.bold) out.push(`<b>Strength</b> +${k.bold}: that much more damage with every hit.`); if (k.purr) out.push(`<b>Purr</b> ${k.purr}: that much Defense after every turn, 1 less when he gets hurt.`);
-    if (k.heal) out.push(`Heal ${live ? healing(t, k.heal) : k.heal}.`); if (k.sneak) out.push('The next attack does double damage.'); if (k.beans) out.push(`Get ${k.beans} Toe beans: free attacks.`);
-    if (k.draw) out.push(`Draw ${plural(k.draw, 'card')}.`); if (k.energy) out.push(`${k.energy} energy.`); if (k.fish) out.push(`${k.fish} coins.`); if (k.free) out.push('All cards are free this turn.');
-    if (k.after) out.push(`After a ${k.after[0]} card: ${Object.entries(k.after[1]).map(([a, n]) => ({ tangle: `Tangle ${n}`, block: `${n} more Defense`, draw: `draw ${n}` })[a]).join(', ')}.`);
-    if (k.text) out.push(cap(k.text.replace('{n}', k.hab)) + '.'); if (k.count) out.push('Costs 1 less for every card played this fight.');
-    if (k.hab) out.push('Works for the whole fight.'); else if (k.once && k.kind !== 'junk') out.push('Once per fight.'); return out;
-  }
-  // The few words that fit on the card itself.
+  // What a card does in full sentences, and what its special words mean.
+  const describe = c => { const { lines, words } = reading(c); return [...lines, ...words.filter(w => w !== 'defense').map(w => `<span class="why"><i>${WORDS[w][0]}:</i> ${WORDS[w][1]}</span>`)]; };
+  // The text on the card itself: short, but in words. It goes on from the line above it, so "6 damage" is followed by "to everyone".
   function brief(c) {
-    const k = cardOf(c), out = [];
-    if (k.text) return k.text.replace('{n}', k.hab); if (k.flop) out.push('Damage equal to Defense'); if (k.zoom) out.push(`+${k.zoom} per card before it`); if (k.knots) out.push('+ tangle'); if (k.each) out.push('per card this turn');
-    if (k.all && !k.each) out.push('everyone'); if (k.rnd) out.push('at random'); if (k.stay) out.push('Defense stays'); if (k.knot) out.push('then x2'); if (k.free) out.push('All cards free');
-    if (k.after) out.push(`After ${k.after[0]}: ${Object.entries(k.after[1]).map(([a, n]) => ({ tangle: `Tangle ${n}`, block: `+${n} Defense`, draw: `draw ${n}` })[a])}`); if (k.count) out.push('Cheaper per card');
-    return out.join('<br>');
+    const k = cardOf(c), t = T(), live = !!t.fight, out = [], K = (id, x) => `<i class="k ${id}">${x}</i>`, tan = n => `${live ? knot(t, n) : n} ${K('tangle', 'tangle')}`, turns = n => plural(n, 'turn'), both = k.charm && k.dizzy;
+    if (k.hit && k.block) return 'damage and defense'; if (k.text) return k.text.replace('{n}', k.hab) + '.';
+    if (k.hit) { if (k.all) out.push('to everyone'); if (k.rnd) out.push('Hits random opponents'); else if (k.times && !k.all) out.push(`Hits ${k.times} times`); if (k.each) out.push('for every card played this turn'); if (k.knots) out.push(`+ the ${K('tangle', 'tangle')} on that opponent`); if (k.zoom) out.push(`+${k.zoom} for every card played before it`); }
+    if (k.flop) out.push(`${live ? 'as' : 'As'} much as your defense`); if (k.stay) out.push('It stays for the next turn');
+    if (k.tangle) out.push(k.knot ? `Give ${tan(k.tangle)}, then double it` : `${k.all ? 'Everyone gets' : 'Give'} ${tan(k.tangle)}: hurts every turn`);
+    const who = k.hit ? '' : k.all ? 'Everyone is ' : 'The opponent is ', E = K('exposed', who ? 'exposed' : 'Exposed'), Z = K('dizzy', who ? 'dizzy' : 'Dizzy'); if (both) out.push(k.charm === k.dizzy ? `${who}${E} and ${K('dizzy', 'dizzy')} for ${turns(k.charm)}` : `${who}${E} for ${turns(k.charm)}, ${K('dizzy', 'dizzy')} for ${k.dizzy}`); else if (k.charm) out.push(`${who}${E} for ${turns(k.charm)}`); else if (k.dizzy) out.push(`${who}${Z} for ${turns(k.dizzy)}`);
+    if (k.bold) out.push(k.block ? `Get ${k.bold} ${K('strength', 'strength')}` : `Get ${k.bold} ${K('strength', 'strength')}: +${k.bold} damage with every hit`); if (k.purr) out.push(k.block ? `Get ${k.purr} ${K('purr', 'purr')}` : `Get ${k.purr} ${K('purr', 'purr')}: defense after every turn`);
+    if (k.heal) out.push(`Heal ${live ? healing(t, k.heal) : k.heal}`); if (k.sneak) out.push('Next attack does double damage'); if (k.beans) out.push(`Get ${k.beans} toe beans: free cards that do 4 damage`);
+    if (k.free) out.push('All cards are free this turn'); if (k.fish) out.push(`Find ${k.fish} coins`); if (k.energy) out.push(`Get ${k.energy} energy`); if (k.draw) out.push(`Draw ${plural(k.draw, 'card')}`);
+    if (k.after) out.push(`After a <i class="k ${k.after[0]}">${k.after[0]}</i> card: ${Object.entries(k.after[1]).map(([a, n]) => ({ tangle: `${tan(n)}`, block: `${n} more`, draw: `draw ${plural(n, 'card')}` })[a])}`); if (k.count) out.push('Costs 1 less per card you play');
+    return out.length ? out.join('. ') + '.' : '';
   }
   const coin = (n, less) => `<span class="cost ${less ? 'less' : ''}">${pic(CardArt.coin(!!less))}<i>${n}</i></span>`;
   function card(c, attr = '', extra = '', off = false, cls = '', style = '') {
     const k = cardOf(c), t = T(), live = !!t.fight, cost = k.stuck ? '-' : live ? costOf(t, c) : k.cost, times = live ? cardTimes(t, k) : k.times || 1;
-    const main = `${k.hit ? `<em class="atk">${sg('attack')}${live ? cardHit(t, c) : k.hit}${times > 1 ? `<u>x${times}</u>` : ''}</em>` : ''}${k.flop ? `<em class="atk">${sg('attack')}${live ? cardHit(t, c) : '='}</em>` : ''}${k.block ? `<em class="def">${sg('defense')}${live ? cardBlock(t, k) : k.block}</em>` : ''}`;
-    const say = brief(c), rest = STATS.filter(([x]) => k[x]).map(([x, i]) => `<em>${sg(i)}${k[x]}</em>`).join(''), kind = k.kind === 'junk' ? 'Trouble' : k.hab ? 'Habit' : k.hit || k.flop ? 'Attack' : k.block ? 'Defense' : 'Trick';
-    return `<${attr ? 'button' : 'div'} class="bc ${k.kind} r${Math.max(-1, k.r)} ${off ? 'off' : ''} ${cls}" data-c="${c.id}:${c.up || 0}" ${attr} ${style ? `style="${style}"` : ''} aria-label="${k.name}, costs ${cost}. ${describe(c).join(' ').replace(/<[^>]+>/g, '')}">${pic(CardArt.face(c.id), 'cface')}${coin(cost, live && cost < k.cost)}<b class="${c.up ? 'better' : ''}" style="--len:${(k.name.length * .47).toFixed(2)}">${k.name}</b><span class="kind">${kind}</span><span class="page"><span class="main">${main}</span><span class="rest">${rest}</span><span class="txt ${say.length > (main || rest ? 20 : 36) ? 'tiny' : say.length > (main || rest ? 13 : 24) ? 'mid' : ''}">${say}</span></span>${k.once && k.kind !== 'junk' ? '<i class="once">once</i>' : ''}${extra}</${attr ? 'button' : 'div'}>`;
+    const main = `${k.hit ? `<em class="atk">${sg('attack')}${live ? cardHit(t, c) : k.hit}${times > 1 ? `<u>x${times}</u>` : ''}</em>` : ''}${k.flop ? `<em class="atk">${sg('attack')}${live ? cardHit(t, c) : '='}</em>` : ''}${k.block ? `<em class="def">${sg('defense')}${live ? cardBlock(t, k) : k.block}</em>` : ''}${k.hit && k.block ? '' : k.hit || k.flop ? '<s>damage</s>' : k.block ? '<s>defense</s>' : ''}`;
+    const size = String(k.hit || k.flop ? live ? cardHit(t, c) : k.hit || '=' : k.block ? live ? cardBlock(t, k) : k.block : '').length + (times > 1 && k.hit ? 1 + String(times).length : 0) + (k.hit && k.block ? 1 : 0), say = brief(c), long = say.replace(/<[^>]+>/g, '').length, rest = STATS.filter(([x]) => k[x]).map(([x, i]) => `<em>${sg(i)}${k[x]}</em>`).join(''), kind = k.kind === 'junk' ? 'Trouble' : k.hab ? 'Habit' : k.hit || k.flop ? 'Attack' : k.block ? 'Defense' : 'Trick';
+    return `<${attr ? 'button' : 'div'} class="bc ${k.kind} r${Math.max(-1, k.r)} ${off ? 'off' : ''} ${cls}" data-c="${c.id}:${c.up || 0}" ${attr} ${style ? `style="${style}"` : ''} aria-label="${k.name}, costs ${cost}. ${describe(c).join(' ').replace(/<[^>]+>/g, '')}">${pic(CardArt.face(c.id), 'cface')}${coin(cost, live && cost < k.cost)}<b class="${c.up ? 'better' : ''}" style="--len:${(k.name.length * .47).toFixed(2)}">${k.name}</b><span class="kind">${kind}</span><span class="page"><span class="main ${size > 3 ? 'w2' : size > 2 ? 'w1' : ''}">${main}</span><span class="rest">${rest}</span><span class="txt ${long > (main ? 24 : 48) ? 'tiny' : long > (main ? 13 : 30) ? 'mid' : ''}">${say}</span></span>${k.once && k.kind !== 'junk' ? '<i class="once">once</i>' : ''}${extra}</${attr ? 'button' : 'div'}>`;
   }
 
   /* ---------- reading a card: point at it, or hold a finger on it ---------- */
@@ -52,15 +43,15 @@ const Below = (() => {
   function reading(c) {
     const k = cardOf(c), t = T(), live = !!t.fight, out = [], w = [], num = (n, was) => `<b class="${n > was ? 'more' : n < was ? 'less' : ''}">${n}</b>`, word = id => { if (!w.includes(id)) w.push(id); return `<i>${WORDS[id][0]}</i>`; };
     const who = k.all ? ' to everyone' : k.rnd ? ' to a random opponent' : '', times = live ? cardTimes(t, k) : k.times || 1;
-    if (k.hit) out.push(`Deal ${num(live ? cardHit(t, c) : k.hit, k.hit)} damage${who}${times > 1 ? ` ${times} times` : ''}.`); if (k.each) out.push('Hits once more for every card played before it this turn.');
-    if (k.flop) out.push(`Deal as much damage as Balou has ${word('defense')}${live ? `, now ${num(cardHit(t, c), 0)}` : ''}.`); if (k.zoom) out.push(`${k.zoom} more for every card played before it this turn.`); if (k.knots) out.push(`The ${word('tangle')} on the opponent counts as extra damage.`);
-    if (k.block) out.push(`Get ${num(live ? cardBlock(t, k) : k.block, k.block)} ${word('defense')}.`.replace('</b> ', '</b>&nbsp;')); if (k.stay) out.push('Defense stays for the next turn.');
-    if (k.tangle) out.push(`${k.all ? 'Give everyone' : 'Give'} ${num(live ? knot(t, k.tangle) : k.tangle, k.tangle)}&nbsp;${word('tangle')}.`); if (k.knot) out.push('Then double it.');
+    if (k.hit) out.push(`Deal ${num(live ? cardHit(t, c) : k.hit, k.hit)} damage${who}${times > 1 ? ` ${times} times` : ''}.`); if (k.each) out.push('Hits once more for every card you played before it this turn.');
+    if (k.flop) out.push(`Deal as much damage as Balou has ${word('defense')}${live ? `, now ${num(cardHit(t, c), 0)}` : ''}.`); if (k.zoom) out.push(`<b>${k.zoom}</b> more damage for every card you played before it this turn.`); if (k.knots) out.push(`The ${word('tangle')} on the opponent counts as extra damage.`);
+    if (k.block) out.push(`Get ${num(live ? cardBlock(t, k) : k.block, k.block)} ${word('defense')}.`.replace('</b> ', '</b>&nbsp;')); if (k.stay) out.push('It stays for the next turn too.');
+    if (k.tangle) out.push(`${k.all ? 'Give everyone' : 'Give'} ${num(live ? knot(t, k.tangle) : k.tangle, k.tangle)}&nbsp;${word('tangle')}.`); if (k.knot) out.push('Then double all the tangle on that opponent.');
     const to = k.all ? 'Everyone is' : 'The opponent is'; if (k.charm && k.dizzy) out.push(`${to} ${word('exposed')} for ${plural(k.charm, 'turn')} and ${word('dizzy')} for ${k.dizzy}.`); else if (k.charm) out.push(`${to} ${word('exposed')} for ${plural(k.charm, 'turn')}.`); else if (k.dizzy) out.push(`${to} ${word('dizzy')} for ${plural(k.dizzy, 'turn')}.`);
     if (k.bold) out.push(`Get <b>${k.bold}</b> ${word('strength')}.`); if (k.purr) out.push(`Get <b>${k.purr}</b> ${word('purr')}.`); if (k.heal) out.push(`Heal ${num(live ? healing(t, k.heal) : k.heal, k.heal)}.`); if (k.sneak) out.push('The next attack does double damage.');
     if (k.beans) out.push(`Get <b>${k.beans}</b> ${word('bean')} cards.`); if (k.draw) out.push(`Draw <b>${plural(k.draw, '</b>card', '</b>cards').replace(' </b>', '</b> ')}.`); if (k.energy) out.push(`Get <b>${k.energy}</b> energy.`); if (k.fish) out.push(`Find <b>${k.fish}</b> coins.`); if (k.free) out.push('All cards are free this turn.');
     if (k.after) out.push(`If you played a <b class="${k.after[0]}">${k.after[0]}</b> card this turn: ${Object.entries(k.after[1]).map(([a, n]) => a === 'tangle' ? `${n}&nbsp;${word('tangle')}` : a === 'block' ? `${n} more Defense` : `draw ${plural(n, 'card')}`).join(', ')}.`);
-    if (k.text) { out.push(cap(k.text.replace('{n}', k.hab)) + '.'); for (const x of ['tangle', 'purr']) if (k.text.toLowerCase().includes(x)) word(x); if (k.text.includes('Full Balou')) word('kinds'); } if (k.count) out.push('Costs 1 less for every card played this fight.');
+    if (k.text) { out.push(cap(k.text.replace('{n}', k.hab)) + '.'); for (const x of ['tangle', 'purr']) if (k.text.toLowerCase().includes(x)) word(x); if (k.text.includes('Full Balou')) word('kinds'); } if (k.count) out.push('Costs 1 less for every card you play this fight.');
     if (k.hab) w.unshift('habit'); else if (k.once && k.kind !== 'junk') word('once'); return { lines: out, words: w.slice(0, 4) };
   }
   // at: the middle of the small card. low: where the bottom of the large one goes; without it, the large one sits over the small one.
@@ -88,10 +79,22 @@ const Below = (() => {
     showPeek({ i, held, el: held ? null : e, c: T().fight.hand[i], x: r.left - s.left + parseFloat(e.style.left) + e.offsetWidth / 2, low: held ? r.top - s.top - 4 : s.height - 8 });
   }
   function peekCard(e, held) { const [id, up] = e.dataset.c.split(':'), s = root.getBoundingClientRect(), r = e.getBoundingClientRect(); showPeek({ held, el: null, c: { id, up: +up }, x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2 }); }
-  // What a piece of gear does, above its button.
+  /* ---------- what gear does ---------- */
+  const POWER_SIGN = { disarm: 'defense', again: 'energy', tangle: 'tangle', block: 'defense', heal: 'heal', hit: 'attack', dizzy: 'dizzy', charm: 'exposed', draw: 'draw', energy: 'energy', bold: 'strength', dodge: 'dodge', befriend: 'health', royal: 'energy', storm: 'attack', copy: 'cards', air: 'dodge', purr: 'purr' };
+  const POWER_ORDER = ['hit', 'block', 'heal', 'storm', 'befriend', 'disarm', 'tangle', 'energy', 'draw', 'bold', 'purr', 'charm', 'dizzy', 'dodge', 'air', 'royal', 'copy', 'again'], ONLY_SIGN = ['charm', 'dizzy', 'dodge', 'air', 'royal', 'copy', 'again'];
+  // Its effects, the most important one first.
+  const effects = g => { const main = g.slot === 'weapon' ? 'hit' : Object.keys(GEAR_POWER[g.slot].base)[0]; return POWER_ORDER.filter(x => g[x]).sort((a, b) => (b === main) - (a === main)); };
+  // On the button: the first two, as a sign and a number.
+  const chips = g => { const l = effects(g); return l.slice(0, 2).map((x, i) => `<span>${sg(POWER_SIGN[x])}${ONLY_SIGN.includes(x) ? '' : g[x]}${x === 'hit' && g.times ? `x${g.times}` : ''}${i && l.length > 2 ? '<u>+</u>' : ''}</span>`).join(''); };
+  // In words, one line for every effect.
+  function effectText(g, x) {
+    const n = g[x], arm = g.slot === 'weapon', one = arm && !g.sweep, who = one ? 'The opponent is' : 'All opponents are', it = (a, b) => one ? a : b;
+    return { hit: `${n} damage${g.times ? `, ${g.times} times,` : ''} to ${one ? 'one opponent' : 'all opponents'}${g.pierce ? ', straight past defense' : ''}`, block: `${n} defense`, heal: `Heal ${n}`, storm: `${n} damage to all opponents for each card in your hand`, befriend: `An ordinary opponent leaves, a big one takes ${n} damage`, disarm: `Take all their defense, and ${n} more`, tangle: `${one ? `Give ${n}` : `All opponents get ${n}`} tangle: hurts every turn`, energy: `${n} energy`, draw: `Draw ${plural(n, 'card')}`, bold: `${n} strength: +${n} damage with every hit`, purr: `${n} purr: defense after every turn`, charm: `${who} exposed: ${it('takes', 'they take')} 50% more damage`, dizzy: `${who} dizzy: ${it('does', 'they do')} 25% less damage`, dodge: 'The next hit misses Balou', air: 'Nothing can hit Balou until your next turn', royal: `Draw ${n} more and get energy for your whole hand`, copy: 'Copy your whole hand', again: 'All his other gear is ready again' }[x];
+  }
+  const gearText = g => effects(g).map(x => `<span class="does">${sg(POWER_SIGN[x])}<span>${effectText(g, x)}</span></span>`).join('') + [g.splash && 'The others take half', g.finish && 'Double damage below half health, and ready again if it defeats someone', g.fresh && 'Double damage above half health'].filter(Boolean).map(x => `<span class="does">${sg('attack')}<span>${x}</span></span>`).join('');
   function tellGear(e) {
     showPeek(null); const t = T(), g = t.gear?.find(x => x.slot === e.dataset.power); if (!g) return; const s = root.getBoundingClientRect(), r = e.getBoundingClientRect(), box = document.createElement('div'), w = t.fight?.wait?.[g.slot] || 0;
-    box.className = 'peek'; box.innerHTML = `<div class="words" style="width:${Math.min(250, s.width - 24)}px"><p><b>${g.name}</b>${cap(addsText(g))}. ${w ? `Ready in ${plural(w, 'turn')}` : `Free, and ready again after ${plural(g.wait, 'turn')}`}.</p></div>`; root.append(box);
+    box.className = 'peek'; box.innerHTML = `<div class="words" style="width:${Math.min(286, s.width - 24)}px"><p><b>${g.name}</b>${gearText(g)}<small>${w ? `Ready in ${plural(w, 'turn')}.` : `Costs no energy. Ready again ${plural(g.wait, 'turn')} after you use it.`}</small></p></div>`; root.append(box);
     const q = box.firstChild; q.style.left = Math.max(12, Math.min(s.width - q.offsetWidth - 12, r.left - s.left + r.width / 2 - q.offsetWidth / 2)) + 'px'; q.style.top = r.top - s.top - q.offsetHeight - 12 + 'px'; root.classList.add('peeking'); peek = { gear: e.dataset.power };
   }
   // Looks again at what is under the mouse, also after the screen was drawn anew.
@@ -213,7 +216,6 @@ const Below = (() => {
       return `<button class="foe2 ${aim ? 'aim' : ''}" data-foe="${i}" aria-label="${FOES[e.id].name}, ${e.hp} Health. Next: ${moveText(e, m)}" style="left:${xs[i] * V.css}px;top:${topY}px;width:${w}px;height:${y * V.css - topY + 50}px"><span class="intent2 ${m.hit ? 'red' : ''}">${parts.join('')}</span><span class="under">${lifeBar(e.hp, e.max, e.block)}<span class="states">${states(e)}</span></span></button>`;
     }).join('') + `<div class="me2" style="width:${meHalf() * 2 * V.css}px;left:${meX() * V.css}px;top:${y * V.css + 10}px">${lifeBar(HP(), t.max, f.block)}<span class="states">${states(f)}${Object.entries(f.habits || {}).map(([id, n]) => `<span class="hab" title="${CARDS[id].name}">${CARDS[id].name.slice(0, 2)}${n > 1 ? n : ''}</span>`).join('')}</span></div>`;
   }
-  const POWER_SIGN = { disarm: 'defense', again: 'energy', tangle: 'tangle', block: 'defense', heal: 'heal', hit: 'attack', dizzy: 'dizzy', charm: 'exposed', draw: 'draw', energy: 'energy', bold: 'strength', dodge: 'dodge', befriend: 'health', royal: 'energy', storm: 'attack', copy: 'cards', air: 'dodge', purr: 'purr' };
   // The weapon goes for one opponent. With more than one around, the player picks who.
   let swing = false, blade = ''; const arms = () => T().gear?.find(g => g.slot === 'weapon');
   function use(slot, target) { swing = false; const t = T(), l = usePower(t, slot, target); if (!l) return draw(); root.querySelector('.tell')?.remove(); root.querySelectorAll('.aim').forEach(e => e.classList.remove('aim')); blade = slot === 'weapon' ? arms().id : ''; banner(t.gear.find(g => g.slot === slot).name); Sound.good(); playback(l, afterMove); }
@@ -222,11 +224,11 @@ const Below = (() => {
     const sides = ['devious', 'playful', 'sweet'].map(s => `<i class="${s} ${f.sides?.[s] ? 'on' : ''}"></i>`).join('');
     return `<div class="marks2">${marks()}</div>${t.treats.length ? `<div class="treats">${treatButtons(t)}</div>` : ''}${says}
       <div class="fdock">
-        ${swing ? `<div class="tell"><b>${arms().name}</b> ${cap(addsText(arms()))}. <em>Now ${mouse ? 'click' : 'tap'} an opponent.</em></div>` : k ? `<div class="tell"><b>${k.name}</b> ${describe(f.hand[chosen]).join(' ')} <em>${!canPlay({ ...t, fight: f }, f.hand[chosen]) ? k.stuck ? '' : 'Not enough energy.' : needsTarget(k) && alive(f).length > 1 ? `Now ${mouse ? 'click' : 'tap'} an opponent.` : `${mouse ? 'Click' : 'Tap'} again to play.`}</em></div>` : ''}
+        ${swing ? `<div class="tell"><b>${arms().name}</b>${gearText(arms())}<em>Now ${mouse ? 'click' : 'tap'} an opponent.</em></div>` : k ? `<div class="tell"><b>${k.name}</b> ${describe(f.hand[chosen]).join(' ')} <em>${!canPlay({ ...t, fight: f }, f.hand[chosen]) ? k.stuck ? '' : 'Not enough energy.' : needsTarget(k) && alive(f).length > 1 ? `Now ${mouse ? 'click' : 'tap'} an opponent.` : `${mouse ? 'Click' : 'Tap'} again to play.`}</em></div>` : ''}
         <div class="frow"><div class="orb" aria-label="${f.energy} energy"><b>${f.energy}</b><span class="sides ${f.full ? 'full' : ''}" title="Devious, playful and sweet in one turn: Full Balou">${sides}</span></div>
-          <div class="gear ${!locked && !f.hand.some(c => canPlay(t, c)) ? 'last' : ''}">${(t.gear || []).map(g => { const w = f.wait?.[g.slot] || 0, look = g.slot !== 'weapon' && ITEM[S().decor[g.slot]] ? S().decor[g.slot] : g.id; return `<button data-power="${g.slot}" class="${w || locked ? 'off' : 'ready'} ${swing && g.slot === 'weapon' ? 'on' : ''}" aria-disabled="${!!w}" aria-label="${g.name}: ${addsText(g)}${w ? `. Ready in ${w}` : ''}"><i>${pic(itemSprite(look))}</i>${w ? `<b>${w}</b>` : `<span>${Object.keys(POWER_SIGN).filter(x => g[x]).slice(0, 2).map(x => sg(POWER_SIGN[x])).join('')}</span>`}</button>`; }).join('')}</div>
+          <div class="gear ${!locked && !f.hand.some(c => canPlay(t, c)) ? 'last' : ''}">${(t.gear || []).map(g => { const w = f.wait?.[g.slot] || 0, look = g.slot !== 'weapon' && ITEM[S().decor[g.slot]] ? S().decor[g.slot] : g.id; return `<button data-power="${g.slot}" class="${w || locked ? 'off' : 'ready'} ${swing && g.slot === 'weapon' ? 'on' : ''}" aria-disabled="${!!w}" aria-label="${g.name}: ${addsText(g)}${w ? `. Ready in ${w}` : ''}"><i>${pic(itemSprite(look))}</i>${w ? `<b>${w}</b>` : ''}${chips(g)}</button>`; }).join('')}</div>
           <button class="btn go endbtn" data-b="endturn" ${locked ? 'disabled' : ''}>End<br>turn</button></div>
-        <div class="hand" style="height:${Math.round(cw * 1.46) + 18}px">${f.hand.map((c, i) => { const mid = (n - 1) / 2, arc = Math.round(Math.pow(Math.abs(i - mid), 1.6) * 1.6), ov = i === chosen || i === n - 1 ? 0 : Math.max(0, cw - stepX - 4); return card(c, `data-hand="${i}" data-u="${c.u}"`, '', !canPlay({ ...t, fight: f }, c), `${i === chosen ? 'sel' : ''} ${ov > 30 ? 'thin' : ''}`, `--s:${cw / CardArt.CW};left:${x0 + stepX * i}px;top:${10 + arc}px;z-index:${i === chosen ? 30 : i + 1};--n:${i};--ov:${ov}px`); }).join('')}</div>
+        <div class="hand" style="height:${Math.round(cw * 1.46) + 18}px">${f.hand.map((c, i) => { const mid = (n - 1) / 2, arc = Math.round(Math.pow(Math.abs(i - mid), 1.6) * 1.6), ov = i === chosen || i === n - 1 ? 0 : Math.max(0, cw - stepX - 4); return card(c, `data-hand="${i}" data-u="${c.u}"`, '', !canPlay({ ...t, fight: f }, c), `${i === chosen ? 'sel' : ''} ${ov > 30 ? 'thin' : ov > 6 ? 'snug' : ''}`, `--s:${cw / CardArt.CW};left:${x0 + stepX * i}px;top:${10 + arc}px;z-index:${i === chosen ? 30 : i + 1};--n:${i};--ov:${ov}px`); }).join('')}</div>
         <div class="piles"><button data-pile="draw">${pic(CardArt.pile(Math.min(3, Math.ceil(f.draw.length / 4)), 0))}<span><b>${f.draw.length}</b> to draw</span></button><button data-pile="disc"><span><b>${f.disc.length}</b> played</span>${pic(CardArt.pile(Math.min(3, Math.ceil(f.disc.length / 4)), 1))}</button></div>
       </div>`;
   }

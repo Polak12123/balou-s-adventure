@@ -29,7 +29,7 @@ const CARDS = {
   knot:     { name: 'Big knot', kind: 'devious', r: 2, cost: 1, tangle: 2, knot: 2, once: true, up: { tangle: 5 } },
   plot:     { name: 'Evil plan', kind: 'devious', r: 2, cost: 1, hab: 1, text: 'Your first devious card every turn is free', up: { cost: 0 } },
   heist:    { name: 'Fridge heist', kind: 'devious', r: 3, cost: 2, hit: 14, fish: 12, draw: 2, once: true, up: { hit: 20, fish: 18 } },
-  yarns:    { name: 'Endless yarn', kind: 'devious', r: 3, cost: 2, hab: 3, text: 'Tangle everyone by {n} every turn', up: { hab: 4 } },
+  yarns:    { name: 'Endless yarn', kind: 'devious', r: 3, cost: 2, hab: 3, text: 'Give everyone {n} tangle every turn', up: { hab: 4 } },
   king:     { name: 'King of the block', kind: 'devious', r: 4, cost: 3, hit: 42, once: true, up: { hit: 56 } },
   master:   { name: 'Master plan', kind: 'devious', r: 5, cost: 2, free: 1, draw: 3, once: true, up: { cost: 1 } },
 
@@ -43,13 +43,13 @@ const CARDS = {
   stretch:  { name: 'Big stretch', kind: 'playful', r: 1, cost: 0, energy: 2, once: true, up: { draw: 1 } },
   beans:    { name: 'Toe beans', kind: 'playful', r: 1, cost: 1, beans: 3, up: { beans: 4 } },
   wallrun:  { name: 'Wall run', kind: 'playful', r: 1, cost: 2, hit: 6, times: 3, rnd: true, up: { hit: 8 } },
-  hungry:   { name: 'Always hungry', kind: 'playful', r: 1, cost: 1, hab: 4, text: 'When you defeat someone: heal {n}, energy +1', up: { hab: 7 } },
+  hungry:   { name: 'Always hungry', kind: 'playful', r: 1, cost: 1, hab: 4, text: 'Every time you defeat someone: heal {n} and get 1 energy', up: { hab: 7 } },
   kicks:    { name: 'Bunny kicks', kind: 'playful', r: 2, cost: 2, hit: 5, times: 4, up: { hit: 7 } },
   midnight: { name: 'Midnight run', kind: 'playful', r: 2, cost: 1, draw: 3, energy: 1, once: true, up: { cost: 0 } },
-  threeam:  { name: 'Three a.m.', kind: 'playful', r: 2, cost: 1, hab: 1, text: 'Draw {n} more card every turn', up: { cost: 0 } },
+  threeam:  { name: 'Three a.m.', kind: 'playful', r: 2, cost: 1, hab: 1, text: 'Draw {n} extra card every turn', up: { cost: 0 } },
   lion:     { name: 'Inner lion', kind: 'playful', r: 3, cost: 2, bold: 3, block: 8, once: true, up: { bold: 4, block: 12 } },
   storm:    { name: 'Zoomie storm', kind: 'playful', r: 3, cost: 2, hit: 7, times: 2, all: true, up: { hit: 10 } },
-  whirl:    { name: 'Whirly tail', kind: 'playful', r: 3, cost: 2, hab: 3, text: 'Every card you play deals {n} damage to a random opponent', up: { hab: 4 } },
+  whirl:    { name: 'Whirly tail', kind: 'playful', r: 3, cost: 2, hab: 3, text: 'Every card you play also does {n} damage to a random opponent', up: { hab: 4 } },
   frenzy:   { name: 'Total chaos', kind: 'playful', r: 4, cost: 2, hit: 7, each: 1, up: { hit: 9 } },
   ninth:    { name: 'The ninth life', kind: 'playful', r: 5, cost: 9, count: 1, hit: 60, all: true, up: { hit: 80 } },
 
@@ -62,17 +62,17 @@ const CARDS = {
   nap:      { name: 'Cat nap', kind: 'sweet', r: 1, cost: 1, block: 8, draw: 1, up: { block: 11 } },
   lap:      { name: 'Lap time', kind: 'sweet', r: 1, cost: 1, block: 7, stay: 1, up: { block: 10 } },
   loaf:     { name: 'Loaf mode', kind: 'sweet', r: 2, cost: 2, block: 20, up: { block: 27 } },
-  motor:    { name: 'Purr motor', kind: 'sweet', r: 2, cost: 1, hab: 1, text: 'Get {n} more purr every turn', up: { hab: 2 } },
-  puddle:   { name: 'Cuddle puddle', kind: 'sweet', r: 2, cost: 1, hab: 6, text: 'A Full Balou also gives {n} Defense and heals 2', up: { hab: 9 } },
+  motor:    { name: 'Purr motor', kind: 'sweet', r: 2, cost: 1, hab: 1, text: 'Get {n} purr every turn', up: { hab: 2 } },
+  puddle:   { name: 'Cuddle puddle', kind: 'sweet', r: 2, cost: 1, hab: 6, text: 'A Full Balou also gives {n} defense and heals 2', up: { hab: 9 } },
   nine:     { name: 'Nine lives', kind: 'sweet', r: 3, cost: 2, heal: 9, block: 9, once: true, up: { heal: 13, block: 12 } },
   eyes:     { name: 'Biggest eyes', kind: 'sweet', r: 3, cost: 1, all: true, charm: 3, dizzy: 2, draw: 1, once: true, up: { cost: 0 } },
   sunbeam:  { name: 'Sunbeam', kind: 'sweet', r: 4, cost: 0, energy: 2, draw: 2, once: true, up: { draw: 3 } },
   home:     { name: 'Home sweet home', kind: 'sweet', r: 5, cost: 2, block: 25, heal: 12, purr: 5, once: true, up: { block: 35, heal: 18 } },
 
   bean:     { name: 'Toe bean', kind: 'playful', r: -2, cost: 0, hit: 4, once: true },
-  hairball: { name: 'Hairball', kind: 'junk', r: -2, cost: 1, once: true, text: 'Cough it up to get rid of it' },
-  cobweb:   { name: 'Cobweb', kind: 'junk', r: -2, cost: 9, stuck: 1, fades: 1, text: 'Can not be played. Gone after this turn' },
-  flea:     { name: 'Flea', kind: 'junk', r: -2, cost: 9, stuck: 1, text: 'Can not be played. Itches: 2 damage at the end of a turn' },
+  hairball: { name: 'Hairball', kind: 'junk', r: -2, cost: 1, once: true, text: 'Does nothing. Play it to get rid of it' },
+  cobweb:   { name: 'Cobweb', kind: 'junk', r: -2, cost: 9, stuck: 1, fades: 1, text: "Can't be played. Gone after this turn" },
+  flea:     { name: 'Flea', kind: 'junk', r: -2, cost: 9, stuck: 1, text: "Can't be played. Does 2 damage to Balou at the end of your turn" },
 };
 const CARD_POOL = Object.keys(CARDS).filter(k => CARDS[k].r >= 0);
 const STARTER = ['swat', 'swat', 'swat', 'swat', 'puff', 'puff', 'puff', 'puff', 'skitter', 'blink'];
