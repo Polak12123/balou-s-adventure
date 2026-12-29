@@ -15,4 +15,5 @@ Warm, cozy pixel art: saturated colours, soft hand-shaded forms, coloured outlin
 - **Main colours**: wood `#8a4f2a` `#b87333` `#dc9a4e`, paper `#ffe9bd` `#f6d394`, leaves `#2f7a4a` `#4fa04a` `#93c94f`, stone `#6d6580` `#9087a0`, night `#1f1a4a` `#3b3478`, gold `#ffc93c`, red `#d9483b`, water `#2f86c4` `#6cc5e4`.
 - **Menus**: paper panels in wooden frames, dark brown text (`--ink`), rarity shown by the frame colour.
 - The cats must stay true to Balou, Mickey and Felix. Their colours are in `COATS` and `FUR` in `sprites.js`.
-- **The title screen** (`title.js`) is the one exception to the pixel size: it is a cartoon picture with pixels half as big, bold outlines and flat shading. Balou holds one pose there.
+- **Cards** (`cards.js`): each card has its own cartoon painting of 88 by 60 pixels in `PAINT`, made with the tools of the title screen. `head`, `sit`, `leap`, `crouch`, `curl` and `paw` draw Balou. `face()` puts the painting in its frame: the metal is the rarity, the colour is the side, the window is pointed for an attack and round for defense. Words are laid over it in `below.js`. In the hand one pixel is one point, in the large view two, so keep those sizes.
+- **The title screen** (`title.js`) is another exception to the pixel size: it is a cartoon picture with pixels half as big, bold outlines and flat shading. Balou holds one pose there.

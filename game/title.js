@@ -264,5 +264,6 @@ const Title = {
     } finally { [V.g, V.w, V.h] = was; }
   },
 };
+Title.kit = { curve, blob, brush, clip, piece, toCanvas };   // the pictures on the cards use the same tools
 return Title;
 })();
