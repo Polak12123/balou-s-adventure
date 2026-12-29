@@ -63,13 +63,13 @@ const Below = (() => {
   let mapCv = null, mapAt = -1, walk = null;
   function mapView() {
     const t = T(), can = reachable(t), best = bestNode(t, can), w = V.w, px = V.css, flap = atFlap(t), cv = mapCv = document.createElement('canvas'); cv.width = w; cv.height = BelowMap.H; BelowMap.paint(cv, t, can, clock, walk); mapAt = -1;
-    const nodes = walk ? '' : can.map(k => { const n = t.map[t.row + 1][k], bs = n.type === 'boss', x = BelowMap.X(t.row + 1, k, w) * px, y = BelowMap.Y(t.row + 1) * px; return `<button class="mnode ${bs ? 'big' : ''}" data-node="${k}" style="left:${x}px;top:${y}px" aria-label="${NAMES[n.type]}">${k === best && can.length > 1 ? mark() : ''}<span>${bs ? FOES[t.boss].name : NAMES[n.type]}</span></button>`; }).join('');
+    const nodes = walk ? '' : can.map(k => { const n = t.map[t.row + 1][k], bs = n.type === 'boss', x = BelowMap.X(t.row + 1, k, w) * px, y = BelowMap.Y(t.row + 1, k) * px; return `<button class="mnode ${bs ? 'big' : ''}" data-node="${k}" style="left:${x}px;top:${y}px" aria-label="${NAMES[n.type]}">${k === best && can.length > 1 ? mark() : ''}<span>${bs ? FOES[t.boss].name : NAMES[n.type]}</span></button>`; }).join('');
     const loot = t.bag.length || t.fish, kinds = t.row < 0 ? 'Pick a way down.' : loot ? `At risk: ${plural(t.bag.length, 'find')}, ${plural(t.fish, 'coin')}` : 'Nothing to lose yet.';
     return { html: `<div class="bmap"><div class="mapin" style="height:${BelowMap.H * px}px">${nodes}</div></div><div class="mapbar">${says || `<p>${kinds}</p>`}<div class="row"><span class="risk">${says ? kinds : ''}</span>${t.row < 0 && !t.floor ? btn('undo', 'Leave') : btn('gohome', flap ? 'Go home' : 'Slip out')}</div></div>`, after: () => { cv.style.width = w * px + 'px'; $('.mapin').prepend(cv); const m = $('.bmap'); m.style.bottom = $('.mapbar').offsetHeight + 'px'; m.scrollTop = t.row < 0 ? 0 : BelowMap.Y(t.row) * px - m.clientHeight * .3; } };
   }
   // Balou walks to the room first, then it opens.
   function walkTo(c) {
-    const t = T(), m = $('.bmap'), y0 = m.scrollTop, y1 = Math.max(0, Math.min(m.scrollHeight - m.clientHeight, BelowMap.Y(t.row + 1) * V.css - m.clientHeight * .45)); locked = true; walk = { c, u: 0 }; for (const b of root.querySelectorAll('.mnode')) b.remove(); Sound.tap(); const from = clock;
+    const t = T(), m = $('.bmap'), y0 = m.scrollTop, y1 = Math.max(0, Math.min(m.scrollHeight - m.clientHeight, BelowMap.Y(t.row + 1, c) * V.css - m.clientHeight * .45)); locked = true; walk = { c, u: 0 }; for (const b of root.querySelectorAll('.mnode')) b.remove(); Sound.tap(); const from = clock;
     walk.step = () => { walk.u = Math.min(1, (clock - from) / .75); m.scrollTop = y0 + (y1 - y0) * walk.u; if (walk.u < 1) return; walk = null; locked = false; if (T() !== t) return; (t.way ??= [])[t.row + 1] = c; enterNode(t, c, S()); show(); };
   }
   const NAMES = { fight: 'Fight', elite: 'Big trouble', rest: 'Sunny spot', stash: 'Treasure', shop: 'Trader', event: 'Surprise', boss: 'Boss' };

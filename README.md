@@ -24,7 +24,7 @@ The game is a plain web page with no build step. Serve the `game` folder and ope
 | `below-data.js` | Everything in Nine Lives Below: cards, opponents, bosses, charms, treats, surprises, floors |
 | `trip.js` | Rules of Nine Lives Below: the run, the map and the fights. Draws nothing, so it also runs in Node |
 | `below-art.js` | Art of Nine Lives Below: opponents, rooms, card pictures, signs |
-| `below-map.js` | The map of Nine Lives Below: caves, rooms and the tiny Balou who walks through them |
+| `below-map.js` | The map of Nine Lives Below: round caves, tunnels and signs, with water or lava around them |
 | `below.js`, `below.css` | Screens and animations of Nine Lives Below |
 | `fly.js` | The flying game |
 | `camp.js` | The clearing in front of Nine Lives Below, with the stall |
