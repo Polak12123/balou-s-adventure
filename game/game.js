@@ -686,7 +686,7 @@ const DO = {
   dotrade() { if (offer.length < 3) return; const r = ITEM[offer[0]].r + 1; offer.forEach(takeOne); offer = []; traded = pickItem(r, S); justMade = addPiece(traded); addXp(3); Sound.good(); save(); openSheet('traded'); },
   town() { closeSheet(); talk = []; if (bowl) return; settle(); S.view = 'town'; ui(); save(); },
   fly() { closeSheet(); Fly.start(placeId, placeId === S.hot, S.open); if (S.view !== 'fly') fill('fun', 6); S.view = 'fly'; talk = []; $('toast').classList.remove('show'); dock(); hud(); measure(); Fly.start(placeId, placeId === S.hot, S.open); ui(); save(); },
-  unlock, collect: collectSleep, bed: () => openSheet('sleep'), cave: goCave, stall: () => openSheet('stall'), redo: redoOrders, dive: () => openSheet('dive'), startrun: startRun,
+  unlock, collect: collectSleep, bed: () => openSheet('sleep'), cave: goCave, stall: () => openSheet('stall'), redo: redoOrders, dive() { if (!S.trip) return openSheet('dive'); closeSheet(); goCave(); }, startrun: startRun,
   shallower() { S.depth = Math.max(0, pickedDepth() - 1); Sound.tap(); drawSheet(); }, deeper() { S.depth = Math.min(S.bosses, DEPTH.max, pickedDepth() + 1); Sound.tap(); drawSheet(); },
   kitchen() { if (S.view === 'fly') { S.view = 'town'; ui(); } openSheet('kitchen'); }, tradeup() { Sound.tap(); openSheet('tradeup'); },
   shop() { if (S.view === 'fly') { S.view = 'town'; ui(); } openSheet('store'); },
