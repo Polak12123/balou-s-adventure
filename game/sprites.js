@@ -4,15 +4,19 @@ const COATS = {
   balou:  { a: '#2d2933', d: '#19161e', l: '#4d4658', w: '#3b3643', eye: '#d2c838', ear: '#7a5560', nose: '#110f14', mouth: '#a79db8', rim: '#a99fbd', tuft: '#f4f1f8', plain: true },
   // A grey tabby with thick black stripes, a nearly black back, crown and tail, and a little tan around the nose and eyes. No collar.
   mickey: { a: '#5d5850', d: '#2b2825', l: '#7f786c', w: '#a99a7e', eye: '#a9c48a', ear: '#96685f', nose: '#b06a62', mouth: '#1f1614', bridge: '#b08d62', tan: '#c4a97c', tabby: true },
-  felix:  { a: '#a9b4bf', d: '#7a8794', l: '#cbd5dc', w: '#ffffff', eye: '#3f9bd8', collar: '#46a35c' },   // placeholder
+  // Black and white: a narrow white blaze, a white muzzle, scarf, chest and socks, pale green eyes and a pink nose with a dark mark. No collar.
+  felix:  { a: '#35333a', d: '#232127', l: '#57545e', w: '#f3f0ea', eye: '#9ed6b4', ear: '#a5838a', nose: '#ee9aa4', mouth: '#6b5258', tux: true },
 };
 /* ---------- the big cats ---------- */
 // Each coat as five colours from dark to light, for the round shading.
-const FUR = { balou: ['#0f0d14', '#18151f', '#221e2a', '#302a3b', '#494157'], mickey: ['#25221f', '#3b3731', '#575147', '#777060', '#9a9079'], felix: ['#66738a', '#8492a6', '#a5b3c2', '#c3d0da', '#e2ebf0'] };
-const LINES = { balou: '#0d0a14', mickey: '#0f0d0d', felix: '#3c4560' };
-const mane = k => k.plain ? FUR.balou : k.tabby ? FUR.mickey : k.a === COATS.felix.a ? FUR.felix : [tone(k.d, -1), k.d, k.a, k.l, tone(k.l, 1)];
+const FUR = { balou: ['#0f0d14', '#18151f', '#221e2a', '#302a3b', '#494157'], mickey: ['#25221f', '#3b3731', '#575147', '#777060', '#9a9079'], felix: ['#121115', '#1b1a1f', '#26252b', '#36343d', '#514e5a'] };
+const LINES = { balou: '#0d0a14', mickey: '#0f0d0d', felix: '#0c0b10' };
+const mane = k => k.plain ? FUR.balou : k.tabby ? FUR.mickey : k.tux ? FUR.felix : [tone(k.d, -1), k.d, k.a, k.l, tone(k.l, 1)];
 const BLACK = '#161413';   // Mickey's stripes
-const stripe = (p, pts, k, t = 1) => { if (!k.plain) p.line(pts, k.tabby ? BLACK : k.a === COATS.felix.a ? '#7c8aa0' : k.d, t); };
+const stripe = (p, pts, k, t = 1) => { if (!k.plain && !k.tux) p.line(pts, k.tabby ? BLACK : k.d, t); };
+// White fur with a soft shade at the lower edge, and a white sock on a leg.
+const white = (p, x, y, rx, ry) => p.ell(x, y, rx, ry, COATS.felix.w, '#cfcad0').ell(x, y - 1, rx - .5, ry - 1, COATS.felix.w);
+const sock = (p, x, y, w, h) => p.rect(x, y, w, h, '#dcd7da').rect(x, y, w - 2, h, COATS.felix.w).set(x + 1, y - 1, COATS.felix.w).set(x + w - 2, y - 1, '#dcd7da');
 function catHead(p, x, y, k, eyes) {
   const f = mane(k), pink = k.ear || '#e58a8a', nose = k.nose || '#d9626a', mouth = k.mouth || '#5a2a34';
   for (const s of [-1, 1]) {   // big ears, a little outward, with a soft inside
@@ -30,23 +34,28 @@ function catHead(p, x, y, k, eyes) {
       p.set(x + s * 13, y - 19, BLACK);
     }
     p.rect(x - 1, y - 4, 3, 4, f[2]).rect(x - 1, y - 1, 3, 4, k.bridge).rect(x - 1, y - 1, 1, 3, tone(k.bridge, .8));
+  } else if (k.tux) {   // the blaze starts between the eyes and widens into the muzzle, the white runs on under the cheeks
+    p.poly([[x, y - 9], [x + 1, y - 7], [x + 2, y - 3], [x + 2, y + 1], [x + 5, y + 4], [x + 13, y + 6], [x + 11, y + 9], [x + 6, y + 10], [x - 6, y + 10], [x - 11, y + 9], [x - 13, y + 6], [x - 5, y + 4], [x - 2, y + 1], [x - 1, y - 4]], k.w).line([[x + 7, y + 10], [x + 11, y + 8]], '#cfcad0');
+    for (const s of [-1, 1]) p.line([[x + s * 11, y - 8], [x + s * 10, y - 13]], '#b9b1b8').line([[x + s * 9, y - 8], [x + s * 8, y - 10]], '#b9b1b8');
   } else if (!k.plain) { for (const s of [-1, 0, 1]) stripe(p, [[x + s * 4, y - 6 - (s ? 0 : 1)], [x + s * 4, y - 9]], k, s ? 1 : 2); for (const s of [-1, 1]) { stripe(p, [[x + s * 12, y + 1], [x + s * 15, y + 1]], k); stripe(p, [[x + s * 11, y + 5], [x + s * 14, y + 5]], k); } }
-  p.ell(x - 3, y + 6, 4.2, 3.4, k.w).ell(x + 3, y + 6, 4.2, 3.4, k.w).ell(x, y + 8, 3.6, 2.4, tone(k.w, -.5));
+  const m = k.tux ? 5.2 : 4.2; p.ell(x - 3, y + 6, m, 3.4, k.w).ell(x + 3, y + 6, m, 3.4, k.w).ell(x, y + 8, 3.6, 2.4, tone(k.w, -.5));
   if (!k.plain) p.ell(x - 4, y + 5, 2, 1, tone(k.w, 1)); if (k.tabby) p.ell(x, y + 9, 3, 1.6, '#efe7da').dots([[x - 4, y + 7], [x - 6, y + 6], [x + 4, y + 7], [x + 6, y + 6]], '#5a5044');
   for (const s of [-1, 1]) {
-    const e = x + s * 7, dark = k.plain ? '#0b0810' : LINES[k.tabby ? 'mickey' : 'felix'];
+    const e = x + s * 7, dark = k.plain || k.tux ? '#0b0810' : LINES[k.tabby ? 'mickey' : 'felix'];
     if (eyes === 'left' || eyes === 'right') {   // half shut, looking away: he knows nothing about any pot
       const q = eyes === 'left' ? -2 : 2; p.ell(e, y, 4.6, 3.6, dark).ell(e, y + .5, 3.7, 2.6, k.eye).rect(e - 4, y - 3, 9, 2, f[2]).rect(e - 4, y - 1, 9, 1, dark).rect(e + q - 1, y, 3, 3, '#120c16').set(e + q, y, '#fff');
     } else if (eyes === 'open') {   // round eyes: darker on top, glowing below, a big and a small light
       p.ell(e, y - 1, 4.6, 4.6, dark).ell(e, y - .5, 3.7, 3.7, k.eye).rect(e - 2, y - 4, 5, 1, tone(k.eye, -1.6)).rect(e - 3, y - 3, 7, 1, tone(k.eye, -.8)).rect(e - 2, y + 2, 5, 1, tone(k.eye, 1.6));
       if (k.tabby) p.line([[e - 3, y + 3], [e - 1, y + 4], [e + 1, y + 4], [e + 3, y + 3]], k.tan).rect(e - 4, y - 6, 9, 2, f[2]).rect(e - 3, y - 4, 7, 1, dark).rect(e + s * 4 - (s < 0 ? 1 : 0), y - 3, 2, 1, dark).line([[x + s * 4, y - 5], [x + s * 6, y - 5]], k.tan).line([[x + s * 5, y - 6], [x + s * 8, y - 6]], k.tan).line([[x + s * 7, y - 7], [x + s * 8, y - 7]], k.tan).rect(x + s * 3 - (s < 0 ? 0 : 0), y - 7, 1, 3, BLACK).rect(x + s * 10, y - 7, 1, 2, BLACK);
+      if (k.tux) p.rect(e - 3, y - 6, 7, 1, f[3]).rect(e - 3, y - 5, 7, 1, dark).line([[x + s * 6, y - 7], [x + s * 8, y - 10]], '#8f8b98');   // calm lids and a hair above each eye
       p.rect(e - 1, y - 3, 3, 5, '#120c16').rect(e, y - 4, 1, 7, '#120c16').rect(e - 2, y - 3, 2, 2, '#fff').set(e + 1, y + 1, '#fff');
-    } else if (eyes === 'happy') p.line([[e - 3, y + 1], [e, y - 2], [e + 3, y + 1]], k.plain ? k.eye : dark, 1).line([[e - 3, y + 2], [e, y - 1], [e + 3, y + 2]], k.plain ? tone(k.eye, -1) : dark, 1);
-    else p.line([[e - 3, y], [e - 1, y + 2], [e + 1, y + 2], [e + 3, y]], k.plain ? '#8d80a3' : dark, 1);
-    if (!k.plain && !k.tabby) p.rect(x + s * 11 - 1, y + 4, 3, 1, mix(f[3], '#e87f86', .55));
+    } else if (eyes === 'happy') p.line([[e - 3, y + 1], [e, y - 2], [e + 3, y + 1]], k.plain || k.tux ? k.eye : dark, 1).line([[e - 3, y + 2], [e, y - 1], [e + 3, y + 2]], k.plain || k.tux ? tone(k.eye, -1) : dark, 1);
+    else p.line([[e - 3, y], [e - 1, y + 2], [e + 1, y + 2], [e + 3, y]], k.plain ? '#8d80a3' : k.tux ? '#a8a4b0' : dark, 1);
+    if (!k.plain && !k.tabby && !k.tux) p.rect(x + s * 11 - 1, y + 4, 3, 1, mix(f[3], '#e87f86', .55));
   }
   p.rect(x - 1, y + 3, 3, 1, k.plain ? '#4d3d4c' : nose).set(x, y + 4, k.plain ? '#4d3d4c' : tone(nose, -1)).set(x, y + 5, mouth).dots([[x - 1, y + 6], [x - 2, y + 6], [x + 1, y + 6], [x + 2, y + 6], [x - 3, y + 5], [x + 3, y + 5]], mouth);
   if (k.tabby) for (const s of [-1, 1]) { p.line([[x + s * 5, y + 5], [x + s * 10, y + 4], [x + s * 15, y + 5]], '#e6dfd0').line([[x + s * 6, y + 7], [x + s * 10, y + 7], [x + s * 13, y + 8]], '#cfc6b4'); }
+  if (k.tux) { p.rect(x - 1, y + 2, 3, 1, k.nose).set(x + 1, y + 2, '#5b3a40'); for (const s of [-1, 1]) p.line([[x + s * 9, y + 5], [x + s * 12, y + 4], [x + s * 15, y + 3]], '#fff').line([[x + s * 8, y + 7], [x + s * 12, y + 6], [x + s * 15, y + 6]], '#fff'); }
 }
 // What Balou wears. The game fills this in from the save.
 const WORN = { collar: '', cape: '', wear: '', boots: '', weapon: '' };
@@ -86,8 +95,8 @@ const toes = (p, x, y, w, c) => p.ell(x, y, w, 3, c, tone(c, -1)).rect(x - w + 2
 // A tail that gets thinner to the tip, dark-ringed for the tabbies.
 function tailOn(p, pts, k, w = 6) {
   const f = mane(k), all = []; for (let i = 0; i + 1 < pts.length; i++) for (let j = 0; j < 8; j++) all.push(pts[i].map((v, q) => v + (pts[i + 1][q] - v) * j / 8)); all.push(pts[pts.length - 1]);
-  all.forEach(([x, y], i) => { const r = (w - i / all.length * 1.5) / 2; p.ell(x, y, r, r, k.tabby ? i % 9 < 6 || i > all.length - 9 ? BLACK : f[2] : !k.plain && (i % 9 < 3 || i > all.length - 6) ? f[0] : f[1]); });
-  all.forEach(([x, y], i) => { if (k.tabby ? i % 9 > 5 && i < all.length - 8 : i % 9 > 2 || k.plain) p.set(x - 1, y - 1, f[3]); });
+  all.forEach(([x, y], i) => { const r = (w - i / all.length * 1.5) / 2; p.ell(x, y, r, r, k.tabby ? i % 9 < 6 || i > all.length - 9 ? BLACK : f[2] : !k.plain && !k.tux && (i % 9 < 3 || i > all.length - 6) ? f[0] : f[1]); });
+  all.forEach(([x, y], i) => { if (k.tabby ? i % 9 > 5 && i < all.length - 8 : i % 9 > 2 || k.plain || k.tux) p.set(x - 1, y - 1, f[3]); });
 }
 const catCache = {};
 function catSprite(who, pose, eyes = 'open', f = 0) {
@@ -99,9 +108,9 @@ function catSprite(who, pose, eyes = 'open', f = 0) {
       if (cape) capeOn(p, [[24, 32], [40, 32], [48, 55], [16, 55]], [[19, 50], [45, 48], [21, 44]]);
       if (wings) { wingOn(p, 25, 41, -1); wingOn(p, 39, 41, 1); }
       p.ball(32, 47, 13.5, 10.5, m, -.02).ball(32, 40, 9.5, 9, m, .04).ball(23.5, 50, 6, 6.5, m, .06).ball(40.5, 50, 6, 6.5, m, -.08);   // back, shoulders and haunches
-      if (!k.plain) { for (const s of [-1, 1]) { stripe(p, [[32 + s * 13, 46], [32 + s * 9, 45]], k); stripe(p, [[32 + s * 13, 50], [32 + s * 9, 49]], k); stripe(p, [[32 + s * 9, 40], [32 + s * 6, 41]], k); } if (!k.tabby) p.ell(32, 43, 5, 7, k.w, tone(k.w, -1)); }
+      if (!k.plain) { for (const s of [-1, 1]) { stripe(p, [[32 + s * 13, 46], [32 + s * 9, 45]], k); stripe(p, [[32 + s * 13, 50], [32 + s * 9, 49]], k); stripe(p, [[32 + s * 9, 40], [32 + s * 6, 41]], k); } if (!k.tabby && !k.tux) p.ell(32, 43, 5, 7, k.w, tone(k.w, -1)); }
       p.rect(27, 42, 4, 13, m[2]).rect(33, 42, 4, 13, m[2]).rect(27, 42, 1, 12, m[3]).rect(33, 42, 1, 12, m[3]).rect(31, 45, 2, 11, m[0]).rect(36, 44, 1, 11, m[1]);
-      if (!k.plain && !k.tabby) p.ell(32, 41, 5, 5, k.w).rect(29, 45, 7, 1, tone(k.w, -1));
+      if (k.tux) { white(p, 32, 37, 7, 6); p.rect(24, 34, 17, 2, k.w).poly([[27, 40], [28, 44], [30, 43], [32, 47], [34, 43], [36, 44], [37, 40]], k.w); sock(p, 27, 52, 4, 3); sock(p, 33, 52, 4, 3); } else if (!k.plain && !k.tabby) p.ell(32, 41, 5, 5, k.w).rect(29, 45, 7, 1, tone(k.w, -1));
       if (k.tabby) {   // necklaces on the chest, bars on the legs and thick stripes on the sides
         p.ell(32, 40, 4, 5, m[3]); for (const [y, q] of [[36, 7], [40, 7], [44, 4]]) stripe(p, [[32 - q, y - 1], [32, y + 1], [32 + q, y - 1]], k, 2);
         for (const y of [46, 50]) { p.rect(27, y, 4, 2, BLACK).rect(33, y, 4, 2, BLACK); } for (const s of [-1, 1]) for (const [y, a, b] of [[39, 10, 6], [43, 12, 7], [47, 13, 7], [52, 13, 8]]) stripe(p, [[32 + s * a, y - 1], [32 + s * b, y]], k, 2);
@@ -114,7 +123,7 @@ function catSprite(who, pose, eyes = 'open', f = 0) {
       if (pose === 'bat') { const h = f % 2 ? 38 : 46; p.line([[37, 43], [46, (43 + h) / 2 - 2], [54, h]], m[2], 5).line([[38, 41], [46, (43 + h) / 2 - 4]], m[3], 1); toes(p, 55, h, 4, foot); }
     } else if (pose === 'sleep') {   // a curled up loaf that breathes
       const up = (f % 2) * .8; p.ball(35, 46.5 - up / 2, 19, 10.5 + up, m, .03).ball(43, 48, 11, 8.5, m, 0);
-      if (k.tabby) p.ell(37, 38 - up, 11, 2, BLACK); if (!k.plain) for (const x of k.tabby ? [30, 35, 40, 45, 50] : [31, 36, 41, 46]) stripe(p, [[x, 37 + Math.abs(x - 36) / 4], [x + 2, (k.tabby ? 47 : 42) + Math.abs(x - 36) / 4]], k, k.tabby ? 2 : 1);
+      if (k.tabby) p.ell(37, 38 - up, 11, 2, BLACK); if (!k.plain) for (const x of k.tabby ? [30, 35, 40, 45, 50] : [31, 36, 41, 46]) stripe(p, [[x, 37 + Math.abs(x - 36) / 4], [x + 2, (k.tabby ? 47 : 42) + Math.abs(x - 36) / 4]], k, k.tabby ? 2 : 1); if (k.tux) { white(p, 27, 52, 7, 3.4); toes(p, 34, 55, 4, foot); }
       if (who === 'balou') dress(p, k, (x, y) => x > 30 && x < 47 - (y - 44) / 3); if (cape) capeOn(p, [[32, 37], [46, 38], [52, 50], [33, 52]], [[38, 42], [45, 46]]); if (wings) wingOn(p, 40, 40, 1, .8);
       tailOn(p, [[53, 49], [50, 55], [41, 56], [31, 55]], k); neckerchief(p, k, [[28, 50], [38, 45], [37, 55]]); catHead(p, 22, 44, k, 'shut');
     } else if (pose === 'scratch') {   // on his hind legs, front paws up against something on the right
@@ -122,12 +131,12 @@ function catSprite(who, pose, eyes = 'open', f = 0) {
       if (cape) capeOn(p, [[25, 30], [34, 32], [28, 54], [13, 52]], [[21, 44], [24, 38]]); if (wings) wingOn(p, 25, 38, -1);
       p.line([[34, 32], [42, 28 + a / 2], [48, 22 + a]], m[1], 5); toes(p, 49, 21 + a, 3.5, foot);
       p.ball(27, 48, 10, 8, m, .03).ball(30, 39, 9, 13, m, .04); toes(p, 25, 56, 4.5, foot); toes(p, 34, 56, 4.5, foot);
-      if (k.tuft) p.rect(36, 34, 3, 2, k.tuft); if (who === 'balou') dress(p, k, (x, y) => y < 50 && y > 24 && x < 44 && x > 17); neckerchief(p, k, [[24, 33], [42, 33], [35, 42]]); collar(p, 33, 33, k); catHead(p, 33, 22, k, eyes); hatOn(p, 33, 22, k.hat);
+      if (k.tux) white(p, 36, 40, 4.5, 9); if (k.tuft) p.rect(36, 34, 3, 2, k.tuft); if (who === 'balou') dress(p, k, (x, y) => y < 50 && y > 24 && x < 44 && x > 17); neckerchief(p, k, [[24, 33], [42, 33], [35, 42]]); collar(p, 33, 33, k); catHead(p, 33, 22, k, eyes); hatOn(p, 33, 22, k.hat);
       const arm = CLOTHES[k.wear]?.[0]; p.line([[32, 38], [41, 35 - a / 2], [48, 29 - a]], arm || m[2], 5).line([[32, 36], [41, 33 - a / 2]], arm ? tone(arm, 1) : m[3], 1); toes(p, 49, 28 - a, 3.5, foot);
     } else if (pose === 'roll') {   // on his back, paws in the air
       const w = f % 2 ? 2 : -2; tailOn(p, [[52, 51], [59, 48], [60, 41 + w]], k, 5);
       for (const [x, y, d] of [[31, 42, -w], [47, 43, w]]) { p.line([[x, y], [x + d, y - 10]], m[1], 4); toes(p, x + d, y - 11, 3, foot); }
-      p.ball(37, 48, 18, 9, m, .03).ell(39, 45, 10, 5, m[3], m[2]); for (const [x, y, d] of [[27, 45, w], [43, 45, -w]]) { p.line([[x, y], [x + d, y - 10]], m[2], 5); toes(p, x + d, y - 11, 3.5, foot); }
+      p.ball(37, 48, 18, 9, m, .03).ell(39, 45, 10, 5, k.tux ? k.w : m[3], k.tux ? '#cfcad0' : m[2]); for (const [x, y, d] of [[27, 45, w], [43, 45, -w]]) { p.line([[x, y], [x + d, y - 10]], m[2], 5); toes(p, x + d, y - 11, 3.5, foot); }
       if (who === 'balou') dress(p, k, (x, y) => x > 25 && x < 49 && y > 37); if (cape) p.poly([[24, 53], [52, 53], [56, 57], [26, 57]], '#3b3f8f'); if (wings) p.ell(36, 55, 15, 3, '#ffe6f4', '#ff9fd2'); neckerchief(p, k, [[27, 41], [33, 53], [36, 45]]);
       catHead(p, 17, 45, k, eyes);
     } else if (pose === 'stretch') {   // front low, tail up
@@ -136,18 +145,18 @@ function catSprite(who, pose, eyes = 'open', f = 0) {
     } else if (pose === 'back') {   // from behind, looking out
       const t = f % 2 * 3, fm = mane(k); tailOn(p, [[36, 55], [46, 55], [52, 50], [50 + t, 43]], k);
       if (cape) capeOn(p, [[24, 32], [40, 32], [48, 55], [16, 55]], [[19, 50], [45, 48], [32, 44]]);
-      p.ball(32, 47, 14, 10.5, m, 0).ball(32, 40, 10, 9, m, .02); if (who === 'balou') dress(p, k, (x, y) => y > 32 && y < 51 && inEll(32, 43, 13, 13)(x, y)); if (cape) capeOn(p, [[23, 33], [41, 33], [48, 55], [16, 55]], [[22, 46], [36, 42], [40, 50], [29, 51]]); if (wings) { wingOn(p, 30, 40, -1); wingOn(p, 34, 40, 1); } if (k.wear === 'bandana') p.rect(22, 33, 20, 3, '#d8333f').poly([[30, 35], [34, 35], [36, 41], [32, 38], [28, 41]], '#d8333f'); collar(p, 32, 34, k);
+      p.ball(32, 47, 14, 10.5, m, 0).ball(32, 40, 10, 9, m, .02); if (who === 'balou') dress(p, k, (x, y) => y > 32 && y < 51 && inEll(32, 43, 13, 13)(x, y)); if (cape) capeOn(p, [[23, 33], [41, 33], [48, 55], [16, 55]], [[22, 46], [36, 42], [40, 50], [29, 51]]); if (wings) { wingOn(p, 30, 40, -1); wingOn(p, 34, 40, 1); } if (k.tux) p.rect(23, 34, 19, 2, k.w); if (k.wear === 'bandana') p.rect(22, 33, 20, 3, '#d8333f').poly([[30, 35], [34, 35], [36, 41], [32, 38], [28, 41]], '#d8333f'); collar(p, 32, 34, k);
       for (const s of [-1, 1]) p.poly([[32 + s * 15, 23], [32 + s * 15, 12], [32 + s * 13, 6], [32 + s * 7, 11], [32 + s * 2, 16]], s < 0 ? fm[2] : fm[1]);
       p.ball(32, 24, 15.5, 11, fm, .02); if (k.tabby) for (const q of [-8, -4, 0, 4, 8]) { stripe(p, [[32 + q, 14 + Math.abs(q) / 4], [32 + q, 24]], k, 2); stripe(p, [[32 + q, 38], [32 + q * 1.3, 50]], k, 2); } hatOn(p, 32, 23, k.hat);
     } else {   // walk, crouch, jump, eat: seen from the side, facing right
       const low = pose === 'crouch' ? 4 : pose === 'slide' ? 8 : 0, s = pose === 'walk' ? [3, 0, -3, 0][f % 4] : 0, j = pose === 'jump' ? 6 : 0, lift = pose === 'walk' && f % 2 ? -1 : 0, y = low + lift;
       tailOn(p, [[13, 38 + low], [7, 34 + low], [5, 26 + low], [7 + (f % 2) * 2, 19 + low]], k, 5);
-      const leg = (x, dx, c, l) => { p.line([[x, 42 + low], [x + dx, 54 - (j ? 3 : 0)]], c, 5).line([[x - 2, 43 + low], [x + dx - 2, 53 - (j ? 3 : 0)]], l, 1); if (k.tabby) stripe(p, [[x + dx / 2 - 1, 48 + low / 2], [x + dx / 2 + 2, 48 + low / 2]], k, 2); toes(p, x + dx + 1, 55 - (j ? 3 : 0), 4, foot); };
+      const leg = (x, dx, c, l) => { p.line([[x, 42 + low], [x + dx, 54 - (j ? 3 : 0)]], c, 5).line([[x - 2, 43 + low], [x + dx - 2, 53 - (j ? 3 : 0)]], l, 1); if (k.tabby) stripe(p, [[x + dx / 2 - 1, 48 + low / 2], [x + dx / 2 + 2, 48 + low / 2]], k, 2); if (k.tux) sock(p, Math.round(x + dx) - 2, 50 - (j ? 3 : 0), 5, 4); toes(p, x + dx + 1, 55 - (j ? 3 : 0), 4, foot); };
       leg(20, -s - j, m[1], m[1]); leg(41, s + j, m[1], m[1]);
       p.ball(28, 39 + y, 17, 8, m, .03).ball(17, 40 + y, 8.5, 8, m, .03).ball(38, 39 + y, 8, 8, m, 0);
-      if (k.tabby) p.rect(13, 32 + y, 25, 1, BLACK); for (const x of k.tabby ? [13, 18, 23, 28, 33] : [15, 20, 25, 30]) stripe(p, [[x, 32 + y], [x + (k.tabby ? 3 : 1), (k.tabby ? 41 - x % 2 * 2 : 38) + y]], k, k.tabby ? 2 : 1); if (!k.plain) p.rect(20, 46 + y, 16, 1, mix(k.w, m[2], .4));
+      if (k.tabby) p.rect(13, 32 + y, 25, 1, BLACK); for (const x of k.tabby ? [13, 18, 23, 28, 33] : [15, 20, 25, 30]) stripe(p, [[x, 32 + y], [x + (k.tabby ? 3 : 1), (k.tabby ? 41 - x % 2 * 2 : 38) + y]], k, k.tabby ? 2 : 1); if (k.tux) white(p, 28, 45.5 + y, 10, 2); else if (!k.plain) p.rect(20, 46 + y, 16, 1, mix(k.w, m[2], .4));
       if (cape) capeOn(p, [[37, 31 + y], [40, 40 + y], [12, 46 + y], [9, 34 + y]], [[16, 40 + low], [24, 37 + low], [30, 41 + low]]);
-      leg(15, s - j, m[2], m[3]); leg(36, -s + j, m[2], m[3]);
+      leg(15, s - j, m[2], m[3]); leg(36, -s + j, m[2], m[3]); if (k.tux) white(p, 42, 38 + y, 4.5, 6);
       if (who === 'balou') dress(p, k, (x, y0) => x > 14 && x < 47 && y0 > 27 + y && y0 < 48 + low / 2 && (x > 18 || y0 > 34 + y)); if (wings) wingOn(p, 28, 35 + y, -1, 1.05); if (pose !== 'eat' && pose !== 'slide') neckerchief(p, k, [[34, 33 + y], [48, 34 + y], [43, 45 + y]]); else neckerchief(p, k, [[31, 33 + y], [38, 32 + y], [37, 46 + y]]);
       if (pose === 'eat') catHead(p, 45, 40 + f % 2, k, eyes); else if (pose === 'slide') { catHead(p, 46, 43, k, eyes); } else { if (k.tuft) p.rect(43, 37 + y, 3, 1, k.tuft).rect(43, 38 + y, 2, 1, k.tuft).set(44, 39 + y, '#c9bfd6'); collar(p, 41, 34 + y, k); catHead(p, 43, 24 + y, k, eyes); hatOn(p, 43, 24 + y, k.hat); }
     }
@@ -187,7 +196,7 @@ function balouSprite(pose, eyes = 'open', f = 0) {
   })();
 }
 // The lit edge. It keeps black Balou visible in the dark.
-const RIMS = { balou: '#8f83ad', mickey: '#7d776c', felix: '#66738a' };
+const RIMS = { balou: '#8f83ad', mickey: '#7d776c', felix: '#94919e' };
 // The pot he should stay away from, whole and in pieces, and a bird outside the window.
 const shelfPot = () => catCache.shelfpot ??= make(20, 24, p => { p.rect(4, 13, 11, 9, '#ea7a55').rect(3, 12, 13, 3, '#f7a27a'); leaves(p, 9, 7, 7, 5, '#4fa04a', '#2f7a4a', '#a8d65a'); p.line([[15, 9], [17, 14], [16, 20]], '#4fa04a', 1); });
 const brokenPot = () => catCache.brokenpot ??= make(44, 18, p => { p.ell(22, 13, 16, 3, '#6b3a20', '#4a2616').ell(17, 11, 7, 3, '#7a4326'); for (const q of [[[4, 14], [9, 7], [12, 14]], [[27, 14], [33, 6], [37, 13]], [[15, 15], [20, 11], [23, 16]]]) p.poly(q, '#ea7a55'); p.line([[33, 7], [36, 12]], '#f7a27a', 1).line([[5, 13], [9, 8]], '#f7a27a', 1); leaves(p, 24, 8, 7, 4, '#4fa04a', '#2f7a4a', '#a8d65a'); });
