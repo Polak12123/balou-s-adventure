@@ -12,7 +12,7 @@ const START = Object.values(PATH).flatMap(l => l[0]), STARTED = { corner: PATH.c
 // fish: gold, the only money. It comes from Nine Lives Below and keeps its old name so that older saves still work. lv: the level of every kind of item.
 const fresh = () => ({ at: Date.now(), fish: 20, xp: 0, needs: { food: 45, fun: 50, love: 45, rest: 90 }, slept: Date.now(), rested: 0, sound: true, music: true, volume: .8, still: matchMedia('(prefers-reduced-motion:reduce)').matches, advisor: 'both', turn: 'felix',
   have: Object.fromEntries([...FREE, ...START].map(i => [i, 1])), pieces: {}, seen: Object.fromEntries(START.map(i => [i, 1])), sets: [], fresh: [], decor: { wall: 'teal', rug: 'oval', bed: 'cushion', toy: 'ferret', collar: '', cape: '', wear: '', boots: '', ...STARTED }, armed: false,
-  lv: Object.fromEntries(Object.keys(PATH).map(k => [k, 1])), depth: null, friends: {}, feast: 0, boost: {}, orders: {}, due: 0, redo: 0, lunch: [], open: 1, ing: {}, full: 0, calm: 0, gift: '', hot: 'garden', best: {}, bday: '', flights: 0, bosses: 0, gifts: 1, box: null, view: 'home', trinkets: [], shiny: '', trip: null });
+  lv: Object.fromEntries(Object.keys(PATH).map(k => [k, 1])), depth: null, friends: {}, feast: 0, boost: {}, orders: {}, due: 0, redo: 0, lunch: [], open: 1, ing: {}, full: 0, calm: 0, gift: '', hot: 'garden', best: {}, bday: '', flights: 0, bosses: 0, gifts: 1, box: null, view: 'home', trinkets: [], shiny: '', notes: Notice.fresh(), trip: null });
 const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const bdayText = () => { const [m, n] = S.bday.split('-'); return S.bday ? `${n} ${MONTHS[m - 1]}` : 'Set it'; };
 function load(raw) {
@@ -21,7 +21,7 @@ function load(raw) {
   for (const k of ['at', 'fish', 'xp', 'bosses', 'flights', 'feast', 'full', 'calm', 'rested']) if (num(raw[k])) s[k] = raw[k];
   if (num(raw.volume)) s.volume = Math.min(1, raw.volume);
   for (const k of ['sound', 'music', 'still', 'armed']) if (typeof raw[k] === 'boolean') s[k] = raw[k];
-  if (typeof raw.gift === 'string') s.gift = raw.gift;
+  if (typeof raw.gift === 'string') s.gift = raw.gift; s.notes = Notice.load(raw.notes);
   s.slept = Math.min(Date.now(), num(raw.slept) && raw.slept || s.at); s.rested = Math.min(3, num(raw.restFrom) && s.rested ? 2 : s.rested);
   if (raw.advisor in ADVISORS) s.advisor = raw.advisor;
   for (const k in s.needs) if (num(raw.needs?.[k])) s.needs[k] = Math.min(100, raw.needs[k]);
@@ -257,7 +257,7 @@ function shopPage() {
 }
 // For testing only: remove testRow and the DO.test buttons before the game is released. The real save is put aside first.
 const ASIDE = 'balou.before', aside = () => { try { return localStorage.getItem(ASIDE); } catch { return null; } };
-const testRow = () => `<div class="shead"><b>For testing</b></div><div class="row"><button class="btn" data-do="testcoins">999999 coins</button><button class="btn" data-do="testpieces">All pieces and places</button></div><button class="btn wide" data-do="testlevel" style="margin-top:8px">On to the next costume (10 levels)</button><button class="btn wide" data-do="testpot" style="margin-top:8px">Show the pot trick</button><button class="btn wide" data-do="testday" style="margin-top:8px">Next season or holiday</button>${aside() ? '<button class="btn wide" data-do="testback" style="margin-top:8px">Back to my real save</button>' : ''}`;
+const testRow = () => `<div class="shead"><b>For testing</b></div><div class="row"><button class="btn" data-do="testcoins">999999 coins</button><button class="btn" data-do="testpieces">All pieces and places</button></div><button class="btn wide" data-do="testlevel" style="margin-top:8px">On to the next costume (10 levels)</button><button class="btn wide" data-do="testpot" style="margin-top:8px">Show the pot trick</button><button class="btn wide" data-do="testday" style="margin-top:8px">Next season or holiday</button><button class="btn wide" data-do="open-planned" style="margin-top:8px">Messages on the iPhone</button>${aside() ? '<button class="btn wide" data-do="testback" style="margin-top:8px">Back to my real save</button>' : ''}`;
 let peekDay = 0;
 const testStart = () => { try { if (!aside()) localStorage.setItem(ASIDE, JSON.stringify(S)); } catch {} };
 const testDone = text => { Sound.good(); toast(text, 3500); hud(); drawSheet(); save(); };
@@ -467,8 +467,8 @@ let hudShown = '';
 function hud() {
   if (S.view === 'dungeon') return;
   if (S.view === 'fly') { const w = Fly.s, here = Fly.here(); $('hud').innerHTML = hudShown = `<div class="me gates"><b>${w.n}</b><small>${Fly.worth() > 1 ? `Every find counts ${Fly.worth()} times` : 'Best: ' + (S.best[w.place] || 0)}</small></div>${chip('ing-' + here, w.bag[here] || 0)}`; return; }
-  const l = level();
-  const html = `<button class="me" data-do="look" aria-label="Balou's profile${waiting() ? ', a gift is waiting' : ''}"><span class="face">${pic(balouFace())}${waiting() ? `<i class="present">${ic('gift')}</i>` : ''}</span><span><b>Balou</b>${bar(l.x, l.n, `Level ${l.l}`, '#d98a00')}</span></button>${chip('coin', S.fish, 'aria-label="Gold"')}<button class="chip menu" data-do="menu" aria-label="Menu">${ic('menu')}</button>`;
+  const l = level(), news = Notice.G ? Notice.unread() : 0;
+  const html = `<button class="me" data-do="look" aria-label="Balou's profile${waiting() ? ', a gift is waiting' : ''}"><span class="face">${pic(balouFace())}${waiting() ? `<i class="present">${ic('gift')}</i>` : ''}</span><span><b>Balou</b>${bar(l.x, l.n, `Level ${l.l}`, '#d98a00')}</span></button>${chip('coin', S.fish < 1e5 ? S.fish : `${Math.floor(S.fish / 1000)}k`, `aria-label="${S.fish} gold"`)}<button class="chip menu bell" data-do="bell" aria-label="Notifications${news ? `, ${news} new` : ''}">${ic('bell')}${news ? `<i class="count">${news}</i>` : ''}</button><button class="chip menu" data-do="menu" aria-label="Menu">${ic('menu')}</button>`;
   if (hudShown !== html) $('hud').innerHTML = hudShown = html;   // only when something changed, so that no tap gets lost
   for (const [k] of NEEDS) { const b = $('n-' + k); if (b) { b.querySelector('i').style.width = S.needs[k] + '%'; b.classList.toggle('low', S.needs[k] < 30); b.setAttribute('aria-label', `${b.innerText.trim()}, ${Math.round(S.needs[k])} percent`); } }
   const bed = $('bedtag'); if (bed && bed.dataset.t !== bedTag()) { bed.dataset.t = bed.innerHTML = bedTag(); bed.classList.toggle('full', slept()); }
@@ -555,7 +555,7 @@ const SHEETS = {
     return ["Balou's bed", `${full ? '<p class="come"><b>The best rewards are ready!</b></p>' : `<p class="come">Come back in <b>${timeText(SLEEP.hours - h)}</b> to collect the best rewards.</p>`}<div class="day">${bar(h, SLEEP.hours, '', '#5b70d6')}${SLEEP.stages.slice(0, -1).map(x => `<i style="left:${x / SLEEP.hours * 100}%"></i>`).join('')}</div><p style="margin-top:12px">Balou dreams of food, also when the app is closed. Wait longer for more and rarer finds: up to <b>${dreamCount(S.lv.bed)} ingredients</b> a day, and more with a better bed.</p><div class="shead"><b>Rewards now</b></div>${bag}
       <div class="shead"><b>Boost for the next run below</b></div><ul class="rest">${SLEEP.stages.map((x, k) => `<li class="${stage > k ? 'on' : ''}"><b>${x} hours</b><span>${bonusText(restedBonus(S.lv.bed, k + 1))}</span></li>`).join('')}</ul><button class="btn ${list.length ? 'go' : ''} wide" data-do="collect" ${list.length ? '' : 'disabled'}>${full || !list.length ? 'Claim' : 'Claim now'}</button><p class="small">${full ? 'They stay here until you claim them. Then the 24 hours start again.' : 'Claiming starts the 24 hours again.'}</p>`];
   },
-  stall: () => ["Mickey and Felix's stall", `<p>Help for the next run. ${MOST_BOOSTS} boosts fit in his bag, and after every run there are others.</p>${pantry()}${Object.keys(S.orders).map(boostRow).join('')}${Object.keys(S.boost).some(id => !S.orders[id]) ? `<p><b>In his bag:</b> ${Object.keys(S.boost).map(id => BOOSTS[id].name).join(', ')}.</p>` : ''}<button class="btn wide" id="redo" data-do="redo" ${S.redo > Date.now() ? 'disabled' : ''}>${redoText()}</button><button class="btn go wide" data-do="dive">Ready to go in</button>`],
+  stall: () => { if (S.redo <= Date.now()) S.redo = 0; return ["Mickey and Felix's stall", `<p>Help for the next run. ${MOST_BOOSTS} boosts fit in his bag, and after every run there are others.</p>${pantry()}${Object.keys(S.orders).map(boostRow).join('')}${Object.keys(S.boost).some(id => !S.orders[id]) ? `<p><b>In his bag:</b> ${Object.keys(S.boost).map(id => BOOSTS[id].name).join(', ')}.</p>` : ''}<button class="btn wide" id="redo" data-do="redo" ${S.redo > Date.now() ? 'disabled' : ''}>${redoText()}</button><button class="btn go wide" data-do="dive">Ready to go in</button>`]; },
   arms: () => ['Weapons', `<p>One weapon comes along. Tap it in a fight, then it hits for free.</p>${upgradeRow('weapon')}<div class="shead"><b>Which one comes along?</b></div>${armTabs()}${weaponRows()}${S.lv.weapon ? armSwitch() : ''}${S.view === 'camp' ? '<button class="btn go wide" data-do="dive" style="margin-top:10px">Ready to go in</button>' : ''}`],
   dive: () => {
     const d = pickedDepth(), rules = rulesAt(d), food = DINNERS.filter(i => lunchLeft(i.id) > 0), b = Object.keys(S.boost), gear = gearOf(S);
@@ -580,9 +580,13 @@ const SHEETS = {
   look: () => ['Balou', `${profileTabs('look')}<div class="mirror ${WORN.weapon ? "armed" : ""}">${pic(balouSprite('sit', 'happy'))}${pic(balouSprite('walk'))}</div>${GEAR.map(k => `<div class="shead"><b>${slotName(k)}</b><small>${levelName(S.lv[k])}</small></div>${ITEMS.some(i => i.slot === k && S.have[i.id]) ? looks(k) + (k === 'weapon' ? armSwitch() : '') : `<p>Nothing unlocked yet. The first one costs ${levelCost(0)} gold in the shop.</p>`}`).join('')}<button class="btn wide" data-do="shop" style="margin-bottom:12px">To the shop</button>${GEAR.some(k => S.lv[k]) ? `<details><summary>What his gear does in a fight</summary>${GEAR.map(k => S.lv[k] ? `<p>${slotName(k)}</p>${bonusBox(k)}` : '').join('')}</details>` : ''}`],
   room: () => { if (GEAR.includes(tab)) tab = 'wall'; return ['Balou', `${profileTabs('room')}<canvas id="peek" role="img" aria-label="His room as it looks now"></canvas><div class="tabs">${SLOTS.filter(s => s[0] !== 'food' && !GEAR.includes(s[0])).map(([id, n]) => `<button class="btn" data-tab="${id}" aria-pressed="${id === tab}">${n}</button>`).join('')}</div>${looks(tab)}${upgradeRow(tab)}${bonusBox(tab)}`]; },
   menu: () => ['Menu', `<div class="shead"><b>Sound</b></div>${Object.keys(Music.PLACES).length ? toggle('music', 'Music', S.music) : ''}${toggle('sound', 'Sounds', S.sound)}<label class="set"><span>Volume</span><input id="volume" type="range" min="0" max="100" value="${Math.round(S.volume * 100)}" ${S.sound || S.music ? '' : 'disabled'}></label>
-    <div class="shead"><b>Game</b></div>${toggle('still', 'Reduce motion', S.still, 'Fewer screen effects')}${setting('advisor', 'Advice', { mickey: 'Mickey', felix: 'Felix', both: 'Both' }[S.advisor])}${setting('bday', "Balou's birthday", bdayText())}${setting('help', 'How to play')}
+    <div class="shead"><b>Game</b></div>${toggle('still', 'Reduce motion', S.still, 'Fewer screen effects')}${setting('advisor', 'Advice', { mickey: 'Mickey', felix: 'Felix', both: 'Both' }[S.advisor])}${setting('notify', 'Notifications')}${setting('bday', "Balou's birthday", bdayText())}${setting('help', 'How to play')}
     <div class="shead"><b>Your save</b></div>${setting('backup', 'Back up or restore')}${setting('reset', 'Start over')}
     <div class="shead"><b>About</b></div>${setting('privacy', 'Privacy')}${setting('about', 'About the game', VERSION)}${testRow()}`],
+  bell: () => ['Notifications', Notice.page()],
+  ask: () => ['May Balou write to you?', `<div class="quiet">${pic(balouSprite('sit', 'happy'))}<p>He can send a message to your iPhone when his bed is full of rewards, when he is hungry, or when the stall has other boosts. Never at night.</p></div><button class="btn go wide" data-do="notice-allow">Yes, please</button><button class="btn wide" data-do="notnow">Not now</button><p class="small">You choose which messages come, in the menu under Notifications.</p>`],
+  planned: () => { const l = Notice.coming(); return ['For testing', `<p>If you close the game now, your iPhone shows these messages:</p>${l.map(x => `<div class="opt phone"><i class="im">${pic(balouFace())}</i><span><b>${x.title}</b><small>${x.body}</small><small>${new Date(x.at).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</small></span></div>`).join('') || '<p>None: everything is switched off.</p>'}${back}`]; },
+  notify: () => ['Notifications', Notice.settings(toggle) + back],
   bday: () => { const [m, n] = (S.bday || '1-1').split('-').map(Number); return ["Balou's birthday", `<p>On this day there is cake in his room, every year.</p><div class="pick"><label>Day<select id="bday-d">${Array.from({ length: DAYS[m - 1] }, (_, i) => `<option ${i + 1 === n ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label><label>Month<select id="bday-m">${MONTHS.map((x, i) => `<option value="${i + 1}" ${i + 1 === m ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div><button class="btn go wide" data-do="setbday">Save</button>${back}`]; },
   help: () => ['How to play', `<p><b>Care for Balou.</b> Feed him, play with him and stroke him with your finger. Tap the things in his room to see what he does with them.</p><p><b>Levels.</b> Everything you do together gives him experience. Every level brings a gift, and every ten levels a costume: tap his picture at the top left.</p><p><b>Go outside</b> to fly. Tap to flap, go through the gates and collect ingredients. Every ${FLY.leg} gates he reaches the next place. Cook them in the kitchen.</p><p><b>9 Lives</b> is where the adventure is. Play attack and defense cards, beat the bosses and bring home gold and pieces.</p><p><b>Shop:</b> gold makes his gear and furniture better. That helps him get further.</p><p><b>His bed</b> collects rewards, also when the game is closed. They are best after ${SLEEP.hours} hours.</p>${back}`],
   privacy: () => ['Privacy', `<p>The game keeps your progress on this device only. It has no accounts, no ads and no tracking, and it doesn't collect or send anything about you.</p>${back}`],
@@ -636,6 +640,33 @@ function buyBoost(id) {
   for (const [r, n] of S.orders[id]) S.ing[ORDER[r]] -= n; S.boost[id] = packBoost(id); Sound.coin(); hud(); drawSheet(); save();
 }
 const redoText = () => { const w = Math.ceil((S.redo - Date.now()) / 1000); return w > 0 ? `New boosts in ${Math.floor(w / 60)}:${String(w % 60).padStart(2, '0')}` : 'Refresh boosts'; };
+// What is ready for the player right now, for the bell and the messages. key: when it changes, it is news again. go: what a tap does.
+const DAY_TEXT = { birthday: "It's Balou's birthday!", newyear: 'Happy New Year!', xmas: 'Christmas time!', hearts: "Valentine's Day!", easter: 'Happy Easter!', pumpkins: 'Pumpkin time!', halloween: 'Happy Halloween!' };
+function readyNow() {
+  const l = [], add = (id, kind, key, icon, title, text, go, once) => l.push({ id, kind, key: String(key), icon, title, text, go, once }), day = Year.day();
+  if (slept()) add('bed', 'rewards', S.slept, ic('rest'), "Balou's bed is full", 'A whole day of dreams. Collect the best rewards.', () => { goHome(); openSheet('sleep'); });
+  if (waiting()) add('gift', 'rewards', level().l, ic('gift'), `Gift for level ${level().l}`, 'Pick gold, ingredients or a puzzle piece.', () => openSheet('level'));
+  if (S.needs.food < 30) add('food', 'needs', 1, ic('food'), 'Balou is hungry', 'He keeps looking at his bowl. Time for dinner!', () => { goHome(); DO.food(); });
+  if (S.needs.fun < 30) add('fun', 'needs', 1, ic('fun'), 'Balou is bored', 'He wants to catch the dragonfly. Play with him!', () => { goHome(); openCare(true); });
+  if (S.needs.love < 30) add('love', 'needs', 1, ic('love'), 'Balou wants a cuddle', 'Stroke him until he purrs.', () => { goHome(); openCare(true); });
+  for (const slot in PATH) { const o = S.lv[slot] % LEVELS ? null : offerOf(slot); if (o?.id && !o.miss && !o.full && ITEM[o.id].r > 0) add('item-' + slot, 'open', o.id, itemPic(o.id), `${ITEM[o.id].name}: all pieces!`, `Get it in the shop for ${o.cost} gold.`, () => { picked = lastPick[aisleOf(slot)] = slot; DO.shop(); }); }
+  if (S.open < ORDER.length && ing(S.open - 1) >= UNLOCK[S.open]) { const p = ORDER[S.open]; add('place', 'open', p, ic('ing-' + p), `${PLACES[p].name} can open`, `You have enough ${INGREDIENT[ORDER[S.open - 1]][1]} to unlock it.`, () => { DO.town(); placeId = p; openSheet('place'); }); }
+  if (S.redo && S.redo <= Date.now()) add('boosts', 'boosts', S.redo, ic('shop'), 'Other boosts at the stall', 'Mickey and Felix can show you new ones again.', () => openSheet('stall'));
+  if (day) add('day', 'days', day, ic('gift'), DAY_TEXT[day], "Look what changed in Balou's room and on the map.", () => goHome(), true);
+  return l;
+}
+// What comes up later, for messages on the phone while the game is closed. soon: skip it if it would come at night. go: which of the above a tap opens.
+function later(now) {
+  const l = [], add = (id, kind, at, title, text, go, soon) => l.push({ id, kind, at, title, text, go, soon }), full = S.slept + SLEEP.hours * HOUR, evening = days => { const d = new Date(now); d.setDate(d.getDate() + days); d.setHours(18, 0, 0, 0); return d.getTime(); };
+  add(1, 'rewards', full, "Balou's bed is full", 'He dreamt a whole day. The best rewards are ready to collect!', 'bed');
+  const [k, at] = Object.keys(DECAY).map(k => [k, S.needs[k] < 30 ? 0 : Math.max(now, k === 'food' ? S.full : S.calm) + (S.needs[k] - 30) / DECAY[k] * HOUR]).filter(x => x[1]).sort((a, b) => a[1] - b[1])[0] || [];   // only the first of the three
+  if (k) add(2, 'needs', Math.round(at / 3e5) * 3e5, ...{ food: ['Balou is hungry', 'He keeps looking at his empty bowl. Is it dinner time?'], fun: ['Balou is bored', 'He is looking everywhere for his dragonfly. Come and play!'], love: ['Balou wants a cuddle', 'He is sitting ready. All that is missing is your hand.'] }[k], k);
+  if (S.redo > now) add(3, 'boosts', S.redo, 'Other boosts at the stall', 'Mickey and Felix can show you new ones for the next run.', 'boosts', true);
+  add(4, 'miss', evening(3), 'Balou misses you', 'He is sitting at the window, looking out for you.', 'home'); add(5, 'miss', evening(7), 'Where are you?', 'Balou, Mickey and Felix saved you a warm spot.', 'home');
+  for (let i = 1, was = Year.day(new Date(now)); i < 60; i++) { const d = new Date(now); d.setDate(d.getDate() + i); d.setHours(10, 0, 0, 0); const x = Year.day(d); if (x && x !== was) { add(6, 'days', d.getTime(), DAY_TEXT[x], "Look what changed in Balou's room!", 'home'); break; } was = x; }
+  return l;
+}
+function goNotice(id) { const x = readyNow().find(x => x.id === id); Notice.hide(); if (!x || bowl || play || travelling || !['home', 'town', 'camp'].includes(S.view)) return; Sound.tap(); S.notes.told[id] = S.notes.read[id] = x.key; closeSheet(); x.go(); hud(); save(); }
 function redoClock() { const b = $('redo'); if (b) { b.textContent = redoText(); b.disabled = S.redo > Date.now(); } }
 function redoOrders() { if (S.redo > Date.now()) return; S.orders = newOrders(S.open, [...Object.keys(S.orders), ...Object.keys(S.boost)]); S.redo = Date.now() + REFRESH * 6e4; Sound.good(); toast('Mickey and Felix have other boosts for you.'); drawSheet(); save(); }
 const costTags = list => list.map(([r, n]) => `<span class="price ${ing(r) < n ? 'lack' : ''}" title="${INGREDIENT[ORDER[r]][0]}">${ic('ing-' + ORDER[r])}${n}</span>`).join('');
@@ -659,7 +690,7 @@ function undoRun() {
 }
 const pickedDepth = () => Math.min(S.depth ?? S.bosses, S.bosses, DEPTH.max);
 const DO = {
-  care() { openCare(!careOpen()); Sound.tap(); },
+  notnow: () => closeSheet(), care() { openCare(!careOpen()); Sound.tap(); }, bell() { Sound.tap(); openSheet('bell'); Notice.readAll(); hud(); save(); },
   testcoins() { testStart(); S.fish = 999999; testDone('999999 gold coins. They pay for anything.'); },
   testlevel() { testStart(); S.xp = xpFor((Math.floor(level().l / 10) + 1) * 10 - 1); addXp(xpFor(level().l + 1) - S.xp); save(); openSheet('level'); },
   testpot() { goHome(); room.pot = 'shelf'; trick('pot'); },
@@ -690,7 +721,8 @@ $('stage').addEventListener('click', e => {
   if (b.id === 'who') { if (S.view === 'fly') return; return sheet === 'advisor' ? leaveAdvisor() : openSheet('advisor'); }
   if (b.id === 'say') { if (talk.length) return nextLine(); Sound.tap(); autoTip(true); return; }
   if (d.do !== 'care' && careOpen()) openCare(false);
-  if (d.do) { if ([...IN_HOME, 'town', 'cave'].includes(d.do)) getUp(); if (IN_HOME.includes(d.do) && S.view === 'home') { if (bowl) return toast('Balou is having dinner.'); } if (d.do.startsWith('open-')) { Sound.tap(); return openSheet(d.do.slice(5)); } return DO[d.do]?.(); }
+  if (d.do) { if ([...IN_HOME, 'town', 'cave'].includes(d.do)) getUp(); if (IN_HOME.includes(d.do) && S.view === 'home') { if (bowl) return toast('Balou is having dinner.'); } if (d.do.startsWith('notice-')) { Sound.tap(); return Notice.tap(d.do.slice(7)); } if (d.do.startsWith('open-')) { Sound.tap(); return openSheet(d.do.slice(5)); } return DO[d.do]?.(); }
+  if (d.note) return d.note === 'shut' ? Notice.hide() : goNotice(d.note);
   if (d.place) { Sound.tap(); if (d.place === 'home') return goHome(); placeId = d.place; return openSheet('place'); }
   if (d.advisor) { S.advisor = d.advisor; tipKey = ''; leaveAdvisor(); return save(); }
   if (d.feed) return feed(d.feed);
@@ -802,7 +834,10 @@ function start(kept) {
   const d = new Date(), today = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
   const hello = () => { if (!raw) toast('This is Balou! Stroke him with your finger to say hello.', 5000); else if (S.gift !== today) { S.fish += 25; toast(`${Year.wish()}Balou missed you and saved you 25 gold coins!`, 4000); } else if (away > 1) toast('Welcome back! Balou is happy to see you.'); S.gift = today; save(); };
   if (kept?.needs) hello(); else showTitle(hello);
-  save(); requestAnimationFrame(frame);
+  Notice.init({ get S() { return S; }, save, toast, ic, ready: readyNow, later, sound: () => Sound.tone('triangle', [[0, 660], [.09, 880], [.22, 990]], .06), cat: () => pic(balouSprite('sit', 'happy')), known: () => level().l > 1,
+    free: () => !Title.on && !travelling && !play && !bowl && !sheet && ['home', 'town', 'camp'].includes(S.view), go: id => id === 'home' || !readyNow().some(x => x.id === id) ? goHome() : goNotice(id),
+    redraw: () => { if (sheet === 'notify' || sheet === 'bell') drawSheet(); hud(); }, ask: () => openSheet('ask'), done: ok => { if (sheet === 'ask') closeSheet(); toast(ok ? 'Balou will let you know!' : 'That is fine. You can change it in the menu.', 3000); } });
+  hud(); save(); requestAnimationFrame(frame);
   document.fonts?.ready.then(() => { measure(); marks(); Below.resize(); }); addEventListener('resize', () => { measure(); marks(); Below.resize(); });
 }
 document.addEventListener('visibilitychange', () => { if (booted && document.hidden) { passTime(); save(); } });

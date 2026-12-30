@@ -280,3 +280,15 @@ textarea{display:block;width:calc(100% - 6px);height:74px;margin:3px 3px 10px;pa
 
 /* souvenirs from the bosses */
 .trinkets{display:grid;gap:8px}.trinkets>div{display:flex;align-items:center;gap:14px;padding:8px 12px;background:#fff6e0;box-shadow:0 0 0 2px #c9a26a;opacity:.8}.trinkets>.has{background:#ffe9b0;box-shadow:0 0 0 2px var(--frame);opacity:1}.trinkets .px{--k:2;flex:none}.trinkets small{display:block}
+
+/* notifications: the bell, the message that slides in, and the pages */
+.bell{position:relative;padding-left:4px;padding-right:4px}.bell .px{--k:1.15}
+#note{position:absolute;z-index:12;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);display:flex;align-items:stretch;background:var(--paper);color:var(--ink);box-shadow:inset 0 2px 0 #fffaf0,inset 0 -4px 0 #b8702c40,0 0 0 3px var(--frame),0 0 0 7px var(--wood),0 0 0 9px var(--frame),0 14px 0 #24123f30;margin:9px;transform:translateY(calc(-100% - 60px));visibility:hidden;transition:transform .28s steps(8),visibility 0s .28s}
+#note.in{transform:none;visibility:visible;transition:transform .28s steps(8)}
+#note .body{flex:1;display:flex;align-items:center;gap:11px;padding:9px 4px 11px 11px;text-align:left}#note .im,.notice .im,.phone .im{flex:none;width:46px;height:46px;display:grid;place-items:center;background:linear-gradient(#ffd98a,#e8a94a);box-shadow:0 0 0 2px var(--frame);--k:min(1.35,40/var(--h),42/var(--w));overflow:hidden}
+#note b,#note small{display:block;line-height:1.1}#note b{font-size:22px}#note small{font-size:18px;margin-top:2px}#note .shut{flex:none;width:44px;font-size:26px;opacity:.7}
+.notice .im .px,.phone .im .px,#note .im .px{--k:min(1.35,40/var(--h),42/var(--w))}
+.quiet{display:flex;align-items:center;gap:14px;margin:4px 3px 14px;--k:1.6}.quiet p{flex:1;margin:0}.quiet .px{flex:none}
+.inset{margin:0 0 10px;padding:8px 12px;font-size:18px;line-height:1.15;background:#f3d3a0}#body .small{font-size:17px;margin-top:9px}
+.phone{background:#fff8e6;box-shadow:0 0 0 2px var(--frame);margin:4px 3px 12px}
+.still #note{transition:none}@media(prefers-reduced-motion:reduce){#note{transition:none}}
