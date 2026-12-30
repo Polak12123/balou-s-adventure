@@ -1,0 +1,77 @@
+# Builds the iPhone app on a Mac in the cloud.
+# ipa: an unsigned Balou.ipa, for Sideloadly. Sideloadly signs it with the player's own Apple account.
+# simulator: starts the app in an iPhone simulator and takes pictures, to see that it works.
+name: iPhone app
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-5yarxd]
+    paths: [app/**, .github/workflows/iphone.yml]
+permissions:
+  contents: write
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm ci && npm run sync
+        working-directory: app
+      - name: Build without signing
+        working-directory: app/ios/App
+        run: |
+          xcodebuild -version
+          set -o pipefail
+          xcodebuild build -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CODE_SIGN_ENTITLEMENTS="" \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS=SIDELOAD | tee "$RUNNER_TEMP/build.log" | grep -E 'error|warning: |BUILD' | sort -u | tail -60
+      - name: Pack the .ipa
+        run: |
+          mkdir -p out/Payload
+          cp -R "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/App.app" out/Payload/
+          # An app id of its own, so that a free account never claims the one for the App Store.
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier app.balousadventure.game.test' out/Payload/App.app/Info.plist
+          plutil -p out/Payload/App.app/Info.plist
+          ls out/Payload/App.app out/Payload/App.app/public
+          cd out && zip -qry Balou.ipa Payload && ls -l Balou.ipa
+      - uses: actions/upload-artifact@v4
+        with: { name: Balou-ipa, path: out/Balou.ipa, if-no-files-found: error }
+      - name: Put it on the release page "iphone-test"
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view iphone-test >/dev/null 2>&1 || gh release create iphone-test --prerelease --target "$GITHUB_SHA" --title "Balou for your own iPhone" --notes "Balou.ipa is for Sideloadly. It is always the last build that worked."
+          gh release upload iphone-test out/Balou.ipa --clobber
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm ci && npm run sync
+        working-directory: app
+      - name: Build, start and take pictures
+        working-directory: app/ios/App
+        run: |
+          set -o pipefail
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; l=[x for k in sorted(d) if 'iOS' in k for x in d[k] if 'Pro Max' in x['name']]; print(l[-1]['udid'])")
+          xcrun simctl boot "$id"
+          xcodebuild build -project App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator -destination "id=$id" \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS=SIDELOAD | grep -E 'error|BUILD' | sort -u
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/App.app"
+          mkdir -p "$RUNNER_TEMP/shots"
+          xcrun simctl launch "$id" app.balousadventure.game
+          for t in 5 15 30; do sleep $t; xcrun simctl io "$id" screenshot "$RUNNER_TEMP/shots/after-$t.png"; done
+          xcrun simctl spawn "$id" launchctl list | grep balou
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: simulator, path: "${{ runner.temp }}/shots" }
+      - name: Show the pictures
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          cd "$RUNNER_TEMP/shots" && for f in *.png; do sips -Z 1000 "$f" >/dev/null; done
+          gh release view iphone-check >/dev/null 2>&1 || gh release create iphone-check --prerelease --target "$GITHUB_SHA" --title "Pictures from the iPhone simulator" --notes "Made by the iPhone app workflow, to check that the app starts."
+          gh release upload iphone-check *.png --clobber

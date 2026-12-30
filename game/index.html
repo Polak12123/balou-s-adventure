@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Balou's adventure</title>
+<meta name="claude:search" content="A cozy pixel art cat game for iPhone. You feed, cuddle and play with Balou, decorate his room, fly him through the neighbourhood by tapping to find ingredients for his dinner, and enter Nine Lives Below, a turn-based card roguelike that earns gold for furniture and gear. Two other cats, Mickey and Felix, give advice.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d4a57">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="below.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="scene" role="img" aria-label="Balou's world"></canvas>
+  <div id="marks"></div>
+  <header id="top">
+    <div id="hud"></div>
+    <div id="tip"><button id="say"></button><button id="who" aria-label="Choose who gives advice">Change</button></div>
+  </header>
+  <div id="dock"></div>
+  <section id="sheet" role="dialog" aria-labelledby="sheetTitle" inert><div class="head"><h2 id="sheetTitle"></h2><button id="close" aria-label="Close">x</button></div><div id="body"></div></section>
+  <div id="below" hidden></div>
+  <button id="title" hidden><canvas id="titleArt" aria-hidden="true"></canvas><span>Tap to play</span></button>
+  <p id="toast" role="status" aria-live="polite"></p>
+</main>
+<script src="art.js"></script>
+<script src="catalog.js"></script>
+<script src="below-data.js"></script>
+<script src="trip.js"></script>
+<script src="boosts.js"></script>
+<script src="sprites.js"></script>
+<script src="friends.js"></script>
+<script src="levels.js"></script>
+<script src="seasons.js"></script>
+<script src="trinkets.js"></script>
+<script src="keep.js"></script>
+<script src="cloud.js"></script>
+<script src="ranks.js"></script>
+<script src="notices.js"></script>
+<script src="sound.js"></script>
+<script src="music.js"></script>
+<script src="scenes.js"></script>
+<script src="below-art.js"></script>
+<script src="below-foes.js"></script>
+<script src="arms.js"></script>
+<script src="camp.js"></script>
+<script src="title.js"></script>
+<script src="cards.js"></script>
+<script src="fly.js"></script>
+<script src="below-map.js"></script>
+<script src="below.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
