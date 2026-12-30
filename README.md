@@ -39,7 +39,7 @@ The game is a plain web page with no build step. Serve the `game` folder and ope
 | `scenes.js` | Backgrounds for home and the neighbourhood |
 | `game.js` | The save, menus, input and main loop |
 
-Progress is saved on the device, in the browser's local storage.
+Progress is saved on the device, in the browser's local storage. The iPhone app keeps a second copy in the phone's own storage, and one from an earlier day (`keep.js`).
 
 The font is Jersey 20, under the SIL Open Font License (`game/fonts/LICENSE.txt`).
 
@@ -56,6 +56,6 @@ The folder `app` packs the game as an iPhone app with [Capacitor](https://capaci
     npm run sync
     npm run open
 
-The app sends messages while the game is closed (`game/notices.js`). `later()` in `game/game.js` decides what they say and when. No server is needed: the phone keeps the plan itself, and the game renews it while it is open. Nothing pops up inside the game. The test button "Messages on the iPhone" in the menu shows the plan.
+The app sends messages while the game is closed (`game/notices.js`). `later()` in `game/game.js` decides what they say and when. No server is needed: the phone keeps the plan itself, and the game renews it while it is open. Nothing pops up inside the game.
 
 The app has not been built or tried on a real iPhone yet: that takes an Apple developer account. The messages were tested with a stand-in for the plugin. Before the first upload to Apple, check the app id in `app/capacitor.config.json`, because it can't change afterwards.

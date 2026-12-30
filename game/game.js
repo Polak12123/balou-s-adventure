@@ -61,7 +61,7 @@ function load(raw) {
   s.view = s.trip ? 'dungeon' : raw.view === 'town' || raw.view === 'fly' ? 'town' : 'home'; return s;
 }
 let S, booted = false;
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+function save() { const text = JSON.stringify(S); try { localStorage.setItem(KEY, text); } catch {} Keep.put(text); }
 
 // Applies the time since the last call, so Balou also lives on while the game is closed.
 function passTime() {
@@ -255,12 +255,8 @@ function shopPage() {
   const n = a.cols === 'two' ? 2 : 3, all = [...a.has().map(a.ware), ...(a.cats || []).map(keeper)], rows = []; while (all.length) rows.push(all.splice(0, n));
   return `${aisleTabs(on)}<div class="shelves"><p class="note">${a.text}</p>${rows.map(l => `<div class="shelf ${a.cols}">${l.join('')}</div>`).join('')}</div>${counter()}`;
 }
-// For testing only: remove testRow and the DO.test buttons before the game is released. The real save is put aside first.
+// Earlier versions had test buttons, which put the real save aside. Who still plays with a test save can go back to it, in the menu.
 const ASIDE = 'balou.before', aside = () => { try { return localStorage.getItem(ASIDE); } catch { return null; } };
-const testRow = () => `<div class="shead"><b>For testing</b></div><div class="row"><button class="btn" data-do="testcoins">999999 coins</button><button class="btn" data-do="testpieces">All pieces and places</button></div><button class="btn wide" data-do="testlevel" style="margin-top:8px">On to the next costume (10 levels)</button><button class="btn wide" data-do="testpot" style="margin-top:8px">Show the pot trick</button><button class="btn wide" data-do="testday" style="margin-top:8px">Next season or holiday</button><button class="btn wide" data-do="open-planned" style="margin-top:8px">Messages on the iPhone</button>${aside() ? '<button class="btn wide" data-do="testback" style="margin-top:8px">Back to my real save</button>' : ''}`;
-let peekDay = 0;
-const testStart = () => { try { if (!aside()) localStorage.setItem(ASIDE, JSON.stringify(S)); } catch {} };
-const testDone = text => { Sound.good(); toast(text, 3500); hud(); drawSheet(); save(); };
 // Everything a kind of item gives now, and what the next rarity adds.
 function bonusBox(slot) {
   const n = S.lv[slot], gear = GEAR.includes(slot), k = gear && gearPower(slot, n, owned(slot), S.decor[slot]), next = PATH[slot][tierOf(n) + 1]?.[0]; if (!n) return '';
@@ -581,10 +577,9 @@ const SHEETS = {
   room: () => { if (GEAR.includes(tab)) tab = 'wall'; return ['Balou', `${profileTabs('room')}<canvas id="peek" role="img" aria-label="His room as it looks now"></canvas><div class="tabs">${SLOTS.filter(s => s[0] !== 'food' && !GEAR.includes(s[0])).map(([id, n]) => `<button class="btn" data-tab="${id}" aria-pressed="${id === tab}">${n}</button>`).join('')}</div>${looks(tab)}${upgradeRow(tab)}${bonusBox(tab)}`]; },
   menu: () => ['Menu', `<div class="shead"><b>Sound</b></div>${Object.keys(Music.PLACES).length ? toggle('music', 'Music', S.music) : ''}${toggle('sound', 'Sounds', S.sound)}<label class="set"><span>Volume</span><input id="volume" type="range" min="0" max="100" value="${Math.round(S.volume * 100)}" ${S.sound || S.music ? '' : 'disabled'}></label>
     <div class="shead"><b>Game</b></div>${toggle('still', 'Reduce motion', S.still, 'Fewer screen effects')}${setting('advisor', 'Advice', { mickey: 'Mickey', felix: 'Felix', both: 'Both' }[S.advisor])}${setting('notify', 'Notifications')}${setting('bday', "Balou's birthday", bdayText())}${setting('help', 'How to play')}
-    <div class="shead"><b>Your save</b></div>${setting('backup', 'Back up or restore')}${setting('reset', 'Start over')}
-    <div class="shead"><b>About</b></div>${setting('privacy', 'Privacy')}${setting('about', 'About the game', VERSION)}${testRow()}`],
+    <div class="shead"><b>Your save</b></div>${aside() ? '<button class="set" data-do="realback"><span>Back to my real save<small>You are playing with the test buttons\' save</small></span><i class="go-on">&gt;</i></button>' : ''}${setting('backup', 'Back up or restore')}${setting('reset', 'Start over')}
+    <div class="shead"><b>About</b></div>${setting('privacy', 'Privacy')}${setting('about', 'About the game', VERSION)}`],
   ask: () => ['May Balou write to you?', `<div class="quiet">${pic(balouSprite('sit', 'happy'))}<p>He can send a message to your iPhone when his bed is full of rewards, when he is hungry, or when the stall has other boosts. Never at night.</p></div><button class="btn go wide" data-do="notice-allow">Yes, please</button><button class="btn wide" data-do="notnow">Not now</button><p class="small">You choose which messages come, in the menu under Notifications.</p>`],
-  planned: () => { const l = Notice.coming(); return ['For testing', `<p>If you close the game now, your iPhone shows these messages:</p>${l.map(x => `<div class="opt phone"><i class="im">${pic(balouFace())}</i><span><b>${x.title}</b><small>${x.body}</small><small>${new Date(x.at).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</small></span></div>`).join('') || '<p>None: everything is switched off.</p>'}${back}`]; },
   notify: () => ['Notifications', Notice.page(toggle) + back],
   bday: () => { const [m, n] = (S.bday || '1-1').split('-').map(Number); return ["Balou's birthday", `<p>On this day there is cake in his room, every year.</p><div class="pick"><label>Day<select id="bday-d">${Array.from({ length: DAYS[m - 1] }, (_, i) => `<option ${i + 1 === n ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label><label>Month<select id="bday-m">${MONTHS.map((x, i) => `<option value="${i + 1}" ${i + 1 === m ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div><button class="btn go wide" data-do="setbday">Save</button>${back}`]; },
   help: () => ['How to play', `<p><b>Care for Balou.</b> Feed him, play with him and stroke him with your finger. Tap the things in his room to see what he does with them.</p><p><b>Levels.</b> Everything you do together gives him experience. Every level brings a gift, and every ten levels a costume: tap his picture at the top left.</p><p><b>Go outside</b> to fly. Tap to flap, go through the gates and collect ingredients. Every ${FLY.leg} gates he reaches the next place. Cook them in the kitchen.</p><p><b>9 Lives</b> is where the adventure is. Play attack and defense cards, beat the bosses and bring home gold and pieces.</p><p><b>Shop:</b> gold makes his gear and furniture better. That helps him get further.</p><p><b>His bed</b> collects rewards, also when the game is closed. They are best after ${SLEEP.hours} hours.</p>${back}`],
@@ -676,15 +671,10 @@ function undoRun() {
 const pickedDepth = () => Math.min(S.depth ?? S.bosses, S.bosses, DEPTH.max);
 const DO = {
   notnow: () => closeSheet(), care() { openCare(!careOpen()); Sound.tap(); },
-  testcoins() { testStart(); S.fish = 999999; testDone('999999 gold coins. They pay for anything.'); },
-  testlevel() { testStart(); S.xp = xpFor((Math.floor(level().l / 10) + 1) * 10 - 1); addXp(xpFor(level().l + 1) - S.xp); save(); openSheet('level'); },
-  testpot() { goHome(); room.pot = 'shelf'; trick('pot'); },
-  testpieces() { testStart(); for (const l of Object.values(PATH).flat()) if (ITEM[l[0]].r > 0 && !S.have[l[0]]) for (const id of ITEM[l[0]].slot === 'weapon' ? l : [l[0]]) S.pieces[id] = need(id); S.open = ORDER.length; for (const p of ORDER) S.ing[p] = (S.ing[p] || 0) + 99; ui(); testDone('All the pieces, every place, and 99 of every ingredient.'); },
-  testback() { const old = aside(); if (!old) return; try { S = load(JSON.parse(old)); localStorage.removeItem(ASIDE); } catch { return; } S.at = Date.now(); S.view = 'town'; wear(); ui(); testDone('Your real save is back.'); },
+  realback() { const old = Keep.valid(aside()); if (!old) return; keepEarlier(); try { localStorage.removeItem(ASIDE); } catch {} old.at = Math.max(old.at || 0, Date.now() - 6e4); adopt(old); Sound.good(); toast('Your real save is back.', 3500); },
   look() { Sound.tap(); openSheet(waiting() ? 'level' : 'look'); }, looktab() { Sound.tap(); openSheet('look'); }, level() { Sound.tap(); openSheet('level'); }, roomtab() { Sound.tap(); openSheet('room'); }, menu() { Sound.tap(); openSheet('menu'); },
   arms() { armKind = ITEM[carries()]?.kind || armKind; Sound.tap(); openSheet('arms'); }, armed() { S.armed = !S.armed; arm(); Sound.tap(); hud(); drawSheet(); save(); }, music() { S.music = !S.music; applySettings(); Sound.tap(); drawSheet(); save(); }, sound() { S.sound = !S.sound; applySettings(); Sound.tap(); drawSheet(); save(); }, still() { S.still = !S.still; applySettings(); Sound.tap(); drawSheet(); save(); },
   setbday() { S.bday = Year.bday = `${$('bday-m').value}-${$('bday-d').value}`; Sound.good(); save(); openSheet('menu'); toast(Year.day() === 'birthday' ? 'Happy birthday, Balou! There is cake in his room.' : `Balou's birthday is on ${bdayText()}.`, 3000); },
-  testday() { const y = new Date().getFullYear(), e = Year.easter(y), [bm, bd] = (S.bday || '6-15').split('-').map(Number), at = (m, d, h = 14) => new Date(y, m - 1, d, h), list = [['Winter', at(1, 20)], ["Valentine's Day", at(2, 14)], ['Spring', at(5, 10)], ['Easter', at(e.getMonth() + 1, e.getDate())], ['Summer', at(7, 10)], ['Autumn', at(9, 25)], ['October', at(10, 10)], ['Halloween', at(10, 31, 20)], ['Christmas', at(12, 20, 20)], ["New Year's Eve", at(12, 31, 22)], ["Balou's birthday", at(bm, bd)]]; peekDay = (peekDay + 1) % (list.length + 1); const q = list[peekDay - 1]; Year.peek = q ? q[1] : null; Year.party = q?.[0] === "Balou's birthday"; goHome(); tipKey = ''; autoTip(true); toast(q ? `${q[0]}. Tap the button again for the next one.` : 'Back to today.', 3000); },
   resetnow() { keepEarlier(); adopt(null); toast('A new beginning! Stroke Balou to say hello.', 4000); }, undoreset() { const old = earlier(); keepEarlier(); adopt(old); toast('Your earlier game is back.'); },
   copycode() { const c = $('code'); c.select(); const done = () => toast('Copied! Keep it somewhere safe.'), old = () => { let ok = false; try { ok = document.execCommand('copy'); } catch {} ok ? done() : toast('Copying is not allowed here. Hold your finger on the code to copy it.', 4000); }; navigator.clipboard?.writeText ? navigator.clipboard.writeText(c.value).then(done, old) : old(); },
   usecode() { const s = fromCode($('paste').value); if (!s) return toast('That is not a complete backup code.'); keepEarlier(); adopt(s); toast('Your game is restored!'); }, stop: () => endPlay(), home: goHome,
@@ -811,7 +801,7 @@ function showTitle(then) {
   b.onclick = () => { Title.on = false; b.hidden = true; b.onclick = null; $('stage').classList.remove('title'); Sound.meow(); chatAt = clock + rand(10, 20); ui(); Below.resize(); then(); };
 }
 function start(kept) {
-  if (booted) return; let raw = kept?.needs ? kept : null; if (!raw) try { raw = JSON.parse(localStorage.getItem(KEY)); } catch {}
+  if (booted) return; let raw = kept?.needs ? kept : null; if (!raw) { let local = null; try { local = localStorage.getItem(KEY); } catch {} raw = Keep.best(local); }
   S = load(raw); const away = raw ? (Date.now() - S.at) / HOUR : 0; passTime(); applySettings(); wear(); booted = true; if (S.view === 'home') invite(); ui(); const s = spot(); cat.x = s.c; cat.y = s.y1;
   trinketSave = () => S; Below.init({ tune, get S() { return S; }, save, toast, ic, undoRun, fill, addXp, putAway, gearOf, dungeonBonus, pickedDepth, findBox, findBoxes, itemPic, measure, speaker: () => S.advisor === 'both' ? S.turn : S.advisor, nextSpeaker() { if (S.advisor === 'both') S.turn = S.turn === 'mickey' ? 'felix' : 'mickey'; }, leave() { if (S.due && !S.trip) { S.orders = newOrders(S.open, Object.keys(S.orders)); S.due = 0; save(); } Below.hide(); toCamp(); } });
   if (S.trip) goBelow(); if (S.left) { putAway(S.left); delete S.left; }
@@ -824,5 +814,5 @@ function start(kept) {
   document.fonts?.ready.then(() => { measure(); marks(); Below.resize(); }); addEventListener('resize', () => { measure(); marks(); Below.resize(); });
 }
 document.addEventListener('visibilitychange', () => { if (booted && document.hidden) { passTime(); save(); } });
-const hot = window.claude?.hot; hot?.snapshot?.(() => S); if (hot?.ready) hot.ready(start); else start(hot?.data);
+const hot = window.claude?.hot; hot?.snapshot?.(() => S); if (hot?.ready) hot.ready(start); else if (window.Capacitor) Keep.open(KEY).then(() => start()); else start(hot?.data);
 }

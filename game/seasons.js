@@ -1,15 +1,14 @@
 // The seasons and the holidays. Everything follows the date, returns every year, and is only for show, so nobody can miss out on anything.
 const Year = {
   bday: '',                                                               // Balou's birthday, 'month-day'. The player sets it
-  peek: null, party: false,                                                          // for testing: look at another date
-  now() { return this.peek ? new Date(this.peek.getTime()) : new Date(); },
+  now: () => new Date(),
   season(d = this.now()) { const m = d.getMonth(); return m === 11 || m < 2 ? 'winter' : m < 5 ? 'spring' : m < 8 ? 'summer' : 'autumn'; },
   wish(d = this.now()) { const k = this.day(d), n = d.getDate(); return WISH[k] && (k !== 'xmas' || n > 23 && n < 27) ? WISH[k] + ' ' : ''; },
   // Easter Sunday, by the rule of Gauss and Butcher.
   easter(y) { const a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30, l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114; return new Date(y, Math.floor(n / 31) - 1, n % 31 + 1); },
   // Which holiday it is, if any.
   day(d = this.now(), bday = this.bday) {
-    const m = d.getMonth() + 1, n = d.getDate(), k = `${m}-${n}`; if (this.peek && this.party) return 'birthday'; if (bday && (k === bday || bday === '2-29' && k === '3-1' && new Date(d.getFullYear(), 1, 29).getMonth() !== 1)) return 'birthday';
+    const m = d.getMonth() + 1, n = d.getDate(), k = `${m}-${n}`; if (bday && (k === bday || bday === '2-29' && k === '3-1' && new Date(d.getFullYear(), 1, 29).getMonth() !== 1)) return 'birthday';
     if (k === '12-31' || k === '1-1') return 'newyear'; if (m === 12 || m === 1 && n < 7) return 'xmas'; if (m === 2 && n > 11 && n < 15) return 'hearts'; if (m === 10) return n > 24 ? 'halloween' : 'pumpkins';
     const q = Math.round((new Date(d.getFullYear(), m - 1, n) - this.easter(d.getFullYear())) / 864e5); return q > -8 && q < 2 ? 'easter' : '';
   },
