@@ -17,7 +17,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: npm ci && npm run sync
         working-directory: app
       - name: Build without signing
@@ -48,7 +48,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: npm ci && npm run sync
         working-directory: app
       - name: Build, start and take pictures
@@ -70,7 +70,7 @@ jobs:
         with: { name: simulator, path: "${{ runner.temp }}/shots" }
       - name: Show the pictures
         if: always()
-        env: { GH_TOKEN: "${{ github.token }}" }
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
         run: |
           cd "$RUNNER_TEMP/shots" && for f in *.png; do sips -Z 1000 "$f" >/dev/null; done
           gh release view iphone-check >/dev/null 2>&1 || gh release create iphone-check --prerelease --target "$GITHUB_SHA" --title "Pictures from the iPhone simulator" --notes "Made by the iPhone app workflow, to check that the app starts."
