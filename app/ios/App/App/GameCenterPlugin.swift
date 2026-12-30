@@ -14,7 +14,8 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "score", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ranking", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "lastweek", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "lastweek", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "achieve", returnType: CAPPluginReturnPromise)
     ]
     private let file = "balou"
     private let board = "balou.longestflight.week"   // the id of the leaderboard in App Store Connect: a recurring one that starts again every Monday at 0:00 UTC
@@ -154,6 +155,20 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin {
                     call.resolve(["rank": mine.rank, "gates": mine.score, "start": start.timeIntervalSince1970 * 1000])
                 }
             }
+        }
+    }
+
+    // Marks achievements as reached. The game shows its own message, so Game Center stays quiet.
+    @objc func achieve(_ call: CAPPluginCall) {
+        guard GKLocalPlayer.local.isAuthenticated else { return call.reject("Not signed in") }
+        let list = (call.getArray("ids") ?? []).compactMap { $0 as? String }.map { id -> GKAchievement in
+            let one = GKAchievement(identifier: id)
+            one.percentComplete = 100
+            one.showsCompletionBanner = false
+            return one
+        }
+        GKAchievement.report(list) { error in
+            if let error = error { call.reject(error.localizedDescription) } else { call.resolve() }
         }
     }
 }

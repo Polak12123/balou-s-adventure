@@ -348,7 +348,7 @@ const Below = (() => {
       if (e.k === 'heal' && e.n || e.k === 'up') { float(`+${e.n}`, ME, y - 62, 'heal'); burst(ME, y - 24, 10, ['#8fe07a', '#e0ffc0'], 40); if (e.k === 'up') { banner('Balou gets up again!'); Sound.meow(); wait = 900; } else { Sound.tap(); wait = 200; } }
       if (e.k === 'bold') { float(`${sg('strength')}+${e.n}`, ME, y - 62); burst(ME, y - 20, 10, ['#ff8f3c', '#ffd34a'], 45); Sound.tap(); wait = 200; } if (e.k === 'purr') { float(`${sg('purr')}+${e.n}`, ME, y - 62); Sound.purr?.(); wait = 200; } if (e.k === 'coins') { float(`${sg('coins')}+${e.n}`, ME, y - 62); Sound.coin(); wait = 160; }
       if (e.k === 'tangle') { float(sg('tangle'), fxx, mid - 22); burst(fxx, mid, 8, ['#e05a8a', '#ff9ab8'], 40); Sound.tap(); wait = 170; }
-      if (e.k === 'full') { banner('Full Balou!', 'full'); for (const [k, c] of ['devious', 'playful', 'sweet'].entries()) add('ring', ME, y - 28, .5 + k * .14, { c: SIDES[c] }); burst(ME, y - 28, 22, Object.values(SIDES).slice(0, 3), 90, .8); Sound.good(); wait = 420; }
+      if (e.k === 'full') { Feats.count('full'); banner('Full Balou!', 'full'); for (const [k, c] of ['devious', 'playful', 'sweet'].entries()) add('ring', ME, y - 28, .5 + k * .14, { c: SIDES[c] }); burst(ME, y - 28, 22, Object.values(SIDES).slice(0, 3), 90, .8); Sound.good(); wait = 420; }
       if (e.k === 'stun') { float('Stopped!', fxx, mid - 26, 'dmg'); add('stars', fxx, y - sp.height, .9); Sound.good(); shake = .2; wait = 420; } if (e.k === 'rage') { banner(`${FOES[e.fight.foes[e.foe].id].name} is furious!`, 'red'); shake = .4; Sound.hurt(); wait = 700; } if (e.k === 'again') { float('Not yet!', fxx, mid - 20); wait = 500; }
       if (e.k === 'bye' || e.k === 'flee') { const id = e.fight.foes[e.foe].id; ghosts.push({ id, x: fxx, t: 0, away: e.k === 'flee' }); burst(fxx, mid, 16, ['#fff', '#e8dcf0', '#c5b5d8'], 55, .7); if (e.k === 'bye') Sound.coin(); wait = 240; }
       if (e.k === 'charm') { float(pic(charmPic(e.id)), ME, y - 66); wait = 150; } if (e.k === 'gift') { float(pic(giftPic(e.id)), ME, y - 66); wait = 150; } if (e.k === 'act') { foe[e.foe] = { ...foe[e.foe], hop: .25 }; Sound.tap(); wait = 300; }
@@ -364,8 +364,8 @@ const Below = (() => {
     }, i * 2300));
   }
   function afterMove() {
-    const t = T(); if (t.hp <= 0) { endTrip(t, 'sleepy'); Sound.meow(); G.save(); return show(); }
-    if (!alive(t.fight).length) { const boss = t.fight.kind === 'boss'; locked = true; G.save(); return setTimeout(() => { if (T() !== t) return; winFight(t, S()); if (boss) t.data.trinket = bringTrinket(t.boss); if (t.data.opens) openNext(t); G.addXp(boss ? 12 : 4); Sound.good(); show(); }, 450); }
+    const t = T(); if (t.hp <= 0) { Feats.count('lost'); endTrip(t, 'sleepy'); Sound.meow(); G.save(); return show(); }
+    if (!alive(t.fight).length) { const boss = t.fight.kind === 'boss'; locked = true; G.save(); return setTimeout(() => { if (T() !== t) return; Feats.won(t); winFight(t, S()); if (boss) t.data.trinket = bringTrinket(t.boss); if (t.data.opens) openNext(t); G.addXp(boss ? 12 : 4); Sound.good(); show(); }, 450); }
     draw(); news();
   }
   function play(i, target) {

@@ -12,7 +12,7 @@ const START = Object.values(PATH).flatMap(l => l[0]), STARTED = { corner: PATH.c
 // fish: gold, the only money. It comes from Nine Lives Below and keeps its old name so that older saves still work. lv: the level of every kind of item.
 const fresh = () => ({ at: Date.now(), fish: 20, xp: 0, needs: { food: 45, fun: 50, love: 45, rest: 90 }, slept: Date.now(), rested: 0, sound: true, music: true, volume: .8, still: matchMedia('(prefers-reduced-motion:reduce)').matches, advisor: 'both', turn: 'felix',
   have: Object.fromEntries([...FREE, ...START].map(i => [i, 1])), pieces: {}, seen: Object.fromEntries(START.map(i => [i, 1])), sets: [], fresh: [], decor: { wall: 'teal', rug: 'oval', bed: 'cushion', toy: 'ferret', collar: '', cape: '', wear: '', boots: '', ...STARTED }, armed: false,
-  lv: Object.fromEntries(Object.keys(PATH).map(k => [k, 1])), depth: null, friends: {}, feast: 0, boost: {}, orders: {}, due: 0, redo: 0, lunch: [], open: 1, ing: {}, full: 0, calm: 0, gift: '', hot: 'garden', best: {}, top: [], week: { id: 0, n: 0, paid: false }, sky: 0, wind: 0, prize: 0, bday: '', flights: 0, bosses: 0, gifts: 1, box: null, view: 'home', trinkets: [], shiny: '', notes: Notice.fresh(), cloud: null, trip: null });
+  lv: Object.fromEntries(Object.keys(PATH).map(k => [k, 1])), depth: null, friends: {}, feast: 0, boost: {}, orders: {}, due: 0, redo: 0, lunch: [], open: 1, ing: {}, full: 0, calm: 0, gift: '', hot: 'garden', best: {}, top: [], week: { id: 0, n: 0, paid: false }, sky: 0, wind: 0, prize: 0, feats: {}, tally: {}, bday: '', flights: 0, bosses: 0, gifts: 1, box: null, view: 'home', trinkets: [], shiny: '', notes: Notice.fresh(), cloud: null, trip: null });
 const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const bdayText = () => { const [m, n] = S.bday.split('-'); return S.bday ? `${n} ${MONTHS[m - 1]}` : 'Set it'; };
 function load(raw) {
@@ -50,7 +50,7 @@ function load(raw) {
   if (Array.isArray(raw.sets)) s.sets = raw.sets.filter(x => SLOTS.some(y => y[0] === x));
   if (Array.isArray(raw.fresh)) s.fresh = raw.fresh.filter(x => ITEM[x]);
   for (const p in PLACES) if ('flights' in raw && num(raw.best?.[p])) s.best[p] = raw.best[p];   // older saves have metres here
-  s.top = Ranks.load(raw.top, s.best); s.week = Ranks.loadWeek(raw.week); if (raw.have?.skyfish > 0) s.have.skyfish = raw.have.skyfish;
+  s.top = Ranks.load(raw.top, s.best); s.week = Ranks.loadWeek(raw.week); s.feats = Feats.load(raw.feats); s.tally = Feats.loadTally(raw.tally); if (raw.have?.skyfish > 0) s.have.skyfish = raw.have.skyfish;
   if (num(raw.open)) s.open = clamp(Math.floor(raw.open), 1, ORDER.length);
   s.orders = goodOrders(raw.orders, s.open) && !(raw.due && !raw.trip) ? raw.orders : newOrders(s.open); s.due = raw.trip ? 1 : 0; if (num(raw.redo)) s.redo = Math.min(raw.redo, Date.now() + REFRESH * 6e4);
   if (ORDER.slice(0, s.open).includes(raw.hot)) s.hot = raw.hot;
@@ -62,7 +62,7 @@ function load(raw) {
   s.view = s.trip ? 'dungeon' : raw.view === 'town' || raw.view === 'fly' ? 'town' : 'home'; return s;
 }
 let S, booted = false;
-function save() { const text = JSON.stringify(S); try { localStorage.setItem(KEY, text); } catch {} Keep.put(text); }
+function save() { Feats.check(); const text = JSON.stringify(S); try { localStorage.setItem(KEY, text); } catch {} Keep.put(text); }
 
 // Applies the time since the last call, so Balou also lives on while the game is closed.
 function passTime() {
@@ -149,7 +149,7 @@ function tradeUp(k) {
 const tradeRows = () => `${S.open < 2 ? `<p>Open the rooftops first. Then ${TRADE_UP} catnip can become ${amount(1, 1)}.</p>` : ORDER.slice(0, S.open - 1).map((p, k) => `<button class="btn wide trade ${ing(k) < TRADE_UP ? 'short' : ''}" ${rar(k + 1)} data-trade="${k}" aria-label="Trade ${TRADE_UP} ${INGREDIENT[p][1]} for 1 ${INGREDIENT[ORDER[k + 1]][1]}">${ingTag(k, TRADE_UP)}<span>for</span>${ingTag(k + 1, 1)}<small>You have ${ing(k)}</small></button>`).join('')}`;
 function cook(id) {
   const i = ITEM[id], less = i.sky ? [] : missing(i.r); if (i.sky && !canMake(i)) { Sound.tap(); return toast(`Still needed: ${SKY.dinner - S.sky} flying fish. You win them on the leaderboard.`, 4500); } if (less.length) { Sound.tap(); return toast(`Still needed: ${less.map(([k, n]) => amount(n - ing(k), k)).join(', ')}.`, 4500); }
-  if (i.sky) S.sky -= SKY.dinner; else meal(i.r).forEach(([k, n]) => S.ing[ORDER[k]] -= n); const old = S.pieces[id]; complete(id); if (old) S.pieces[id] = old; addXp(2 + i.r * 2); Sound.good(); toast(`${i.name} is ready!`); hud(); marks(); drawSheet(); save();
+  Feats.count('cook'); if (i.sky) S.sky -= SKY.dinner; else meal(i.r).forEach(([k, n]) => S.ing[ORDER[k]] -= n); const old = S.pieces[id]; complete(id); if (old) S.pieces[id] = old; addXp(2 + i.r * 2); Sound.good(); toast(`${i.name} is ready!`); hud(); marks(); drawSheet(); save();
 }
 function dinnerRow(i) {
   const have = S.have[i.id] || 0;
@@ -301,7 +301,7 @@ const popUp = (id, x, y) => pops.push({ id, x, y, t: 0 });
 const run = (steps, busy = true) => { settle(); cat.job = steps; cat.busy = busy; };
 // Back on his feet on the floor, whatever he was up to.
 function settle() {
-  const s = spot(); if (cat.on) cat.y = Math.max(s.y0, s.f + 30); if (cat.trick) { room.bird = room.dip = 0; if (room.pot === 'falling') { room.pot = 'broken'; room.mess = [potSpot()[0] + 10, s.f + 34]; } }
+  const s = spot(); if (cat.on) cat.y = Math.max(s.y0, s.f + 30); if (cat.trick) { room.bird = room.dip = 0; if (room.pot === 'falling') { Feats.count('pot'); setTimeout(save, 4000); room.pot = 'broken'; room.mess = [potSpot()[0] + 10, s.f + 34]; } }
   $('stage').classList.remove('heist'); Object.assign(cat, { on: '', eyes: '', trick: '', hop: 0, job: null, busy: false, pose: 'sit' });
 }
 const walkTo = (at, speed = 48) => dt => {
@@ -321,7 +321,7 @@ function feed(id) {
   if (id !== 'kibble') { if (!S.have[id]) return; S.have[id]--; }
   const p = foodPower(i); bowl = id; closeSheet(); Sound.meow(); let bites = 0;
   run([walkTo(() => [spot().bowl[0] - 30, spot().bowl[1] + 1], 62), act(() => { cat.dir = 1; cat.pose = 'eat'; }), wait(2.8, t => { if (t > bites * .4) { bites++; Sound.munch(); } }),
-    act(() => { bowl = null; fill('food', p.food); fill('love', p.love); S.full = Math.max(S.full, Date.now() + fullHours(i) * HOUR); if (i.sky) S.wind = S.full; if (id === 'stardust' || i.sky) S.calm = Math.max(S.calm, S.full); if (i.r >= 0) { S.feast = Math.max(S.feast, dish(i) + 1); toast(`Next run below: ${bonusText(DINNER[S.feast - 1])}.`, 3500); } addXp(5 + i.r * 2); happyUntil = clock + 2.5; cat.pose = 'sit'; popUp('love', cat.x, cat.y - 52); ui(); chat('eaten'); save(); }), wait(1.5)]);
+    act(() => { bowl = null; fill('food', p.food); fill('love', p.love); S.full = Math.max(S.full, Date.now() + fullHours(i) * HOUR); if (i.sky) { S.wind = S.full; Feats.count('rainbow'); } if (id === 'stardust' || i.sky) S.calm = Math.max(S.calm, S.full); if (i.r >= 0) { S.feast = Math.max(S.feast, dish(i) + 1); toast(`Next run below: ${bonusText(DINNER[S.feast - 1])}.`, 3500); } addXp(5 + i.r * 2); happyUntil = clock + 2.5; cat.pose = 'sit'; popUp('love', cat.x, cat.y - 52); ui(); chat('eaten'); save(); }), wait(1.5)]);
 }
 // While he is stroked a heart bar above him shows how far it is. petDone: he has said that it is enough, this time.
 let petUntil = 0, petDone = false, petFull = -9;
@@ -333,7 +333,7 @@ function drawPet() {
 function pet(p, dist) {
   if (cat.pose !== 'sit' || Math.abs(p[0] - cat.x) > 28 || p[1] > cat.y + 4 || p[1] < cat.y - 62) return false;
   happyUntil = clock + .9; idleAt = clock + 5; if (clock > petUntil) petDone = false; petUntil = clock + 2.5; stroke += dist; if (stroke < 28) return true;
-  stroke = 0; popUp('love', p[0] + rand(-8, 8), p[1] - 6); if (S.needs.love < 97) addXp(1); fill('love', 4);
+  stroke = 0; Feats.count('hearts'); popUp('love', p[0] + rand(-8, 8), p[1] - 6); if (S.needs.love < 97) addXp(1); fill('love', 4);
   if (S.needs.love >= 99.9 && !petDone) {   // that was exactly what he wanted
     petDone = true; petFull = clock; happyUntil = clock + 2.6; Sound.meow(); for (let i = 0; i < 5; i++) popUp('love', cat.x - 24 + i * 12, cat.y - 40 - i % 2 * 10); toast('Meow! Balou is happy and satisfied.', 2500); save();
   } else Sound.purr();
@@ -354,7 +354,7 @@ function chase(dt) {
     const u = Math.min(1, p.t / .42); cat.pose = 'jump'; cat.x = p.sx + (p.ex - p.sx) * u; cat.y = p.sy + (p.ey - p.sy) * u; cat.hop = Math.sin(u * Math.PI) * 28;
     if (u === 1) {
       cat.hop = 0; cat.pose = 'sit'; p.phase = 'land'; p.t = 0; fill('fun', 3);
-      if (Math.hypot(p.x - p.aim[0], p.y - p.aim[1]) < 22) { p.caught++; if (S.needs.fun < 97) addXp(1); fill('fun', 4 + ITEM[S.decor.toy].r); S.fish++; Sound.coin(); happyUntil = clock + .8; popUp('coin', cat.x, cat.y - 50); if (!p.held) { p.hx = p.x > V.w / 2 ? rand(28, 66) : rand(V.w - 66, V.w - 28); p.hy = rand(s.f - 10, s.y1 - 20); } }
+      if (Math.hypot(p.x - p.aim[0], p.y - p.aim[1]) < 22) { p.caught++; Feats.count('caught'); if (S.needs.fun < 97) addXp(1); fill('fun', 4 + ITEM[S.decor.toy].r); S.fish++; Sound.coin(); happyUntil = clock + .8; popUp('coin', cat.x, cat.y - 50); if (!p.held) { p.hx = p.x > V.w / 2 ? rand(28, 66) : rand(V.w - 66, V.w - 28); p.hy = rand(s.f - 10, s.y1 - 20); } }
       hud();
     }
   }
@@ -395,7 +395,7 @@ const TRICKS = {
   plant() {
     const id = S.decor.plant, s = itemSprite(id), low = s.height < 50, at = () => [spot().c + 6 - (id === 'grass' ? 8 : id === 'cactus' ? 9 : s.width * .28) - (low ? 17 : 12), spot().f + 13];
     if (id === 'cactus') return [walkTo(at, 40), pose('crouch', .8, '', 1), act(() => { cat.pose = 'eat'; }), wait(.35), act(() => { Sound.meow(); room.shake = .4; bits(cat.x + 18, cat.y - 22, ['#fff6e4', '#6db24a'], 5); chat('cactus'); }), jumpTo(() => [at()[0] - 24, spot().f + 24], '', 26, .4), pose('sit', .5, 'shut'), pose('lick', 2.4)];
-    return [walkTo(at, 40), pose('sit', .9, 'left'), doing(low ? 'eat' : 'scratch', 2.8, .65, n => { if (!n) return; room.bites = Math.min(4, room.bites + 1); room.biteAt = clock; room.shake = .25; Sound.munch(); bits(cat.x + 20, cat.y - (low ? 20 : 34), id === 'cherry' ? ['#ff9fc0', '#ffd0e0'] : ['#6db24a', '#3f8a42', '#b0dc6a'], 5); }), act(() => { happyUntil = clock + 1.5; chat('plant'); }), wait(1.6)];
+    return [walkTo(at, 40), pose('sit', .9, 'left'), doing(low ? 'eat' : 'scratch', 2.8, .65, n => { if (!n) return; room.bites = Math.min(4, room.bites + 1); if (room.bites === 4) { Feats.count('salad'); setTimeout(save, 1500); } room.biteAt = clock; room.shake = .25; Sound.munch(); bits(cat.x + 20, cat.y - (low ? 20 : 34), id === 'cherry' ? ['#ff9fc0', '#ffd0e0'] : ['#6db24a', '#3f8a42', '#b0dc6a'], 5); }), act(() => { happyUntil = clock + 1.5; chat('plant'); }), wait(1.6)];
   },
   art() {
     const x = S.decor.art === 'lights' ? 10 : 30, swat = act(() => { room.tilt = room.tilt > 0 ? -5 : 7; room.tiltAt = clock; Sound.tap(); });
@@ -454,7 +454,7 @@ function dreams() {
 // Claiming takes everything at once and starts the day again.
 function collectSleep() {
   const got = dreams(), list = ORDER.filter(p => got[p]), stage = restStage(); if (!list.length) return closeSheet(); for (const p of list) S.ing[p] = (S.ing[p] || 0) + got[p];
-  S.slept = Date.now(); S.rested = Math.max(S.rested, stage); addXp(1 + stage * 3); Sound.good(); closeSheet(); toast(`Balou got ${Object.values(got).reduce((a, b) => a + b)} ingredients.${stage ? ` ${RESTED[stage]} for the next run!` : ''}`, 3500); ui(); save();
+  if (slept()) Feats.count('bed'); S.slept = Date.now(); S.rested = Math.max(S.rested, stage); addXp(1 + stage * 3); Sound.good(); closeSheet(); toast(`Balou got ${Object.values(got).reduce((a, b) => a + b)} ingredients.${stage ? ` ${RESTED[stage]} for the next run!` : ''}`, 3500); ui(); save();
 }
 const bedTag = () => slept() ? `${ic('rest')}Collect!` : `${ic('rest')}${sleptHours() > SLEEP.hours - 1 ? `${Math.max(1, Math.ceil((SLEEP.hours - sleptHours()) * 60))} min` : `${Math.ceil(SLEEP.hours - sleptHours())} h`}`;
 const onBed = p => { const [x, y] = spot().bed, w = itemSprite(S.decor.bed); return Math.abs(p[0] - x) < w.width / 2 + 3 && p[1] > y + 6 - Math.max(24, w.height) && p[1] < y + 14; };
@@ -584,15 +584,16 @@ const SHEETS = {
   notify: () => ['Notifications', Notice.page(toggle) + back],
   bday: () => { const [m, n] = (S.bday || '1-1').split('-').map(Number); return ["Balou's birthday", `<p>On this day there is cake in his room, every year.</p><div class="pick"><label>Day<select id="bday-d">${Array.from({ length: DAYS[m - 1] }, (_, i) => `<option ${i + 1 === n ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label><label>Month<select id="bday-m">${MONTHS.map((x, i) => `<option value="${i + 1}" ${i + 1 === m ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div><button class="btn go wide" data-do="setbday">Save</button>${back}`]; },
   help: () => ['How to play', `<p><b>Care for Balou.</b> Feed him, play with him and stroke him with your finger. Tap the things in his room to see what he does with them.</p><p><b>Levels.</b> Everything you do together gives him experience. Every level brings a gift, and every ten levels a costume: tap his picture at the top left.</p><p><b>Go outside</b> to fly. Tap to flap, go through the gates and collect ingredients. Every ${FLY.leg} gates he reaches the next place. Cook them in the kitchen. The cup on the map shows the leaderboard and the goal of the week.</p><p><b>9 Lives</b> is where the adventure is. Play attack and defense cards, beat the bosses and bring home gold and pieces.</p><p><b>Shop:</b> gold makes his gear and furniture better. That helps him get further.</p><p><b>His bed</b> collects rewards, also when the game is closed. They are best after ${SLEEP.hours} hours.</p>${back}`],
-  privacy: () => ['Privacy', `<p>The game has no ads and no tracking, and it doesn't collect anything about you. Your progress is on this device. If you sign in with Game Center, Apple also keeps your save in your own iCloud. Nobody else can see that save. Your best flight of the week then goes on the leaderboard in Game Center, where other players see it with your Game Center name.</p>${back}`],
+  privacy: () => ['Privacy', `<p>The game has no ads and no tracking, and it doesn't collect anything about you. Your progress is on this device. If you sign in with Game Center, Apple also keeps your save in your own iCloud. Nobody else can see that save. Your achievements and your best flight of the week then go to Game Center, where other players see them with your Game Center name.</p>${back}`],
   about: () => ['About the game', `<p style="text-align:center"><b>Balou's adventure</b><br>Version ${VERSION}</p><p>Starring Balou, Mickey and Felix.</p><p>Lettering: Jersey, by The Soft Type Project Authors, under the SIL Open Font License 1.1.</p><p>Music: written for this game, played with the MuseScore General instruments by S. Christian Collins, Frank Wen and others (MIT license).</p>${back}`],
   reset: () => ['Start over?', `<p>Balou begins again with an empty room: all gold, items, ingredients and records are gone.</p><p>Until you start over another time, you can get this game back in the menu, under "Game Center".</p><button class="btn wide danger" data-do="resetnow">Yes, start over</button><button class="btn go wide" data-do="menu">No, keep my game</button>`],
   center: () => ['Game Center', `${Cloud.page()}${earlier() ? '<button class="btn wide" data-do="undoreset">Bring back my earlier game</button>' : ''}
     <details class="move"><summary>${Cloud.api ? 'Bring your game from the browser' : window.Capacitor?.isNativePlatform?.() ? 'The code of your game' : 'Move this game to the iPhone app'}</summary>${Cloud.api ? '' : `<p>Copy this code, and paste it here in the iPhone app.</p><textarea id="code" readonly aria-label="The code of your game">${toCode(S)}</textarea><button class="btn wide" data-do="copycode">Copy the code</button>`}<p>Paste a code here. It replaces the game you have now.</p><textarea id="paste" aria-label="Paste the code of a game" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><button class="btn wide" data-do="usecode">Use this code</button></details>${back}`],
   which: () => ['Which game?', Cloud.choice((id, name, x, at) => { const l = levelAt(x.xp || 0).l; return `<button class="btn opt up" data-cloud="${id}"><i class="im">${ic(id === 'here' ? 'room' : 'rest')}</i><span><b>${Cloud.esc(name)}</b><small>Level ${l}, ${Math.floor(+x.fish || 0)} gold, ${Math.floor(+x.flights || 0)} flights</small><small>Last played: ${Cloud.ago(+at || 0)}</small></span></button>`; })],
+  feats: () => ['Achievements', Feats.page()],
   store: () => ['Shop', shopPage()],
   trinkets: () => { S.shiny = ''; return ['Souvenirs', trinketPage()]; },
-  book: () => { const n = FINDS.filter(i => S.seen[i.id]).length; return ['Scrapbook', `<p>${n} of ${FINDS.length} complete. Every item has 100 levels in each rarity. After level 100 it needs pieces for the next rarity: find them in Nine Lives Below, or buy them with gold in the shop. A full page gives 500 gold coins, and godlike finds do not count for that.</p><button class="btn go wide" data-do="trade" style="margin-bottom:14px">Trade up pieces</button><button class="btn wide" data-do="trinkets" style="margin-bottom:14px">Souvenirs from the bosses: ${trinketList().length} of ${Object.keys(TRINKETS).length}</button>${SLOTS.map(([id, name]) => { const l = FINDS.filter(i => i.slot === id); return `<p><b>${name}</b>, ${l.filter(i => S.seen[i.id]).length} of ${l.length}</p><div class="grid">${l.map(i => S.seen[i.id] ? `<div class="box" ${rar(i.r)}><span class="im">${itemPic(i.id)}</span>${i.name}<small>${RARITY[i.r].name}</small>${effectHtml(i.id)}</div>` : `<div class="box ${i.r ? '' : 'un'}" ${rar(i.r)}>${progress(i)}${S.pieces[i.id] ? i.name : '?'}<small>${RARITY[i.r].name}</small>${countText(i)}</div>`).join('')}</div>`; }).join('')}`]; },
+  book: () => { const n = FINDS.filter(i => S.seen[i.id]).length; return ['Scrapbook', `<p>${n} of ${FINDS.length} complete. Every item has 100 levels in each rarity. After level 100 it needs pieces for the next rarity: find them in Nine Lives Below, or buy them with gold in the shop. A full page gives 500 gold coins, and godlike finds do not count for that.</p><button class="btn go wide" data-do="trade" style="margin-bottom:14px">Trade up pieces</button><button class="btn wide" data-do="trinkets" style="margin-bottom:14px">Souvenirs from the bosses: ${trinketList().length} of ${Object.keys(TRINKETS).length}</button><button class="btn wide" data-do="open-feats" style="margin-bottom:14px">Achievements: ${Feats.done()} of ${FEAT.length}</button>${SLOTS.map(([id, name]) => { const l = FINDS.filter(i => i.slot === id); return `<p><b>${name}</b>, ${l.filter(i => S.seen[i.id]).length} of ${l.length}</p><div class="grid">${l.map(i => S.seen[i.id] ? `<div class="box" ${rar(i.r)}><span class="im">${itemPic(i.id)}</span>${i.name}<small>${RARITY[i.r].name}</small>${effectHtml(i.id)}</div>` : `<div class="box ${i.r ? '' : 'un'}" ${rar(i.r)}>${progress(i)}${S.pieces[i.id] ? i.name : '?'}<small>${RARITY[i.r].name}</small>${countText(i)}</div>`).join('')}</div>`; }).join('')}`]; },
   trade: () => {
     const r = offer.length ? ITEM[offer[0]].r : -1, list = FINDS.filter(i => i.r < TRADE_UP_TO && spare(i.id) > 0 && (r < 0 || i.r === r)).sort((a, b) => a.r - b.r);
     return ['Trade up', `<p>Give three pieces of one rarity and get one piece of the next. Common finds count as a piece. Godlike pieces can only be found.</p><div class="grid">${[0, 1, 2].map(n => offer[n] ? `<button class="box" ${rar(r)} data-unoffer="${n}"><span class="im">${ITEM[offer[n]].r ? pic(piecePic(offer[n])) : itemPic(offer[n])}</span>${ITEM[offer[n]].name}<small>Take back</small></button>` : '<div class="box"><span class="im" style="opacity:.4">?</span>Empty</div>').join('')}</div>
@@ -818,6 +819,7 @@ function start(kept) {
   if (kept?.needs) hello(); else showTitle(hello);
   Notice.init({ get S() { return S; }, save, later, known: () => level().l > 1, go: goNotice, ask: () => openSheet('ask'), free: () => !Title.on && !travelling && !play && !bowl && !sheet && ['home', 'town', 'camp'].includes(S.view),
     redraw: () => { if (sheet === 'notify') drawSheet(); }, done: ok => { if (sheet === 'ask') closeSheet(); toast(ok ? 'Balou will let you know!' : 'That is fine. You can change it in the menu.', 3000); } });
+  Feats.G = { get S() { return S; }, bar, toast, hud, free: () => !Title.on && !travelling && S.view !== 'fly' && !$('toast').classList.contains('show') };
   Ranks.G = { get S() { return S; }, save, bar, prize: () => { Sound.good(); hud(); openSheet('prize'); }, free: () => !Title.on && !travelling && !play && !bowl && !sheet && ['home', 'town', 'camp'].includes(S.view), redraw: () => { if (sheet === 'ranks') drawSheet(); } };
   Cloud.init({ get S() { return S; }, save, free: () => !Title.on && !travelling && !play && !bowl && !sheet && ['home', 'town', 'camp'].includes(S.view), redraw: () => { if (sheet === 'center' && !$('body').querySelector('.move[open]')) drawSheet(); },
     ask: () => openSheet('which', true), aside: keepEarlier, adopt: (raw, lose) => { if (lose) keepEarlier(); adopt(raw); toast('Balou goes on with your game from Game Center.', 3500); } });
