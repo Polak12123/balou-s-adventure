@@ -62,4 +62,6 @@ The player signs in with Game Center, and GameKit keeps the save in the player's
 
 **Without a Mac:** the workflow `.github/workflows/iphone.yml` builds the app on a Mac in the cloud. It puts `Balou.ipa` on the release page `iphone-test`, for [Sideloadly](https://sideloadly.io), and pictures of the app in an iPhone simulator on `iphone-check`. The .ipa is not signed, has an app id of its own (`app.balousadventure.game.test`), and leaves Game Center out (the Swift flag `SIDELOAD`), because a free Apple account can't use it. A run takes about 7 minutes of Mac time, which counts for the free amount GitHub gives every month.
 
+The leaderboard for flying (`game/ranks.js`) starts again every Monday at 0:00 UTC. In App Store Connect, add a recurring leaderboard with the id `balou.longestflight.week`: integer, high to low, best score, starting on a Monday at 0:00 UTC, lasting 7 days and repeating every 7 days. Until then the game shows only the player's own flights. The goal of the week, 100 gates in one flight, and the best 5 players each give 1 flying fish; 3 of them cook the rainbow dinner.
+
 The app has not been tried on a real iPhone yet. The messages, the saves and Game Center were tested with stand-ins for the parts of the phone. Before the first upload to Apple, check the app id in `app/capacitor.config.json`, because it can't change afterwards.
