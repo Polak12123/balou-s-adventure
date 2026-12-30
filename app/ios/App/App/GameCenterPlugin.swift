@@ -11,9 +11,13 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "signIn", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "load", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "score", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "ranking", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "lastweek", returnType: CAPPluginReturnPromise)
     ]
     private let file = "balou"
+    private let board = "balou.longestflight.week"   // the id of the leaderboard in App Store Connect: a recurring one that starts again every Monday at 0:00 UTC
     private var started = false
     private var answered = false
     private var waiting: [CAPPluginCall] = []
@@ -105,6 +109,51 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin {
     private func fetch(_ then: @escaping ([GKSavedGame], Error?) -> Void) {
         GKLocalPlayer.local.fetchSavedGames { games, error in
             DispatchQueue.main.async { then((games ?? []).filter { $0.name == self.file }, error) }
+        }
+    }
+
+    // Puts his best flight on the leaderboard of this week. Game Center only keeps the highest one.
+    @objc func score(_ call: CAPPluginCall) {
+        guard let gates = call.getInt("gates"), gates > 0 else { return call.reject("No score") }
+        guard GKLocalPlayer.local.isAuthenticated else { return call.reject("Not signed in") }
+        GKLeaderboard.submitScore(gates, context: 0, player: GKLocalPlayer.local, leaderboardIDs: [board]) { error in
+            if let error = error { call.reject(error.localizedDescription) } else { call.resolve() }
+        }
+    }
+
+    // The best flyers of this week, and the place of this player.
+    @objc func ranking(_ call: CAPPluginCall) {
+        guard GKLocalPlayer.local.isAuthenticated else { return call.reject("Not signed in") }
+        let count = min(max(call.getInt("count") ?? 10, 1), 100)
+        GKLeaderboard.loadLeaderboards(IDs: [board]) { boards, error in
+            guard let found = boards?.first else { return call.reject(error?.localizedDescription ?? "No leaderboard") }
+            found.loadEntries(for: .global, timeScope: .allTime, range: NSRange(location: 1, length: count)) { mine, entries, _, error in
+                if let error = error { return call.reject(error.localizedDescription) }
+                let me = GKLocalPlayer.local.gamePlayerID
+                let row: (GKLeaderboard.Entry) -> [String: Any] = {
+                    ["rank": $0.rank, "name": $0.player.displayName, "gates": $0.score, "me": $0.player.gamePlayerID == me]
+                }
+                var answer: [String: Any] = ["list": (entries ?? []).map(row)]
+                if let mine = mine { answer["me"] = row(mine) }
+                call.resolve(answer)
+            }
+        }
+    }
+
+    // The place this player had when last week ended. Empty when there was no flight.
+    @objc func lastweek(_ call: CAPPluginCall) {
+        guard GKLocalPlayer.local.isAuthenticated else { return call.reject("Not signed in") }
+        GKLeaderboard.loadLeaderboards(IDs: [board]) { boards, error in
+            guard let found = boards?.first else { return call.reject(error?.localizedDescription ?? "No leaderboard") }
+            found.loadPreviousOccurrence { last, error in
+                if let error = error { return call.reject(error.localizedDescription) }
+                guard let last = last, let start = last.startDate else { return call.resolve() }
+                last.loadEntries(for: .global, timeScope: .allTime, range: NSRange(location: 1, length: 1)) { mine, _, _, error in
+                    if let error = error { return call.reject(error.localizedDescription) }
+                    guard let mine = mine else { return call.resolve() }
+                    call.resolve(["rank": mine.rank, "gates": mine.score, "start": start.timeIntervalSince1970 * 1000])
+                }
+            }
         }
     }
 }

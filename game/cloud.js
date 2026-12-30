@@ -5,7 +5,7 @@
 const Cloud = {
   EVERY: 18e4, G: null, api: null, state: 'none', who: null, kept: 0, failed: false, ready: false, many: false, busy: false, next: 0, options: null,
   // What makes two saves different. Time that passes by itself does not count.
-  FIELDS: ['xp', 'fish', 'lv', 'have', 'pieces', 'ing', 'open', 'bosses', 'flights', 'gifts', 'slept', 'trinkets', 'bday', 'boost', 'lunch', 'decor', 'friends', 'sets', 'trip'],
+  FIELDS: ['xp', 'fish', 'lv', 'have', 'pieces', 'ing', 'open', 'bosses', 'flights', 'gifts', 'slept', 'trinkets', 'bday', 'boost', 'lunch', 'decor', 'friends', 'sets', 'trip', 'top', 'week', 'sky', 'wind', 'prize'],
   sig(s) { let a = 5381, b = 52711; const t = JSON.stringify(this.FIELDS.map(k => s[k] ?? null)); for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = a * 33 ^ c; b = b * 31 ^ c; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); },
   blank: s => !s.flights && !s.bosses && !s.trip && s.xp < 10,   // nothing to lose yet
   load(raw) { return raw && typeof raw.p === 'string' && typeof raw.id === 'string' && typeof raw.sig === 'string' ? { p: raw.p, id: raw.id, sig: raw.sig, past: Array.isArray(raw.past) ? raw.past.filter(x => typeof x === 'string').slice(0, 12) : [] } : null; },
@@ -19,10 +19,10 @@ const Cloud = {
   },
   signed(p) {
     if (p?.signedIn && this.who?.id === p.id) return; this.who = p?.signedIn ? { id: String(p.id), name: String(p.name || '') } : null; this.state = this.who ? 'in' : 'out';
-    this.ready = this.failed = false; this.options = null; this.kept = this.next = 0; this.G.redraw(); if (this.who) this.check();
+    this.ready = this.failed = false; this.options = null; this.kept = this.next = 0; this.G.redraw(); Ranks.signed(); if (this.who) this.check();
   },
   check() {
-    if (document.hidden || this.state !== 'in') return; if (this.options) { if (this.G.free()) this.settle(); return; }
+    if (document.hidden || this.state !== 'in') return; Ranks.prize(); if (this.options) { if (this.G.free()) this.settle(); return; }
     if (Date.now() >= this.next) { this.next = Date.now() + this.EVERY; this.sync(); }
   },
   // Looks what is in Game Center, and then sends the save if this phone has something new.

@@ -105,7 +105,7 @@ const isSpecial = id => !!SPECIAL[id];
 // What an item brings when it is unlocked, in words.
 const effectText = id => {
   const i = ITEM[id], g = GEAR_POWER[i.slot], sp = SPECIAL[id]; if (i.slot === 'weapon') return TRICK_TEXT[id];
-  const t = id === 'stardust' ? 'play and cuddles stay up as long as he is full' : i.slot === 'food' ? '' : g && i.r >= 0 ? addsText(i.r ? g.adds[i.r] : g.base) : sp ? bonusText(sp[1](0)) : bonusText(BONUS[id]);
+  const t = id === 'skyfish' ? 'as long as he is full, play and cuddles stay up, and every find in the air counts double' : id === 'stardust' ? 'play and cuddles stay up as long as he is full' : i.slot === 'food' ? '' : g && i.r >= 0 ? addsText(i.r ? g.adds[i.r] : g.base) : sp ? bonusText(sp[1](0)) : bonusText(BONUS[id]);
   return sp ? `${sp[0]}: ${t}` : t && t[0].toUpperCase() + t.slice(1);
 };
 const ITEM = Object.fromEntries(ITEMS.map(i => [i.id, i]));
@@ -137,14 +137,15 @@ function weaponPower(n, pick) {
   k.hit = Math.round(WEAPON.hit * up * (trick.part || 1) * rare); if (k.block) k.block = Math.round(k.block * up * rare); if (k.tangle) k.tangle = Math.round(k.tangle * Math.sqrt(up * rare)); k.wait = Math.max(1, WEAPON.wait[tier] - (trick.quick || 0)); return k;
 }
 // How many hours Balou stays full after a meal, from kibble (r: -1) up to godlike. His food does not go down in that time.
-const FULL_HOURS = [.5, 1, 2, 3, 6, 12, 24];
-const fullHours = i => FULL_HOURS[i.r + 1];
+const FULL_HOURS = [.5, 1, 2, 3, 6, 12, 24, 48];
+const dish = i => i.sky ? 6 : i.r;   // how good a dinner is. The rainbow dinner from the leaderboard is better than all others
+const fullHours = i => FULL_HOURS[dish(i) + 1];
 // A cooked dinner makes Balou stronger on his next run in Nine Lives Below, by rarity. The best dinner he ate since the last run counts, and so does every dinner in his lunch bag.
-const DINNER = [{ hp: 4 }, { hp: 6, fluff: 2 }, { hp: 8, fluff: 3 }, { hp: 10, fluff: 5 }, { hp: 12, fluff: 6 }, { hp: 15, swat: 1, fluff: 7 }];
+const DINNER = [{ hp: 4 }, { hp: 6, fluff: 2 }, { hp: 8, fluff: 3 }, { hp: 10, fluff: 5 }, { hp: 12, fluff: 6 }, { hp: 15, swat: 1, fluff: 7 }, { hp: 20, swat: 2, fluff: 9 }];
 const MEAL = [10, 15, 20, 30, 40, 50];   // how many ingredients a dinner takes, by rarity. Only ingredients of its own rarity
 const meal = r => [[r, MEAL[r]]];
 const LUNCH = 2;   // how many dinners fit in the lunch bag
-const foodPower = i => ({ food: 25 + (i.r + 1) * 15, love: (i.r + 1) * 6 });
+const foodPower = i => ({ food: 25 + (dish(i) + 1) * 15, love: (dish(i) + 1) * 6 });
 
 // Points lost per hour at home. Needs stop at FLOOR: Balou can get grumpy but never sick.
 const DECAY = { food: 12, fun: 11, love: 8 };
