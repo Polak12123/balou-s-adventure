@@ -12,7 +12,9 @@ const Fly = {
   hard() { return Math.min(1, this.s.n / FLY.hardAt + this.s.far); },
   speed() { return FLY.speed[0] + (FLY.speed[1] - FLY.speed[0]) * this.hard(); },
   worth(n = this.s.n) { return (1 + Math.floor(n / FLY.step)) * (this.s.lucky ? 2 : 1); },
-  tap() { const s = this.s; if (!s || s.over) return; s.on = true; s.v = -FLY.flap; s.flap = .22; this.onEvent('flap'); },
+  // After a break the screen counts down first. hold: the seconds that are left.
+  resume() { const s = this.s; if (s?.on && !s.over) s.hold = 2.4; },
+  tap() { const s = this.s; if (!s || s.over || s.hold > 0) return; s.on = true; s.v = -FLY.flap; s.flap = .22; this.onEvent('flap'); },
   addGate() {
     const s = this.s, lo = this.top(), hi = this.floor(), gap = FLY.gap[0] + (FLY.gap[1] - FLY.gap[0]) * this.hard(), room = hi - lo - gap - 24, old = s.mid * room;
     const at = Math.max(0, Math.min(room, old + (Math.random() * 2 - 1) * Math.min(room, FLY.shift[0] + (FLY.shift[1] - FLY.shift[0]) * this.hard()))); s.mid = at / room;
@@ -22,7 +24,7 @@ const Fly = {
   },
   mid: o => o.y + (o.sway ? Math.sin(o.t * 2) * o.sway : 0),
   update(dt) {
-    const s = this.s; if (!s) return; s.t += dt; s.flap = Math.max(0, s.flap - dt); for (const p of s.pops) p.t += dt; s.pops = s.pops.filter(p => p.t < .8);
+    const s = this.s; if (!s) return; if (s.hold > 0) { s.hold -= dt; return; } s.t += dt; s.flap = Math.max(0, s.flap - dt); for (const p of s.pops) p.t += dt; s.pops = s.pops.filter(p => p.t < .8);
     if (!s.on) { if (s.t > .4 && !s.warm) { s.warm = true; this.warm(this.route(FLY.leg)); } s.y = this.floor() * .5 + Math.sin(s.t * 3) * 5; s.x += FLY.speed[0] * dt; if (Math.floor(s.t * 2.5) !== Math.floor((s.t - dt) * 2.5)) s.flap = .22; return; }
     s.v = Math.min(FLY.fall, s.v + FLY.gravity * dt); s.y += s.v * dt;
     if (s.over) { s.y = Math.min(s.y, this.floor() - 6); if (s.end > 0 && (s.end -= dt) <= 0) this.onEvent('over'); return; }
@@ -46,6 +48,7 @@ const Fly = {
     const f = s.over ? 1 : s.flap > .11 ? 2 : s.flap > 0 ? 1 : 0; const sp = flySprite(f, s.over ? 'shut' : s.flap > 0 ? 'happy' : 'open'); put(sp, cx - 28, s.y - 25);
     if (s.over) for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; box(cx + 8 + Math.cos(a) * 15, s.y - 22 + Math.sin(a) * 4, 3, 3, '#ffc93c'); }
     for (const p of s.pops) this.treat(p.what, p.x, p.y - p.t * 26);
+    if (s.hold > 0) { const n = Math.min(3, Math.ceil(s.hold / .8)), x = Math.round(V.w * .66), y = Math.round(this.top() + (g - this.top()) * .3); box(x - 15, y - 17, 30, 34, INK); box(x - 13, y - 15, 26, 30, '#fff6e4'); for (const [a, b, w, h] of { 1: [[-2, -10, 5, 20], [-6, -7, 4, 4], [-6, 7, 13, 4]], 2: [[-7, -10, 14, 4], [3, -8, 4, 8], [-7, -2, 14, 4], [-7, 0, 4, 9], [-7, 7, 14, 4]], 3: [[-7, -10, 14, 4], [3, -8, 4, 17], [-4, -2, 9, 4], [-7, 7, 14, 4]] }[n]) box(x + a, y + b, w, h, '#a5622f'); }
     if (!s.on) { const y = s.y + 38 + Math.floor(t * 3) % 2 * 2; box(cx - 7, y, 14, 16, INK); box(cx - 6, y + 1, 12, 14, '#fff6e4'); box(cx - 1, y + 3, 2, 5, INK); for (let i = 0; i < 5; i++) box(cx - i, y - 9 + i, i * 2 + 1, 1, '#fff'); }
   },
   over() { const s = this.s; return s.ahead && s.ahead.x < this.catX() ? s.ahead.place : s.at; },   // the place he is above

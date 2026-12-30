@@ -503,6 +503,7 @@ ICON.kitchen = () => make(24, 21, p => p.line([[8, 1], [7, 3], [9, 5]], '#fff6e4
 // The shop: a shelf board on brackets, and the top of the curtains from his window.
 const plankSprite = () => catCache.plank ??= make(48, 13, p => { p.rect(0, 0, 48, 6, '#b87333').rect(0, 0, 48, 1, '#efc080').rect(0, 1, 48, 1, '#d08d48').rect(0, 5, 48, 1, '#6b3a20').rect(0, 6, 48, 2, '#24123f50'); for (const [x, w] of [[3, 11], [20, 15], [39, 6]]) p.rect(x, 3, w, 1, '#9a5c2a'); for (const x of [6, 38]) p.poly([[x, 6], [x + 4, 6], [x + 4, 7], [x + 1, 12], [x, 12]], '#8a4f2a').rect(x, 6, 1, 6, '#c98a4a'); }, null);
 const drapeSprite = () => catCache.drape ??= make(10, 15, p => { for (let x = 0; x < 10; x++) { const y = Math.round(Math.sin(x / 10 * Math.PI) * 3); p.rect(x, 0, 1, 9 + y, tone('#e8873a', x === 0 ? -1.2 : x < 4 ? .6 : x > 7 ? -.6 : 0)).rect(x, 9 + y, 1, 1, '#fff1c4').rect(x, 10 + y, 1, 1, '#7a3418').rect(x, 11 + y, 1, 1, '#24123f40'); } p.rect(0, 0, 10, 2, '#a34e1c'); }, null);
+ICON.pause = () => make(20, 18, p => { for (const x of [4, 12]) p.rect(x, 2, 5, 14, '#a5622f').rect(x, 2, 2, 14, '#dc9a4e'); });
 ICON.menu = () => make(20, 18, p => { for (const y of [2, 8, 14]) p.rect(2, y, 16, 3, '#a5622f').rect(2, y, 16, 1, '#dc9a4e'); });
 const icon = id => catCache['c' + id] ??= ICON[id]();
 const url = c => c.url ??= c.toDataURL();

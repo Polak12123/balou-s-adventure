@@ -463,7 +463,7 @@ const onBed = p => { const [x, y] = spot().bed, w = itemSprite(S.decor.bed); ret
 let hudShown = '';
 function hud() {
   if (S.view === 'dungeon') return;
-  if (S.view === 'fly') { const w = Fly.s, here = Fly.here(); $('hud').innerHTML = hudShown = `<div class="me gates"><b>${w.n}</b><small>${Fly.worth() > 1 ? `Every find counts ${Fly.worth()} times` : 'Best: ' + (S.best[w.place] || 0)}</small></div>${chip('ing-' + here, w.bag[here] || 0)}`; return; }
+  if (S.view === 'fly') { const w = Fly.s, here = Fly.here(); $('hud').innerHTML = hudShown = `<div class="me gates"><b>${w.n}</b><small>${Fly.worth() > 1 ? `Every find counts ${Fly.worth()} times` : 'Best: ' + (S.best[w.place] || 0)}</small></div>${chip('ing-' + here, w.bag[here] || 0)}${w.over ? '' : `<button class="chip menu pause" data-do="pause" aria-label="Pause">${ic('pause')}</button>`}`; return; }
   const l = level();
   const html = `<button class="me" data-do="look" aria-label="Balou's profile${waiting() ? ', a gift is waiting' : ''}"><span class="face">${pic(balouFace())}${waiting() ? `<i class="present">${ic('gift')}</i>` : ''}</span><span><b>Balou</b>${bar(l.x, l.n, `Level ${l.l}`, '#d98a00')}</span></button>${chip('coin', S.fish, 'aria-label="Gold"')}<button class="chip menu" data-do="menu" aria-label="Menu">${ic('menu')}</button>`;
   if (hudShown !== html) $('hud').innerHTML = hudShown = html;   // only when something changed, so that no tap gets lost
@@ -611,6 +611,7 @@ const SHEETS = {
     return [w.n === 1 ? '1 gate' : `${w.n} gates`, `${w.sky ? `<div class="goal"><i>${ic('sky')}</i><span><b>Goal of the week reached!</b><small>${w.sky} flying fish for the kitchen. Only the leaderboard has them.</small></span></div>` : ''}<p>${w.record ? '<b>New record!</b> ' : `Best: ${S.best[w.place] || 0}. `}${w.nr ? `Number ${w.nr} of your best flights. ` : ''}Balou brought home:</p><div class="purse">${(Object.keys(w.bag).length ? ORDER.filter(p => w.bag[p]) : [w.place]).map(p => `<span>${ic('ing-' + p)}+${w.bag[p] || 0}<small>of ${S.ing[p] || 0}</small></span>`).join('')}</div>${far ? `<p>He flew all the way to the ${PLACES[far].name.toLowerCase()}!</p>` : ''}${S.open < ORDER.length && (w.place === ORDER[S.open - 1] || w.bag[ORDER[S.open - 1]]) ? ing(S.open - 1) >= UNLOCK[S.open] ? `<button class="btn wide" data-do="unlock">Open the ${PLACES[ORDER[S.open]].name.toLowerCase()} for ${ingTag(S.open - 1, UNLOCK[S.open])}</button>` : `<p><b>Next place: ${PLACES[ORDER[S.open]].name.toLowerCase()}.</b> ${goalText()}</p>` : ''}${cooks ? `<p>He has enough to cook <b>${cooks.name.toLowerCase()}</b>.</p>` : ''}<button class="btn go wide" data-do="fly">Fly again</button><div class="row"><button class="btn" data-do="kitchen">Kitchen</button><button class="btn" data-do="town">Map</button><button class="btn" data-do="myranks">Leaderboard</button></div>`];
   },
   prize: () => ['You won!', `${Ranks.prizePage()}<button class="btn go wide" data-do="kitchen">To the kitchen</button><button class="btn wide" data-do="myranks">Leaderboard</button>`],
+  paused: () => { const w = Fly.s, got = ORDER.filter(p => w.bag[p]); return ['Paused', `<p>${w.n === 1 ? '1 gate' : `${w.n} gates`} so far.${got.length ? ' Balou found:' : ''}</p>${got.length ? `<div class="purse">${got.map(p => `<span>${ic('ing-' + p)}${w.bag[p]}</span>`).join('')}</div>` : ''}<button class="btn go wide" data-do="goon">Go on</button><button class="btn wide" data-do="stopfly">${w.on ? 'Stop this flight' : 'Back to the map'}</button>${w.on ? '<p class="small">When he stops, he keeps everything he found.</p>' : ''}`]; },
   ranks: () => ['Leaderboard', `${Ranks.page()}${S.view === 'fly' ? '<button class="btn wide" data-do="open-flown">Back to this flight</button>' : ''}`],
 };
 /* ================= meeting someone ================= */
@@ -690,6 +691,8 @@ const DO = {
   dotrade() { if (offer.length < 3) return; const r = ITEM[offer[0]].r + 1; offer.forEach(takeOne); offer = []; traded = pickItem(r, S); justMade = addPiece(traded); addXp(3); Sound.good(); save(); openSheet('traded'); },
   town() { closeSheet(); talk = []; if (bowl) return; settle(); S.view = 'town'; ui(); save(); },
   fly() { closeSheet(); Fly.start(placeId, placeId === S.hot || windy(), S.open); if (S.view !== 'fly') fill('fun', 6); S.view = 'fly'; talk = []; $('toast').classList.remove('show'); dock(); hud(); measure(); Fly.start(placeId, placeId === S.hot || windy(), S.open); ui(); save(); },
+  pause() { if (S.view !== 'fly' || sheet || Fly.s.over) return; Sound.tap(); openSheet('paused', true); }, goon() { Sound.tap(); closeSheet(); Fly.resume(); },
+  stopfly() { const w = Fly.s; if (!w.on) return DO.town(); closeSheet(); w.over = true; Fly.onEvent('over'); },
   myranks() { Ranks.tab = 'mine'; Sound.tap(); openSheet('ranks', S.view === 'fly'); }, ranksagain() { Ranks.state = ''; Sound.tap(); drawSheet(); },
   unlock, collect: collectSleep, bed: () => openSheet('sleep'), cave: goCave, stall: () => openSheet('stall'), redo: redoOrders, dive() { if (!S.trip) return openSheet('dive'); closeSheet(); goCave(); }, startrun: startRun,
   shallower() { S.depth = Math.max(0, pickedDepth() - 1); Sound.tap(); drawSheet(); }, deeper() { S.depth = Math.min(S.bosses, DEPTH.max, pickedDepth() + 1); Sound.tap(); drawSheet(); },
@@ -741,6 +744,7 @@ $('sheet').addEventListener('change', e => { if (e.target.id === 'volume') { Sou
 addEventListener('keydown', e => {
   if (e.key === 'Escape') openCare(false);
   if (e.key === 'Escape' && sheet && !$('stage').classList.contains('must')) closeSheet();
+  if ((e.key === 'Escape' || e.key === 'p') && !e.repeat && S?.view === 'fly') return sheet === 'paused' ? DO.goon() : DO.pause();
   if ((e.key === ' ' || e.key === 'ArrowUp') && S?.view === 'fly' && !sheet) { e.preventDefault(); if (!e.repeat) Fly.tap(); }
 });
 
@@ -826,6 +830,8 @@ function start(kept) {
   save(); requestAnimationFrame(frame);
   document.fonts?.ready.then(() => { measure(); marks(); Below.resize(); }); addEventListener('resize', () => { measure(); marks(); Below.resize(); });
 }
-document.addEventListener('visibilitychange', () => { if (booted && document.hidden) { passTime(); save(); } });
+document.addEventListener('visibilitychange', () => { if (booted && document.hidden) { if (Fly.s?.on) DO.pause(); passTime(); save(); } });
+// The numbers at the top are drawn again at every gate, and a click that is halfway would get lost. So pause works as soon as it is touched.
+$('hud').addEventListener('pointerdown', e => { if (e.target.closest('.pause')) { e.preventDefault(); DO.pause(); } });
 const hot = window.claude?.hot; hot?.snapshot?.(() => S); if (hot?.ready) hot.ready(start); else if (window.Capacitor) Keep.open(KEY).then(() => start()); else start(hot?.data);
 }
