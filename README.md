@@ -47,7 +47,7 @@ The font is Jersey 20, under the SIL Open Font License (`game/fonts/LICENSE.txt`
 
 `node tools/playtest.js [runs per player] [level:depth ...]` plays Nine Lives Below by itself with six playstyles, different gear, dinners and weapons, and shows how many players beat each floor. For example `node tools/playtest.js 100 0:1 60:4,6`. Run it after changing the numbers in `below-data.js`, `trip.js` or `catalog.js`.
 
-## The iPhone app and its notifications
+## The iPhone app: notifications and Game Center
 
 The folder `app` packs the game as an iPhone app with [Capacitor](https://capacitorjs.com). On a Mac with Xcode, or on a Mac in the cloud:
 
@@ -58,4 +58,6 @@ The folder `app` packs the game as an iPhone app with [Capacitor](https://capaci
 
 The app sends messages while the game is closed (`game/notices.js`). `later()` in `game/game.js` decides what they say and when. No server is needed: the phone keeps the plan itself, and the game renews it while it is open. Nothing pops up inside the game.
 
-The app has not been built or tried on a real iPhone yet: that takes an Apple developer account. The messages were tested with a stand-in for the plugin. Before the first upload to Apple, check the app id in `app/capacitor.config.json`, because it can't change afterwards.
+The player signs in with Game Center, and GameKit keeps the save in the player's own iCloud (`game/cloud.js` and `app/ios/App/App/GameCenterPlugin.swift`). A new phone takes that save over, and when two phones both played on, the player picks one. This needs the paid Apple Developer Program. In Xcode, under Signing & Capabilities, check that Game Center and iCloud with iCloud Documents are on, with the container `iCloud.app.balousadventure.game`, and add Game Center to the app in App Store Connect. To try the app with a free account, first empty the setting "Code Signing Entitlements": then everything works except Game Center.
+
+The app has not been built or tried on a real iPhone yet. The messages, the saves and Game Center were tested with stand-ins for the parts of the phone. Before the first upload to Apple, check the app id in `app/capacitor.config.json`, because it can't change afterwards.
