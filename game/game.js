@@ -630,7 +630,7 @@ function travel(title, text, then) {
   setTimeout(() => { v.classList.add('shut'); then(); }, quick ? 0 : 480); setTimeout(() => v.classList.add('open'), quick ? 700 : 1500); setTimeout(() => { clearInterval(walk); v.remove(); travelling = false; }, quick ? 750 : 1980);
 }
 const toCamp = () => { closeSheet(); S.view = 'camp'; tipKey = ''; ui(); save(); };
-function goCave() { if (bowl || play) return; travel('Nine Lives Below', 'Down the old path...', () => { settle(); toCamp(); }); }
+function goCave() { if (bowl || play) return; if (S.trip) return travel(FLOORS[S.trip.floor || 0]?.name || 'Nine Lives Below', 'Back to where you were...', () => { settle(); goBelow(); }); travel('Nine Lives Below', 'Down the old path...', () => { settle(); toCamp(); }); }
 function buyBoost(id) {
   if (S.boost[id] || !S.orders[id]) return; if (Object.keys(S.boost).length >= MOST_BOOSTS) { Sound.tap(); return toast(`His bag is full. ${MOST_BOOSTS} boosts for each run.`); } const less = S.orders[id].filter(([r, n]) => ing(r) < n); if (less.length) { Sound.tap(); return toast(`Still needed: ${less.map(([r, n]) => amount(n - ing(r), r)).join(', ')}.`, 4500); }
   for (const [r, n] of S.orders[id]) S.ing[ORDER[r]] -= n; S.boost[id] = packBoost(id); Sound.coin(); hud(); drawSheet(); save();
@@ -805,11 +805,12 @@ function showTitle(then) {
 }
 function start(kept) {
   if (booted) return; let raw = kept?.needs ? kept : null; if (!raw) { let local = null; try { local = localStorage.getItem(KEY); } catch {} raw = Keep.best(local); }
-  S = load(raw); const away = raw ? (Date.now() - S.at) / HOUR : 0; passTime(); applySettings(); wear(); booted = true; if (S.view === 'home') invite(); ui(); const s = spot(); cat.x = s.c; cat.y = s.y1;
+  S = load(raw); if (!kept?.needs) S.view = 'home';   // after the title screen you are always in his room; a run below waits for him
+  const away = raw ? (Date.now() - S.at) / HOUR : 0; passTime(); applySettings(); wear(); booted = true; if (S.view === 'home') invite(); ui(); const s = spot(); cat.x = s.c; cat.y = s.y1;
   trinketSave = () => S; Below.init({ tune, get S() { return S; }, save, toast, ic, undoRun, fill, addXp, putAway, gearOf, dungeonBonus, pickedDepth, findBox, findBoxes, itemPic, measure, speaker: () => S.advisor === 'both' ? S.turn : S.advisor, nextSpeaker() { if (S.advisor === 'both') S.turn = S.turn === 'mickey' ? 'felix' : 'mickey'; }, leave() { if (S.due && !S.trip) { S.orders = newOrders(S.open, Object.keys(S.orders)); S.due = 0; save(); } Below.hide(); toCamp(); } });
-  if (S.trip) goBelow(); if (S.left) { putAway(S.left); delete S.left; }
+  if (S.trip && kept?.needs) goBelow(); if (S.left) { putAway(S.left); delete S.left; }
   const d = new Date(), today = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-  const hello = () => { if (!raw) toast('This is Balou! Stroke him with your finger to say hello.', 5000); else if (S.gift !== today) { S.fish += 25; toast(`${Year.wish()}Balou missed you and saved you 25 gold coins!`, 4000); } else if (away > 1) toast('Welcome back! Balou is happy to see you.'); S.gift = today; save(); };
+  const hello = () => { if (!raw) toast('This is Balou! Stroke him with your finger to say hello.', 5000); else if (S.gift !== today) { S.fish += 25; toast(`${Year.wish()}Balou missed you and saved you 25 gold coins!`, 4000); } else if (away > 1) toast('Welcome back! Balou is happy to see you.'); if (raw && S.trip) setTimeout(() => { if (S.trip && S.view === 'home') toast('Your run in Nine Lives Below is waiting. Tap 9 Lives to go on.', 5000); }, S.gift !== today ? 4200 : away > 1 ? 3000 : 300); S.gift = today; save(); };
   if (kept?.needs) hello(); else showTitle(hello);
   Notice.init({ get S() { return S; }, save, later, known: () => level().l > 1, go: goNotice, ask: () => openSheet('ask'), free: () => !Title.on && !travelling && !play && !bowl && !sheet && ['home', 'town', 'camp'].includes(S.view),
     redraw: () => { if (sheet === 'notify') drawSheet(); }, done: ok => { if (sheet === 'ask') closeSheet(); toast(ok ? 'Balou will let you know!' : 'That is fine. You can change it in the menu.', 3000); } });
