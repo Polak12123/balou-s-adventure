@@ -60,7 +60,7 @@ const Cloud = {
   ago(t) { const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'just now' : m < 60 ? `${m} ${m === 1 ? 'minute' : 'minutes'} ago` : new Date(t).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); },
   esc: t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`),
   page() {
-    if (this.state === 'none' && window.Capacitor?.isNativePlatform?.()) return '<p>This version of the app has no Game Center. Your save is only on this iPhone. Copy the code below now and then, and keep it somewhere safe.</p>';
+    if (this.state === 'none' && window.Capacitor?.isNativePlatform?.()) return '<p>This version of the app has no Game Center. Your save is only on this phone. Copy the code below now and then, and keep it somewhere safe.</p>';
     if (this.state === 'none') return '<p>In the iPhone app, Game Center keeps your save. Get a new iPhone, sign in, and Balou goes on where you were.</p>';
     if (this.state === 'wait') return '<p>Signing in...</p>';
     if (this.state === 'out') return '<p>You are not signed in, so your save is only on this iPhone.</p><p class="inset">Open the Settings app of your iPhone, tap Game Center and sign in. Then come back here.</p>';
