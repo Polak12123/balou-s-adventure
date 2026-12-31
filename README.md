@@ -65,3 +65,15 @@ The player signs in with Game Center, and GameKit keeps the save in the player's
 The leaderboard for flying (`game/ranks.js`) starts again every Monday at 0:00 UTC. In App Store Connect, add a recurring leaderboard with the id `balou.longestflight.week`: integer, high to low, best score, starting on a Monday at 0:00 UTC, lasting 7 days and repeating every 7 days. Until then the game shows only the player's own flights. The goal of the week, 100 gates in one flight, and the best 5 players each give 1 flying fish; 3 of them cook the rainbow dinner.
 
 The app has not been tried on a real iPhone yet. The messages, the saves and Game Center were tested with stand-ins for the parts of the phone. Before the first upload to Apple, check the app id in `app/capacitor.config.json`, because it can't change afterwards.
+
+## The Android app
+
+`app/android` packs the same game for Android, and needs no Mac. With Java 21 and the Android SDK (platform 36):
+
+    cd app
+    npm ci
+    npm run sync:android
+    cd android
+    ./gradlew assembleSideload
+
+Set `BALOU_KEYSTORE` and `BALOU_KEYSTORE_PASSWORD` to sign it, because a phone refuses an unsigned app. Raise `versionCode` in `app/android/app/build.gradle` for every new version, and keep using the same key: only then it installs over the old one and keeps the save. It has no Game Center, so no shared leaderboard and no save online. It has not been tried on a real Android phone yet.
