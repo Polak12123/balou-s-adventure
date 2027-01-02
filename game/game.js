@@ -12,7 +12,7 @@ const START = Object.values(PATH).flatMap(l => l[0]), STARTED = { corner: PATH.c
 // fish: gold, the only money. It comes from Nine Lives Below and keeps its old name so that older saves still work. lv: the level of every kind of item.
 const fresh = () => ({ at: Date.now(), fish: 20, xp: 0, needs: { food: 45, fun: 50, love: 45, rest: 90 }, slept: Date.now(), rested: 0, sound: true, music: true, volume: .8, still: matchMedia('(prefers-reduced-motion:reduce)').matches, advisor: 'both', turn: 'felix',
   have: Object.fromEntries([...FREE, ...START].map(i => [i, 1])), pieces: {}, seen: Object.fromEntries(START.map(i => [i, 1])), sets: [], fresh: [], decor: { wall: 'teal', rug: 'oval', bed: 'cushion', toy: 'ferret', collar: '', cape: '', wear: '', boots: '', ...STARTED }, armed: false,
-  lv: Object.fromEntries(Object.keys(PATH).map(k => [k, 1])), depth: null, friends: {}, feast: 0, boost: {}, orders: {}, due: 0, redo: 0, lunch: [], open: 1, ing: {}, full: 0, calm: 0, gift: '', hot: 'garden', best: {}, top: [], week: { id: 0, n: 0, paid: false }, sky: 0, wind: 0, prize: 0, feats: {}, tally: {}, bday: '', flights: 0, bosses: 0, gifts: 1, box: null, view: 'home', trinkets: [], shiny: '', notes: Notice.fresh(), cloud: null, trip: null });
+  lv: Object.fromEntries(Object.keys(PATH).map(k => [k, 1])), depth: null, friends: {}, feast: 0, boost: {}, orders: {}, due: 0, redo: 0, lunch: [], open: 1, ing: {}, full: 0, calm: 0, gift: '', hot: 'garden', best: {}, top: [], week: { id: 0, n: 0, paid: false }, sky: 0, wind: 0, prize: 0, feats: {}, tally: {}, wish: Wishes.fresh(), stash: [], bday: '', flights: 0, bosses: 0, gifts: 1, box: null, view: 'home', trinkets: [], shiny: '', notes: Notice.fresh(), cloud: null, trip: null });
 const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const bdayText = () => { const [m, n] = S.bday.split('-'); return S.bday ? `${n} ${MONTHS[m - 1]}` : 'Set it'; };
 function load(raw) {
@@ -50,7 +50,7 @@ function load(raw) {
   if (Array.isArray(raw.sets)) s.sets = raw.sets.filter(x => SLOTS.some(y => y[0] === x));
   if (Array.isArray(raw.fresh)) s.fresh = raw.fresh.filter(x => ITEM[x]);
   for (const p in PLACES) if ('flights' in raw && num(raw.best?.[p])) s.best[p] = raw.best[p];   // older saves have metres here
-  s.top = Ranks.load(raw.top, s.best); s.week = Ranks.loadWeek(raw.week); s.feats = Feats.load(raw.feats); s.tally = Feats.loadTally(raw.tally); if (raw.have?.skyfish > 0) s.have.skyfish = raw.have.skyfish;
+  s.top = Ranks.load(raw.top, s.best); s.week = Ranks.loadWeek(raw.week); s.feats = Feats.load(raw.feats); s.tally = Feats.loadTally(raw.tally); s.wish = Wishes.load(raw.wish); s.stash = Wishes.loadStash(raw.stash); if (raw.have?.skyfish > 0) s.have.skyfish = raw.have.skyfish;
   if (num(raw.open)) s.open = clamp(Math.floor(raw.open), 1, ORDER.length);
   s.orders = goodOrders(raw.orders, s.open) && !(raw.due && !raw.trip) ? raw.orders : newOrders(s.open); s.due = raw.trip ? 1 : 0; if (num(raw.redo)) s.redo = Math.min(raw.redo, Date.now() + REFRESH * 6e4);
   if (ORDER.slice(0, s.open).includes(raw.hot)) s.hot = raw.hot;
@@ -126,7 +126,7 @@ function buyPieces(id, miss) {
 function upgrade(slot) {
   const n = S.lv[slot]; if (n >= topLevel(slot)) return; const miss = lacks(slot), id = nextLead(slot);
   if (miss) return buyPieces(id, miss);
-  const p = plan(slot); if (!pay(p.cost)) return; S.lv[slot] = n + p.levels;
+  const p = plan(slot); if (!pay(p.cost)) return; S.lv[slot] = n + p.levels; Wishes.count('up');
   if (id) { const tier = slot === 'weapon' && n ? PATH.weapon[n / LEVELS].filter(x => x === id || !S.have[x] && (S.pieces[x] || 0) >= need(x)) : PATH[slot][n / LEVELS]; if (S.pieces[id]) { S.pieces[id] -= Math.min(S.pieces[id], need(id)); if (!S.pieces[id]) delete S.pieces[id]; } const left = S.pieces[id]; for (const x of tier) if (!S.have[x]) complete(x); if (left) S.pieces[id] = left; S.fresh = S.fresh.filter(x => !tier.includes(x)); if (!(ITEM[S.decor[slot]]?.r > ITEM[id].r)) S.decor[slot] = id; wear(); addXp(10 + n / 10); Sound.good(); toast(`${ITEM[id].name}! ${RARITY[ITEM[id].r].name} 1.${effectText(id) ? ` ${effectText(id)}.` : ''}`, 4000); }
   else { Sound.coin(); if (S.lv[slot] % LEVELS === 0) { Sound.good(); toast(`${levelName(S.lv[slot])}! ${S.lv[slot] < topLevel(slot) ? 'The next step is a new rarity.' : 'This is as good as it gets.'}`, 3500); } }
   hud(); drawSheet(); save();
@@ -321,7 +321,7 @@ function feed(id) {
   if (id !== 'kibble') { if (!S.have[id]) return; S.have[id]--; }
   const p = foodPower(i); bowl = id; closeSheet(); Sound.meow(); let bites = 0;
   run([walkTo(() => [spot().bowl[0] - 30, spot().bowl[1] + 1], 62), act(() => { cat.dir = 1; cat.pose = 'eat'; }), wait(2.8, t => { if (t > bites * .4) { bites++; Sound.munch(); } }),
-    act(() => { bowl = null; fill('food', p.food); fill('love', p.love); S.full = Math.max(S.full, Date.now() + fullHours(i) * HOUR); if (i.sky) { S.wind = S.full; Feats.count('rainbow'); } if (id === 'stardust' || i.sky) S.calm = Math.max(S.calm, S.full); if (i.r >= 0) { S.feast = Math.max(S.feast, dish(i) + 1); toast(`Next run below: ${bonusText(DINNER[S.feast - 1])}.`, 3500); } addXp(5 + i.r * 2); happyUntil = clock + 2.5; cat.pose = 'sit'; popUp('love', cat.x, cat.y - 52); ui(); chat('eaten'); save(); }), wait(1.5)]);
+    act(() => { bowl = null; Wishes.count('fed'); fill('food', p.food); fill('love', p.love); S.full = Math.max(S.full, Date.now() + fullHours(i) * HOUR); if (i.sky) { S.wind = S.full; Feats.count('rainbow'); } if (id === 'stardust' || i.sky) S.calm = Math.max(S.calm, S.full); if (i.r >= 0) { S.feast = Math.max(S.feast, dish(i) + 1); toast(`Next run below: ${bonusText(DINNER[S.feast - 1])}.`, 3500); } addXp(5 + i.r * 2); happyUntil = clock + 2.5; cat.pose = 'sit'; popUp('love', cat.x, cat.y - 52); ui(); chat('eaten'); save(); }), wait(1.5)]);
 }
 // While he is stroked a heart bar above him shows how far it is. petDone: he has said that it is enough, this time.
 let petUntil = 0, petDone = false, petFull = -9;
@@ -433,7 +433,7 @@ function poke(p) {
   if (bowl || cat.busy) return; const id = thingAt(p); if (!id) return;
   if (id === 'trinkets') { Sound.tap(); return openSheet('trinkets'); }
   if (id === 'mess') return toast('Nobody knows how that happened. Balou was somewhere else.');
-  if (cat.trick === 'pot' || cat.trick === id) return; if (id === 'plant' && room.bites > 3) return toast('He has had enough. The plant will grow back.'); Sound.tap(); trick(id);
+  if (cat.trick === 'pot' || cat.trick === id) return; if (id === 'plant' && room.bites > 3) return toast('He has had enough. The plant will grow back.'); Sound.tap(); Wishes.count('do-' + id); trick(id);
 }
 // Everything in the room that moves or mends itself.
 function roomFrame(dt) {
@@ -454,7 +454,7 @@ function dreams() {
 // Claiming takes everything at once and starts the day again.
 function collectSleep() {
   const got = dreams(), list = ORDER.filter(p => got[p]), stage = restStage(); if (!list.length) return closeSheet(); for (const p of list) S.ing[p] = (S.ing[p] || 0) + got[p];
-  if (slept()) Feats.count('bed'); S.slept = Date.now(); S.rested = Math.max(S.rested, stage); addXp(1 + stage * 3); Sound.good(); closeSheet(); toast(`Balou got ${Object.values(got).reduce((a, b) => a + b)} ingredients.${stage ? ` ${RESTED[stage]} for the next run!` : ''}`, 3500); ui(); save();
+  if (slept()) Feats.count('bed'); Wishes.count('claim'); S.slept = Date.now(); S.rested = Math.max(S.rested, stage); addXp(1 + stage * 3); Sound.good(); closeSheet(); toast(`Balou got ${Object.values(got).reduce((a, b) => a + b)} ingredients.${stage ? ` ${RESTED[stage]} for the next run!` : ''}`, 3500); ui(); save();
 }
 const bedTag = () => slept() ? `${ic('rest')}Collect!` : `${ic('rest')}${sleptHours() > SLEEP.hours - 1 ? `${Math.max(1, Math.ceil((SLEEP.hours - sleptHours()) * 60))} min` : `${Math.ceil(SLEEP.hours - sleptHours())} h`}`;
 const onBed = p => { const [x, y] = spot().bed, w = itemSprite(S.decor.bed); return Math.abs(p[0] - x) < w.width / 2 + 3 && p[1] > y + 6 - Math.max(24, w.height) && p[1] < y + 14; };
@@ -480,8 +480,8 @@ const careOpen = () => !!$('care')?.classList.contains('open');
 function dock() {
   $('stage').classList.toggle('fly', S.view === 'fly'); $('stage').classList.toggle('in-dungeon', S.view === 'dungeon');
   const d = $('dock');
-  if (S.view === 'home') d.innerHTML = play ? '<button class="btn go wide" id="stop" data-do="stop">Stop playing</button>'
-    : `<button class="btn go wide" data-do="town">Go outside</button><div class="needs"><div id="care" class="care" inert>${NEEDS.map(([k, n, c]) => `<button id="n-${k}" data-do="${k}">${ic(k)}${bar(S.needs[k], 100, '', c)}<span>${n}</span></button>`).join('')}<button data-do="kitchen">${ic('kitchen')}<i></i><span>Kitchen</span></button></div><button id="n-care" data-do="care" aria-expanded="false">${ic('care')}${bar(0, 100, '')}<span>Care</span></button><button data-do="cave">${ic('cave')}<i></i><span>9 Lives</span></button><button data-do="room">${ic('room')}<i></i><span>Room</span></button><button data-do="book">${ic('book')}<i></i><span>Finds</span></button><button data-do="shop">${ic('shop')}<i></i><span>Shop</span></button></div>`;
+  if (S.view === 'home') Wishes.today(); if (S.view === 'home') d.innerHTML = play ? '<button class="btn go wide" id="stop" data-do="stop">Stop playing</button>'
+    : `<div class="turn out"><button class="btn go" data-do="town">Go outside</button>${Wishes.button()}</div><div class="needs"><div id="care" class="care" inert>${NEEDS.map(([k, n, c]) => `<button id="n-${k}" data-do="${k}">${ic(k)}${bar(S.needs[k], 100, '', c)}<span>${n}</span></button>`).join('')}<button data-do="kitchen">${ic('kitchen')}<i></i><span>Kitchen</span></button></div><button id="n-care" data-do="care" aria-expanded="false">${ic('care')}${bar(0, 100, '')}<span>Care</span></button><button data-do="cave">${ic('cave')}<i></i><span>9 Lives</span></button><button data-do="room">${ic('room')}<i></i><span>Room</span></button><button data-do="book">${ic('book')}<i></i><span>Finds</span></button><button data-do="shop">${ic('shop')}<i></i><span>Shop</span></button></div>`;
   else if (S.view === 'town') d.innerHTML = `<div class="turn"><button class="btn go" data-do="shop" style="flex:1">Shop</button><button class="btn" data-do="kitchen" style="flex:1">Kitchen</button><button class="btn" data-do="home" style="flex:1">Home</button><button class="btn cup" data-do="open-ranks" aria-label="Leaderboard">${ic('trophy')}</button></div>`;
   else if (S.view === 'camp') d.innerHTML = '<button class="btn go wide" data-do="dive">Enter Nine Lives Below</button><div class="turn"><button class="btn" data-do="stall" style="flex:1">Boosts</button><button class="btn" data-do="arms" style="flex:1">Weapon</button><button class="btn" data-do="home" style="flex:1">Home</button></div>';
   else d.innerHTML = '';
@@ -590,6 +590,7 @@ const SHEETS = {
   center: () => ['Game Center', `${Cloud.page()}${earlier() ? '<button class="btn wide" data-do="undoreset">Bring back my earlier game</button>' : ''}
     <details class="move"><summary>${Cloud.api ? 'Bring your game from the browser' : window.Capacitor?.isNativePlatform?.() ? 'The code of your game' : 'Move this game to the phone app'}</summary>${Cloud.api ? '' : `<p>Copy this code, and paste it here in the phone app.</p><textarea id="code" readonly aria-label="The code of your game">${toCode(S)}</textarea><button class="btn wide" data-do="copycode">Copy the code</button>`}<p>Paste a code here. It replaces the game you have now.</p><textarea id="paste" aria-label="Paste the code of a game" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><button class="btn wide" data-do="usecode">Use this code</button></details>${back}`],
   which: () => ['Which game?', Cloud.choice((id, name, x, at) => { const l = levelAt(x.xp || 0).l; return `<button class="btn opt up" data-cloud="${id}"><i class="im">${ic(id === 'here' ? 'room' : 'rest')}</i><span><b>${Cloud.esc(name)}</b><small>Level ${l}, ${Math.floor(+x.fish || 0)} gold, ${Math.floor(+x.flights || 0)} flights</small><small>Last played: ${Cloud.ago(+at || 0)}</small></span></button>`; })],
+  wishes: () => ["Today's wishes", Wishes.page()], unwrapped: () => ['A present!', Wishes.gotPage()], stash: () => ["Balou's secret stash", Wishes.stashPage()],
   feats: () => ['Achievements', Feats.page()],
   store: () => ['Shop', shopPage()],
   trinkets: () => { S.shiny = ''; return ['Souvenirs', trinketPage()]; },
@@ -608,7 +609,7 @@ const SHEETS = {
   },
   flown: () => {
     const w = Fly.s, far = Fly.over() !== w.place && Fly.over(), cooks = DINNERS.filter(canMake).pop();
-    return [w.n === 1 ? '1 gate' : `${w.n} gates`, `${w.sky ? `<div class="goal"><i>${ic('sky')}</i><span><b>Goal of the week reached!</b><small>${w.sky} flying fish for the kitchen. Only the leaderboard has them.</small></span></div>` : ''}<p>${w.record ? '<b>New record!</b> ' : `Best: ${S.best[w.place] || 0}. `}${w.nr ? `Number ${w.nr} of your best flights. ` : ''}Balou brought home:</p><div class="purse">${(Object.keys(w.bag).length ? ORDER.filter(p => w.bag[p]) : [w.place]).map(p => `<span>${ic('ing-' + p)}+${w.bag[p] || 0}<small>of ${S.ing[p] || 0}</small></span>`).join('')}</div>${far ? `<p>He flew all the way to the ${PLACES[far].name.toLowerCase()}!</p>` : ''}${S.open < ORDER.length && (w.place === ORDER[S.open - 1] || w.bag[ORDER[S.open - 1]]) ? ing(S.open - 1) >= UNLOCK[S.open] ? `<button class="btn wide" data-do="unlock">Open the ${PLACES[ORDER[S.open]].name.toLowerCase()} for ${ingTag(S.open - 1, UNLOCK[S.open])}</button>` : `<p><b>Next place: ${PLACES[ORDER[S.open]].name.toLowerCase()}.</b> ${goalText()}</p>` : ''}${cooks ? `<p>He has enough to cook <b>${cooks.name.toLowerCase()}</b>.</p>` : ''}<button class="btn go wide" data-do="fly">Fly again</button><div class="row"><button class="btn" data-do="kitchen">Kitchen</button><button class="btn" data-do="town">Map</button><button class="btn" data-do="myranks">Leaderboard</button></div>`];
+    return [w.n === 1 ? '1 gate' : `${w.n} gates`, `${w.wish ? `<div class="goal"><i>${ic(S.wish.waiting ? 'gift' : 'wish')}</i><span><b>A wish came true!</b><small>${Wishes.left() ? `${3 - Wishes.left()} of 3 today.` : 'That was the last one. A present is waiting at home.'}</small></span></div>` : ''}${w.sky ? `<div class="goal"><i>${ic('sky')}</i><span><b>Goal of the week reached!</b><small>${w.sky} flying fish for the kitchen. Only the leaderboard has them.</small></span></div>` : ''}<p>${w.record ? '<b>New record!</b> ' : `Best: ${S.best[w.place] || 0}. `}${w.nr ? `Number ${w.nr} of your best flights. ` : ''}Balou brought home:</p><div class="purse">${(Object.keys(w.bag).length ? ORDER.filter(p => w.bag[p]) : [w.place]).map(p => `<span>${ic('ing-' + p)}+${w.bag[p] || 0}<small>of ${S.ing[p] || 0}</small></span>`).join('')}</div>${far ? `<p>He flew all the way to the ${PLACES[far].name.toLowerCase()}!</p>` : ''}${S.open < ORDER.length && (w.place === ORDER[S.open - 1] || w.bag[ORDER[S.open - 1]]) ? ing(S.open - 1) >= UNLOCK[S.open] ? `<button class="btn wide" data-do="unlock">Open the ${PLACES[ORDER[S.open]].name.toLowerCase()} for ${ingTag(S.open - 1, UNLOCK[S.open])}</button>` : `<p><b>Next place: ${PLACES[ORDER[S.open]].name.toLowerCase()}.</b> ${goalText()}</p>` : ''}${cooks ? `<p>He has enough to cook <b>${cooks.name.toLowerCase()}</b>.</p>` : ''}<button class="btn go wide" data-do="fly">Fly again</button><div class="row"><button class="btn" data-do="kitchen">Kitchen</button><button class="btn" data-do="town">Map</button><button class="btn" data-do="myranks">Leaderboard</button></div>`];
   },
   prize: () => ['You won!', `${Ranks.prizePage()}<button class="btn go wide" data-do="kitchen">To the kitchen</button><button class="btn wide" data-do="myranks">Leaderboard</button>`],
   paused: () => { const w = Fly.s, got = ORDER.filter(p => w.bag[p]); return ['Paused', `<p>${w.n === 1 ? '1 gate' : `${w.n} gates`} so far.${got.length ? ' Balou found:' : ''}</p>${got.length ? `<div class="purse">${got.map(p => `<span>${ic('ing-' + p)}${w.bag[p]}</span>`).join('')}</div>` : ''}<button class="btn go wide" data-do="goon">Go on</button><button class="btn wide" data-do="stopfly">${w.on ? 'Stop this flight' : 'Back to the map'}</button>${w.on ? '<p class="small">When he stops, he keeps everything he found.</p>' : ''}`]; },
@@ -693,6 +694,7 @@ const DO = {
   fly() { closeSheet(); Fly.start(placeId, placeId === S.hot || windy(), S.open); if (S.view !== 'fly') fill('fun', 6); S.view = 'fly'; talk = []; $('toast').classList.remove('show'); dock(); hud(); measure(); Fly.start(placeId, placeId === S.hot || windy(), S.open); ui(); save(); },
   pause() { if (S.view !== 'fly' || sheet || Fly.s.over) return; Sound.tap(); openSheet('paused', true); }, goon() { Sound.tap(); closeSheet(); Fly.resume(); },
   stopfly() { const w = Fly.s; if (!w.on) return DO.town(); closeSheet(); w.over = true; Fly.onEvent('over'); },
+  unwrap() { if (!Wishes.open()) return; Sound.good(); save(); ui(); openSheet('unwrapped'); },
   myranks() { Ranks.tab = 'mine'; Sound.tap(); openSheet('ranks', S.view === 'fly'); }, ranksagain() { Ranks.state = ''; Sound.tap(); drawSheet(); },
   unlock, collect: collectSleep, bed: () => openSheet('sleep'), cave: goCave, stall: () => openSheet('stall'), redo: redoOrders, dive() { if (!S.trip) return openSheet('dive'); closeSheet(); goCave(); }, startrun: startRun,
   shallower() { S.depth = Math.max(0, pickedDepth() - 1); Sound.tap(); drawSheet(); }, deeper() { S.depth = Math.min(S.bosses, DEPTH.max, pickedDepth() + 1); Sound.tap(); drawSheet(); },
@@ -707,6 +709,7 @@ $('stage').addEventListener('click', e => {
   if (b.id === 'say') { if (talk.length) return nextLine(); Sound.tap(); autoTip(true); return; }
   if (d.do !== 'care' && careOpen()) openCare(false);
   if (d.do) { if ([...IN_HOME, 'town', 'cave'].includes(d.do)) getUp(); if (IN_HOME.includes(d.do) && S.view === 'home') { if (bowl) return toast('Balou is having dinner.'); } if (d.do.startsWith('notice-')) { Sound.tap(); return Notice.tap(d.do.slice(7)); } if (d.do.startsWith('ranks-')) { Ranks.tab = d.do.slice(6); Sound.tap(); if (Ranks.state !== 'busy') Ranks.state = ''; return drawSheet(); } if (d.do === 'open-flown') { Sound.tap(); return openSheet('flown', true); } if (d.do.startsWith('open-')) { Sound.tap(); return openSheet(d.do.slice(5)); } return DO[d.do]?.(); }
+  if (d.wish) { Sound.tap(); closeSheet(); if (d.wish === 'notnow') return; if (IN_HOME.includes(d.wish)) { if (bowl) return toast('Balou is having dinner.'); getUp(); } if (['town', 'cave'].includes(d.wish)) getUp(); return DO[d.wish](); }
   if (d.cloud) { Sound.good(); closeSheet(); return Cloud.take(d.cloud === 'here' ? -1 : +d.cloud); }
   if (d.place) { Sound.tap(); if (d.place === 'home') return goHome(); placeId = d.place; return openSheet('place'); }
   if (d.advisor) { S.advisor = d.advisor; tipKey = ''; leaveAdvisor(); return save(); }
@@ -715,7 +718,7 @@ $('stage').addEventListener('click', e => {
   if (d.offer) { if (offer.length < 3) offer.push(d.offer); Sound.tap(); return drawSheet(); }
   if (d.unoffer) { offer.splice(d.unoffer, 1); Sound.tap(); return drawSheet(); }
   if (d.gift) return openGift(d.gift); if (d.costume) return putCostume(+d.costume); if (d.arm) return pickArm(d.arm); if (d.armkind) { armKind = d.armkind; Sound.tap(); return drawSheet(); }
-  if ('put' in d) { S.decor[d.slot] = d.put; wear(); if (!toldLook) { toldLook = true; toast('Looks good! All his bonuses stay on.'); } Sound.tap(); hud(); drawSheet(); return save(); }
+  if ('put' in d) { if (GEAR.includes(d.slot) && S.decor[d.slot] !== d.put) Wishes.count('dress'); S.decor[d.slot] = d.put; wear(); if (!toldLook) { toldLook = true; toast('Looks good! All his bonuses stay on.'); } Sound.tap(); hud(); drawSheet(); return save(); }
   if (d.cook) return cook(d.cook);
   if (d.trade) return tradeUp(+d.trade);
   if (d.boost) return buyBoost(d.boost);
@@ -757,6 +760,7 @@ Fly.onEvent = (k, v) => {
   S.flights++; w.nr = Ranks.add(w.n, w.place, Fly.over()); w.sky = Ranks.goal(); if (w.sky) Sound.good(); w.record = w.n > (S.best[w.place] || 0); if (w.record) S.best[w.place] = w.n; addXp(1 + Math.floor(w.n / 5));
   for (const p in w.bag) S.ing[p] = (S.ing[p] || 0) + w.bag[p];
   const others = ORDER.slice(0, S.open).filter(p => p !== S.hot); if (S.flights % 5 === 0 && others.length) S.hot = pickOne(others);
+  const was = S.wish.l.filter(x => x.ok).length; Wishes.count('flights'); Wishes.most('gates', w.n); Wishes.count('found', Object.values(w.bag).reduce((a, b) => a + b, 0)); Wishes.count('at-' + w.place); w.wish = S.wish.l.filter(x => x.ok).length > was;
   save(); openSheet('flown', true); $('stage').classList.remove('fly'); tipKey = ''; autoTip(true); measure();
 };
 
@@ -805,7 +809,7 @@ function frame(now) {
   if (S.view === 'home') homeFrame(dt); else if (S.view === 'town') { drawTown(clock, S.hot, S.open); const [x, y] = placeXY('home'); shadow(x + 27, y + 25, 13); stand(catSprite('balou', 'sit', clock % 4.3 < .13 ? 'shut' : 'open', Math.floor(clock * 2.5) % 4), x + 27, y + 27); }
   else if (S.view === 'camp') drawCamp(clock, Object.keys(S.boost).length); else if (S.view === 'fly') { if (!sheet) Fly.update(dt); Fly.draw(clock); } else if (S.view === 'dungeon') Below.frame(dt);
   if (sheet === 'room') drawPeek();
-  if (tick > 1) { tick = 0; passTime(); if (sheet === 'stall') redoClock(); if (S.view === 'home') { if (sheet === 'sleep' && SHEETS.sleep().join() !== sleepShown) drawSheet(); hud(); if (!play && !sheet) autoTip(); } if (S.view !== 'fly') save(); }
+  if (tick > 1) { tick = 0; passTime(); if (sheet === 'stall') redoClock(); if (S.view === 'home') { Wishes.today(); if (sheet === 'sleep' && SHEETS.sleep().join() !== sleepShown) drawSheet(); hud(); if (!play && !sheet) autoTip(); } if (S.view !== 'fly') save(); }
 }
 // The title screen, on every start of the game. then() runs after the tap.
 function showTitle(then) {
@@ -815,6 +819,7 @@ function showTitle(then) {
 function start(kept) {
   if (booted) return; let raw = kept?.needs ? kept : null; if (!raw) { let local = null; try { local = localStorage.getItem(KEY); } catch {} raw = Keep.best(local); }
   S = load(raw); if (!kept?.needs) S.view = 'home';   // after the title screen you are always in his room; a run below waits for him
+  Wishes.G = { get S() { return S; }, bar, changed: () => { if (booted && S.view === 'home' && !play) { dock(); hud(); } }, canUp: () => Object.keys(PATH).some(k => S.lv[k] < topLevel(k) && !lacks(k) && levelCost(S.lv[k]) <= S.fish) };
   const away = raw ? (Date.now() - S.at) / HOUR : 0; passTime(); applySettings(); wear(); booted = true; if (S.view === 'home') invite(); ui(); const s = spot(); cat.x = s.c; cat.y = s.y1;
   trinketSave = () => S; Below.init({ tune, get S() { return S; }, save, toast, ic, undoRun, fill, addXp, putAway, gearOf, dungeonBonus, pickedDepth, findBox, findBoxes, itemPic, measure, speaker: () => S.advisor === 'both' ? S.turn : S.advisor, nextSpeaker() { if (S.advisor === 'both') S.turn = S.turn === 'mickey' ? 'felix' : 'mickey'; }, leave() { if (S.due && !S.trip) { S.orders = newOrders(S.open, Object.keys(S.orders)); S.due = 0; save(); } Below.hide(); toCamp(); } });
   if (S.trip && kept?.needs) goBelow(); if (S.left) { putAway(S.left); delete S.left; }

@@ -5,7 +5,7 @@
 const Cloud = {
   EVERY: 18e4, G: null, api: null, state: 'none', who: null, kept: 0, failed: false, ready: false, many: false, busy: false, next: 0, options: null,
   // What makes two saves different. Time that passes by itself does not count.
-  FIELDS: ['xp', 'fish', 'lv', 'have', 'pieces', 'ing', 'open', 'bosses', 'flights', 'gifts', 'slept', 'trinkets', 'bday', 'boost', 'lunch', 'decor', 'friends', 'sets', 'trip', 'top', 'week', 'sky', 'wind', 'prize', 'feats'],
+  FIELDS: ['xp', 'fish', 'lv', 'have', 'pieces', 'ing', 'open', 'bosses', 'flights', 'gifts', 'slept', 'trinkets', 'bday', 'boost', 'lunch', 'decor', 'friends', 'sets', 'trip', 'top', 'week', 'sky', 'wind', 'prize', 'feats', 'stash'],
   sig(s) { let a = 5381, b = 52711; const t = JSON.stringify(this.FIELDS.map(k => s[k] ?? null)); for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = a * 33 ^ c; b = b * 31 ^ c; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); },
   blank: s => !s.flights && !s.bosses && !s.trip && s.xp < 10,   // nothing to lose yet
   load(raw) { return raw && typeof raw.p === 'string' && typeof raw.id === 'string' && typeof raw.sig === 'string' ? { p: raw.p, id: raw.id, sig: raw.sig, past: Array.isArray(raw.past) ? raw.past.filter(x => typeof x === 'string').slice(0, 12) : [] } : null; },
