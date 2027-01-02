@@ -285,6 +285,12 @@ textarea{display:block;width:calc(100% - 6px);height:74px;margin:3px 3px 10px;pa
 .quiet{display:flex;align-items:center;gap:14px;margin:4px 3px 14px;--k:1.6}.quiet p{flex:1;margin:0}.quiet .px{flex:none}
 .inset{margin:0 0 10px;padding:8px 12px;font-size:18px;line-height:1.15;background:#f3d3a0}#body .small{font-size:17px;margin-top:9px}
 
+/* wishes of the day, and what Balou stole */
+.out .go{flex:1}.wish{position:relative;width:62px;padding-bottom:12px}.wish i{position:absolute;bottom:7px;display:flex;gap:4px}.wish u{width:8px;height:5px;background:#b8946c}.wish u.on{background:#4fa04a}.wish.full{--bg:var(--sun)}.hop{animation:present 1.2s steps(2) infinite}.still .hop,.still .pop{animation:none}
+.wishes{display:grid;gap:8px;margin:12px 0}.wishes button{display:flex;align-items:center;gap:10px;min-height:64px;padding:7px 10px;text-align:left;background:#fff8e6;box-shadow:0 0 0 2px var(--frame)}.wishes span{flex:1}.wishes b{display:block;font-size:20px;line-height:1.1}.wishes small{display:block;font-size:17px;line-height:1.1;opacity:.8;margin-top:2px}.wishes .bar{margin-top:6px}.wishes em{flex:none;font-style:normal;font-size:24px}.wishes .on{background:#dff0c8}
+.big .px{--k:1.2}.mid{text-align:center}.loot{display:grid;justify-items:center;gap:4px;padding:14px 10px;margin:4px 3px 10px;background:#ffe9b0;box-shadow:0 0 0 2px var(--frame);text-align:center}.loot .px{--k:5}.loot b{font-size:26px;line-height:1.1}.pop{animation:pop .5s steps(6)}@keyframes pop{0%{transform:scale(.2) rotate(-20deg)}70%{transform:scale(1.2)}}
+.stash .box small{display:block;font-size:15px;line-height:1.05}.stash .im .px{--k:2.4}.stash .no{opacity:.5}.stash .no .im{display:grid;place-items:center;font-size:30px}@media(prefers-reduced-motion:reduce){.hop,.pop{animation:none}}
+
 /* the leaderboard */
 .cup{flex:none!important;width:54px;padding:0;display:grid;place-items:center;--k:1.2}
 .ranks{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:4px}.ranks li{display:flex;align-items:center;gap:10px;min-height:46px;padding:4px 12px;background:#fff8e6;box-shadow:inset 0 -2px 0 #e8cfa0}.ranks .on{background:#ffe9b0;box-shadow:0 0 0 2px var(--frame)}.ranks i{width:28px;text-align:center;font-style:normal;font-size:23px;--k:1.1}.ranks span{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.1}.ranks b{font-weight:400;font-size:21px}.ranks small{display:block;font-size:16px;opacity:.75}.ranks em{font-style:normal;font-size:25px;line-height:.9;text-align:right}.ranks .gap{min-height:0;justify-content:center;background:none;box-shadow:none}

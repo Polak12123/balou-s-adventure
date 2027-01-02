@@ -364,8 +364,8 @@ const Below = (() => {
     }, i * 2300));
   }
   function afterMove() {
-    const t = T(); if (t.hp <= 0) { Feats.count('lost'); endTrip(t, 'sleepy'); Sound.meow(); G.save(); return show(); }
-    if (!alive(t.fight).length) { const boss = t.fight.kind === 'boss'; locked = true; G.save(); return setTimeout(() => { if (T() !== t) return; Feats.won(t); winFight(t, S()); if (boss) t.data.trinket = bringTrinket(t.boss); if (t.data.opens) openNext(t); G.addXp(boss ? 12 : 4); Sound.good(); show(); }, 450); }
+    const t = T(); if (t.hp <= 0) { Feats.count('lost'); const foe = alive(t.fight)[0]?.id || ''; endTrip(t, 'sleepy'); S().news = Visits.run('sleepy', foe); Sound.meow(); G.save(); return show(); }
+    if (!alive(t.fight).length) { const boss = t.fight.kind === 'boss'; locked = true; G.save(); return setTimeout(() => { if (T() !== t) return; Feats.won(t); winFight(t, S()); if (boss) { t.beat = t.boss; t.data.trinket = bringTrinket(t.boss); } if (t.data.opens) openNext(t); G.addXp(boss ? 12 : 4); Sound.good(); show(); }, 450); }
     draw(); news();
   }
   function play(i, target) {
@@ -380,7 +380,7 @@ const Below = (() => {
   /* ---------- everything you can press ---------- */
   const toMap = () => { const t = T(); t.phase = 'map'; t.data = null; show(); };
   const open = (id, more = {}) => { sub = { id, ...more }; chosen = -1; look = ''; Sound.tap(); draw(); }, close = () => { sub = null; look = ''; draw(); };
-  const leave = how => { endTrip(T(), how); Sound.good(); show(); };
+  const leave = how => { if (T().row >= 0 || T().floor) S().news = Visits.run(how, '', T().beat); endTrip(T(), how); Sound.good(); show(); };
   const DO = {
     leave: () => G.leave(), undo() { G.undoRun(); G.leave(); },
     hush() { says = ''; draw(); }, close, deck: () => sub?.id === 'deck' ? close() : !locked && open('deck'),

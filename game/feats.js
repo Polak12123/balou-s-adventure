@@ -54,15 +54,16 @@ const Feats = {
   load: raw => Object.fromEntries(FEAT.filter(f => Number.isFinite(raw?.[f[0]])).map(f => [f[0], raw[f[0]]])),
   loadTally: raw => Object.fromEntries(Object.entries(raw || {}).filter(([, n]) => Number.isFinite(n) && n > 0)),
   has: id => !!Feats.G.S.feats[id], done: () => FEAT.filter(f => Feats.has(f[0])).length,
-  count(k, n = 1) { const t = this.G?.S?.tally; if (t) t[k] = (t[k] || 0) + n; },
+  count(k, n = 1) { const t = this.G?.S?.tally; if (t) t[k] = (t[k] || 0) + n; Wishes.count(k, n); },
+  // Waits for a quiet moment.
+  say(text) { this.queue.push(text); this.timer ||= setInterval(() => { if (this.queue.length) { if (!this.G.free()) return; this.G.toast(this.queue.shift(), 4000); this.G.hud(); } if (!this.queue.length) { clearInterval(this.timer); this.timer = 0; } }, 600); },
   // After a fight that was won, while the fight is still there.
   won(t) { this.count('won'); if (!t.fight.hurt) this.count('clean'); if (t.fight.kind === 'boss' && t.hp <= 5) this.count('close'); },
   // Runs with every save. Only looks at what is still open.
   check() {
     const S = this.G?.S; if (!S) return; const l = FEAT.filter(f => !S.feats[f[0]] && f[4](S, S.tally) >= f[5]); if (!l.length) return;
     let gold = 0; for (const f of l) { S.feats[f[0]] = Date.now(); gold += f[3]; } S.fish += gold;
-    this.queue.push(l.length > 2 ? `${l.length} achievements for what you already did! +${gold} gold` : l.map(f => `Achievement: ${f[1]}! +${f[3]} gold`).join(' ')); this.send();
-    this.timer ||= setInterval(() => { if (!this.G.free()) return; this.G.toast(this.queue.shift(), 4000); this.G.hud(); if (!this.queue.length) { clearInterval(this.timer); this.timer = 0; } }, 600);
+    this.say(l.length > 2 ? `${l.length} achievements for what you already did! +${gold} gold` : l.map(f => `Achievement: ${f[1]}! +${f[3]} gold`).join(' ')); this.send();
   },
   // Game Center gets the whole list: it knows itself which ones are new. Not when this save belongs to another player.
   async send() { const me = Cloud.who, S = this.G?.S; if (!me || !Cloud.api.achieve || S.cloud && S.cloud.p !== me.id) return; const ids = Object.keys(S.feats).map(x => 'balou.' + x); if (ids.length) try { await Cloud.api.achieve({ ids }); } catch {} },

@@ -49,8 +49,8 @@ const Notice = {
     this.G.save(); this.G.redraw(); this.plan();
   },
   page(toggle) {
-    if (this.phone && this.perm === 'denied') return '<p class="inset">Your iPhone does not allow messages from Balou. You can change that in the Settings app, under Notifications.</p>';
+    if (this.phone && this.perm === 'denied') return '<p class="inset">Your phone does not allow messages from Balou. You can change that in the Settings app, under Notifications.</p>';
     if (this.phone && this.perm === 'prompt') return '<p>Balou can send you a message when the game is closed.</p><button class="btn go wide" data-do="notice-allow">Allow messages</button>';
-    return `<p>Messages on your iPhone when the game is closed.</p>${toggle('notice-on', 'Messages from Balou', this.n.on)}${this.n.on ? `${toggle('notice-night', 'Quiet at night', this.n.night, `Nothing between ${this.NIGHT[0]}:00 and ${this.NIGHT[1]}:00`)}<div class="shead"><b>About what</b></div>${Object.entries(this.KINDS).map(([k, [name, note]]) => toggle('notice-' + k, name, !this.n.off.includes(k), note)).join('')}` : ''}${this.phone ? '' : '<p class="inset">They arrive once the game is on your iPhone as an app.</p>'}`;
+    return `<p>Messages on your phone when the game is closed.</p>${toggle('notice-on', 'Messages from Balou', this.n.on)}${this.n.on ? `${toggle('notice-night', 'Quiet at night', this.n.night, `Nothing between ${this.NIGHT[0]}:00 and ${this.NIGHT[1]}:00`)}<div class="shead"><b>About what</b></div>${Object.entries(this.KINDS).map(([k, [name, note]]) => toggle('notice-' + k, name, !this.n.off.includes(k), note)).join('')}` : ''}${this.phone ? '' : '<p class="inset">They arrive once the game is on your phone as an app.</p>'}`;
   },
 };
