@@ -732,7 +732,7 @@ $('stage').addEventListener('click', e => {
   if (b.id === 'say') { if (talk.length) return nextLine(); Sound.tap(); autoTip(true); return; }
   if (d.do !== 'care' && careOpen()) openCare(false);
   if (d.do) { if ([...IN_HOME, 'town', 'cave'].includes(d.do)) getUp(); if (IN_HOME.includes(d.do) && S.view === 'home') { if (bowl) return toast('Balou is having dinner.'); } if (d.do.startsWith('notice-')) { Sound.tap(); return Notice.tap(d.do.slice(7)); } if (d.do.startsWith('ranks-')) { Ranks.tab = d.do.slice(6); Sound.tap(); if (Ranks.state !== 'busy') Ranks.state = ''; return drawSheet(); } if (d.do === 'open-flown') { Sound.tap(); return openSheet('flown', true); } if (d.do.startsWith('open-')) { Sound.tap(); return openSheet(d.do.slice(5)); } return DO[d.do]?.(); }
-  if (d.wish) { Sound.tap(); closeSheet(); if (d.wish === 'notnow') return; if (IN_HOME.includes(d.wish)) { if (bowl) return toast('Balou is having dinner.'); getUp(); } if (['town', 'cave'].includes(d.wish)) getUp(); return DO[d.wish](); }
+  if (d.wish) { Sound.tap(); closeSheet(); if (d.wish.startsWith('do-')) { if (bowl || cat.busy || S.view !== 'home') return; Wishes.count(d.wish); return trick(d.wish.slice(3)); } if (IN_HOME.includes(d.wish)) { if (bowl) return toast('Balou is having dinner.'); getUp(); } if (['town', 'cave'].includes(d.wish)) getUp(); return DO[d.wish](); }
   if (d.cloud) { Sound.good(); closeSheet(); return Cloud.take(d.cloud === 'here' ? -1 : +d.cloud); }
   if (d.place) { Sound.tap(); if (d.place === 'home') return goHome(); placeId = d.place; return openSheet('place'); }
   if (d.advisor) { S.advisor = d.advisor; tipKey = ''; leaveAdvisor(); return save(); }

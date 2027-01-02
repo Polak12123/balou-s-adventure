@@ -93,7 +93,7 @@ const Wishes = {
   page() {
     const S = this.G.S, w = S.wish, done = !this.left();
     return `<p>${done ? 'Everybody is happy today. Tomorrow there are three new wishes.' : 'Make all three come true for a present. Inside is also something that Balou stole.'}</p>${w.waiting ? `<button class="btn go wide big" data-do="unwrap">${pic(icon('gift'))}${w.waiting > 1 ? `Open a present (${w.waiting})` : 'Open the present'}</button>` : ''}
-      <div class="wishes">${w.l.map(x => { const { who, w: d } = WISHED[x.id], say = d[5][(w.day.length + x.id.length + +w.day.split('-')[2]) % d[5].length]; return `<button class="${x.ok ? 'on' : ''}" ${x.ok ? 'disabled' : `data-wish="${d[3]}"`}>${pic(portrait(who))}<span><b>${d[1](x.n)}</b><small>${say}</small>${x.n > 1 && !x.ok ? this.G.bar(this.far(x), x.n, `${this.far(x)} of ${x.n}`, '#4fa04a') : ''}</span><em>${x.ok ? pic(icon('tick')) : '&gt;'}</em></button>`; }).join('')}</div>
+      <div class="wishes">${w.l.map(x => { const { who, w: d } = WISHED[x.id], say = d[5][(w.day.length + x.id.length + +w.day.split('-')[2]) % d[5].length]; return `<button class="${x.ok ? 'on' : ''}" ${x.ok ? 'disabled' : `data-wish="${d[3] === 'notnow' ? d[0] : d[3]}"`}>${pic(portrait(who))}<span><b>${d[1](x.n)}</b><small>${say}</small>${x.n > 1 && !x.ok ? this.G.bar(this.far(x), x.n, `${this.far(x)} of ${x.n}`, '#4fa04a') : ''}</span><em>${x.ok ? pic(icon('tick')) : '&gt;'}</em></button>`; }).join('')}</div>
       <button class="btn wide" data-do="open-stash">${S.stash.length ? pic(lootPic(S.stash.at(-1))) : ''}What Balou stole: ${S.stash.length} of ${Object.keys(STASH).length}</button>`;
   },
   gotPage() {
