@@ -1,0 +1,20 @@
+{
+  "name": "balous-adventure-app",
+  "private": true,
+  "description": "Packs the game in ../game as an iPhone app",
+  "scripts": {
+    "sync": "cap sync ios",
+    "sync:android": "cap sync android",
+    "open": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/ios": "^8.7.2",
+    "@capacitor/local-notifications": "^8.3.2",
+    "@capacitor/preferences": "^8.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.2"
+  }
+}

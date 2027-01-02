@@ -1,0 +1,8 @@
+{
+  "appId": "app.balousadventure.game",
+  "appName": "Balou's adventure",
+  "webDir": "../game",
+  "backgroundColor": "#1d4a57",
+  "ios": { "contentInset": "never", "scrollEnabled": false },
+  "plugins": { "LocalNotifications": { "smallIcon": "ic_stat_paw", "iconColor": "#1d4a57" } }
+}
